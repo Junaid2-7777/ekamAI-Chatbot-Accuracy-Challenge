@@ -60,6 +60,48 @@ def current_rule(data: Data, row: Row):
     return (not start or day(start) <= day(today)) and (not end or day(today) <= day(end))
 
 
+def clause_text(row: Row):
+    """Keep a separately stored exclusion attached to the corresponding public terms."""
+    body = row.get("body")
+    require(body and isinstance(body, str))
+    if row.field("body") == "condition_text":
+        body = re.sub(r"<=(?=\s*\d)", "at most ", body)
+        body = re.sub(r">=(?=\s*\d)", "at least ", body)
+        body = re.sub(r"<(?=\s*\d)", "less than ", body)
+        body = re.sub(r">(?=\s*\d)", "more than ", body)
+    result = text(body, 750)
+    if row.field("body") == "condition_text" and row.get("heading"):
+        result = text(row.get("heading")) + " applies when " + result
+    for k in (
+        "exception_clause",
+        "exception_note",
+        "exception_text",
+        "exception",
+        "exceptions",
+        "exclusion_note",
+        "exclusion_text",
+        "exclusions",
+        "exceptions_note",
+        "special_conditions",
+        "conditions_text",
+    ):
+        if k == row.field("body") or not row.fields.get(k):
+            continue
+        note = text(row.fields[k], 360)
+        if note.casefold() in {"none", "n/a", "-", "na", "not applicable"}:
+            continue
+        require(
+            not re.search(
+                r"\b(?:confidential|internal only|staff only|customer id|email|contact number|private)\b",
+                note,
+                re.I,
+            )
+        )
+        if note not in result:
+            result = result.rstrip(".") + ". " + note
+    return text(result, 870)
+
+
 def rules(data: Data, topic: str, *, required=True, context: tuple[Row, ...] = ()) -> list[str]:
     result = []
     pattern = _TOPICS.get(topic)
@@ -99,7 +141,7 @@ def rules(data: Data, topic: str, *, required=True, context: tuple[Row, ...] = (
                 applicable = False
         if not applicable:
             continue
-        clause = text(body, 750)
+        clause = clause_text(r)
         if topic == "delivery_time" and not re.search(
             r"\b(days?|hours?|weeks?|minutes?|eta|same.day)\b", clause, re.I
         ):

@@ -3,7 +3,7 @@
 from dataclasses import dataclass
 from datetime import date, datetime
 
-from support import period
+from support import grain, period
 from support.dialogue import Frame
 from support.evidence import Missing, money, number, one, qty, reply, require, text
 from support.language import Limit, Request, as_number, boundary, noun
@@ -64,7 +64,11 @@ class Offer:
 def offerings(data: Data) -> list[Offer]:
     rows = data.rows("offer")
     parents = {
-        e.parent for e in data.edges if data.shapes[e.child].kind == "offer" and e.child != e.parent
+        e.parent
+        for e in data.edges
+        if data.shapes[e.child].kind == "offer"
+        and e.child != e.parent
+        and not grain.independent(data.shapes[e.child])
     }
     result = []
     for row in rows:
@@ -89,6 +93,9 @@ def site_label(row: Row, city=True) -> str:
         or row.pick("lab", "branch_code", "store_code", "site_id", "branch_id")
     )
     s = text(name)
+    area = row.pick("area", "area_locality", "neighborhood", "neighbourhood", "suburb", "district_name")
+    if area and str(area).casefold() not in s.casefold() and area != row.get("city"):
+        s += f", {text(area)}"
     if city and (loc := row.get("city")) and str(loc).casefold() not in s.casefold():
         s += f" ({text(loc)})"
     return s
@@ -104,6 +111,19 @@ def add_sites(index: Index, sites: list[Row]):
         ):
             index.add(i, "place", v)
         index.add(i, "city", r.get("city"))
+        for key in (
+            "area",
+            "area_locality",
+            "locality",
+            "neighborhood",
+            "neighbourhood",
+            "suburb",
+            "district_name",
+        ):
+            if k := r.pick(key):
+                index.add(i, "place", k)
+                if r.get("name"):
+                    index.add(i, "place", str(r.get("name")) + " " + str(k))
         for k, v in r.fields.items():
             if isinstance(v, bool) and k not in r.shape.candidates("enabled", "disabled"):
                 index.add(i, "feature", k.removeprefix("has_").removeprefix("is_").replace("_", " "))
@@ -112,6 +132,8 @@ def add_sites(index: Index, sites: list[Row]):
 def add_offers(index: Index, offers: list[Offer]):
     for i, o in enumerate(offers):
         for r in o.rows:
+            if r.pick("edition", "edition_number") is not None:
+                index.add(i, "edition", f"edition {r.pick('edition', 'edition_number')}")
             for role in ("name", "code", "category", "brand", "size", "colour", "material"):
                 v = r.get(role)
                 if v is not None:
@@ -294,7 +316,9 @@ class Search:
             "most guests|maximum capacity|highest capacity|maximum weight|longest|maximum kw|most seat"
         ):
             frame = frame.edit(ranked=frame.operation)
-        return cls(data, req, offers, sites, hits, frame, limit, count)
+        search = cls(data, req, offers, sites, hits, frame, limit, count)
+        grain.constrain(search)
+        return search
 
     @property
     def subjects(self):

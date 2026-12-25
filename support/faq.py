@@ -2,6 +2,7 @@
 
 import re
 from dataclasses import dataclass
+from itertools import pairwise
 
 from support import policy
 from support.evidence import Missing, money, number, one, qty, reply, require, text
@@ -27,6 +28,11 @@ _GROUPS = {
     "dispatch": "dispatched dispatching",
     "parking": "park carpark",
     "bag": "luggage baggage suitcase",
+    "add": "adds adding added",
+    "loan": "loaned loans borrow borrowing lending",
+    "duration": "period length",
+    "release": "released releases releasing",
+    "confirm": "confirmed confirmation",
     "change": "modify modification changing changed",
     "child": "children kid kids",
     "wifi": "internet",
@@ -116,8 +122,8 @@ class Clause:
     score: int
 
     def render(self, req: Request):
-        s = text(self.row.get("body"), 780)
-        scope = self.row.pick("applies_to", "applicability", "applies_to_type")
+        s = policy.clause_text(self.row)
+        scope = self.row.pick("applies_to", "applicability", "applies_to_type", "applies_to_class")
         if scope and str(scope).strip().casefold() not in {
             "*",
             "all",
@@ -134,6 +140,23 @@ class Clause:
             require(isinstance(v, bool))
             term = "strict" if self.row.has("is_strict") else "mandatory"
             s = s.rstrip(".") + ". The rule is marked " + (term if v else "as not " + term) + "."
+        for fields, unit, name in (
+            (("limit_days", "max_days", "loan_period_days"), " days", "Limit"),
+            (("grace_period_days", "grace_days"), " days", "Grace period"),
+            (("refund_percentage", "refund_percent", "refund_pct"), "%", "Refund"),
+            (("notice_hours", "notice_period_hours"), " hours", "Notice"),
+        ):
+            if self.row.has(*fields) and self.row.pick(*fields) is not None:
+                n = number(self.row.pick(*fields))
+                require(0 <= n and (unit != "%" or n <= 100))
+                if (unit == "%" or n > 0) and f"{qty(n)}{unit}" not in s:
+                    s = s.rstrip(".") + f". {name} is {qty(n)}{unit}."
+        if (
+            req.has("refundable|refund")
+            and self.row.pick("is_refundable") is True
+            and "refund" not in s.casefold()
+        ):
+            s = s.rstrip(".") + ". This rule is marked refundable."
         return s
 
 
@@ -204,6 +227,12 @@ def _threshold(req: Request, clause: str):
 
 def prioritized(req: Request):
     # "Start time" names the anchor in a cutoff question. It need not be the requested fact.
+    if req.has("loans?|borrow|lending") and req.has("duration|period|how long|normal|standard|senior"):
+        return True
+    if req.has("institution|senior citizens?|add ons?|addons?|deposit") and req.has(
+        "duration|allowed|can|when|how|kya|release|released|conditions?"
+    ):
+        return True
     if req.has("refund|refundable|money back") and req.has(
         "if i|can i|will i|how long before|if we|cutoff|before"
     ):
@@ -213,12 +242,111 @@ def prioritized(req: Request):
     ) or req.operation in {"refund", "cancel", "return"}
 
 
+def _brackets(data, req):
+    rows = [
+        r
+        for r in data.rows("rule")
+        if r.has("refund_percentage", "refund_percent", "refund_pct")
+        and _allowed(r)
+        and policy.current_rule(data, r)
+    ]
+    if not rows or not req.has("refund|cancel|cancelled|canceled|money back"):
+        return None
+    if req.has("company|operator|provider|airline|carrier") and req.has(
+        "cancelled|canceled|cancels|cancel"
+    ):
+        r = one(
+            r
+            for r in rows
+            if re.search(
+                r"\b(?:company|operator|airline|carrier|provider)\b", policy.clause_text(r), re.I
+            )
+        )
+        return reply(Clause(r, set(), set(), 0).render(req))
+    m = re.search(
+        r"\b(?:(more than|less than|at least|at most|over|under|exactly) )?(\d+(?:\.\d+)?|\w+) (hour|day|min) (?:before|prior|ahead)\b",
+        req.q,
+    )
+    if not m or not req.has("if|cancel|cancelling|request|before"):
+        return None
+    amount = as_number(m[2])
+    require(amount is not None)
+    require(
+        not req.has(
+            "up to|within|no more than|no less than|at or|roughly|approximately|about|or more|or less"
+        )
+    )
+    hours = amount * {"day": 24, "hour": 1, "min": 1}[m[3]]
+    if m[3] == "min":
+        hours /= 60
+    request_op = {
+        "more than": ">",
+        "less than": "<",
+        "at least": ">=",
+        "at most": "<=",
+        "over": ">",
+        "under": "<",
+    }.get(m[1], "=")
+    bands = []
+    cutoffs = {number(0), hours}
+    for r in rows:
+        raw = str(r.get("body") or "").lower()
+        if re.search(r"\b(?:company|operator|airline|carrier|provider)\b", raw):
+            continue
+        if window := re.search(r"(\d+)\s*(?:-|–|to)\s*(\d+)\s*hours?\s*before", raw):
+            a, b = number(window[1]), number(window[2])
+            require(b > a)
+            cutoffs.update((a, b))
+            bands.append((r, ((">=", a), ("<=", b))))
+        elif limit := re.search(
+            r"(>=|<=|>|<|more than|less than|at least|at most)\s*(\d+)\s*hours?\s*before", raw
+        ):
+            n = number(limit[2])
+            op = {"more than": ">", "less than": "<", "at least": ">=", "at most": "<="}.get(
+                limit[1], limit[1]
+            )
+            cutoffs.add(n)
+            bands.append((r, ((op, n),)))
+        else:
+            raise Missing()
+
+    def within(h, op, bound):
+        return {">": h > bound, "<": h < bound, ">=": h >= bound, "<=": h <= bound, "=": h == bound}[op]
+
+    # Membership is constant between consecutive cutoffs. Prove every part
+    # of an open-ended question maps to the same single rule, including ties.
+    ordered = sorted(cutoffs)
+    cutoffs.update((a + b) / 2 for a, b in pairwise(ordered))
+    cutoffs.add(ordered[-1] + 1)
+    choices = set()
+    for h in cutoffs:
+        if within(h, request_op, hours):
+            choices.add(one(row for row, tests in bands if all(within(h, op, n) for op, n in tests)))
+    r = one(choices)
+    s = Clause(r, set(), set(), 0).render(req)
+    require(not (re.search(r"\bAC\b", s) and req.has("non ac|without ac")))
+    paid = re.search(
+        r"\b(?:cost|paid|fare|price|amount) (?:of |was |is )?(?:rs |inr )?(\d[\d,]*(?:\.\d+)?) (?:rs|inr)\b",
+        req.q,
+    )
+    if paid:
+        value = as_number(paid[1])
+        require(value is not None and data.currency() in {None, "INR"})
+        pct = number(r.pick("refund_percentage", "refund_percent", "refund_pct"))
+        result = value * pct / 100
+        require(result == round(result, 2))
+        s += f" Under those conditions the refund on {money(value, 'INR')} would be {money(result, 'INR')}."
+    return reply(s)
+
+
 def candidate(data: Data, req: Request):
     explicit = prioritized(req)
     if req.has(
         r"my order|my booking|can you|can we|should i pay|i received|why|approved?|approval status|got|pending|status|was my|when.*my refund|i was|i want|file a claim|make a claim|where is my|account"
     ) or any(any(c.isalpha() for c in code) for code in req.codes):
         return None
+    if result := _brackets(data, req):
+        return result
     if not explicit and not req.has(
         r"how|what|when|polic\w*|rules?|terms?|documents?|bring|require\w*|conditions?|need|do i|can i|allowed"
     ):
@@ -275,6 +403,12 @@ def candidate(data: Data, req: Request):
             continue
         title = concepts(label(str(r.get("heading") or "")).replace("_", " "))
         words = concepts(str(body))
+        if r.has("limit_days", "loan_period_days"):
+            words.add("duration")
+        if r.has("grace_period_days", "grace_days"):
+            words.add("grace")
+        if r.pick("is_refundable") is True:
+            words.add("refund")
         overlap = (title | words) & keys
         if not overlap or (requested and not overlap & requested and len(overlap - _WEAK) < 2):
             continue
@@ -306,6 +440,10 @@ def candidate(data: Data, req: Request):
             and re.search("working days|business days|after approval|after processing", str(body), re.I)
         ):
             score += 8
+        if req.has("normal|standard|general") and re.search(
+            r"\bstandard|general|normal\b", str(body), re.I
+        ):
+            score += 3
         if "refund" in keys and "refund" not in words | title:
             score -= 3
         matches.append(Clause(r, title, words, score))
@@ -356,11 +494,26 @@ def candidate(data: Data, req: Request):
         common = set.intersection(*(c.body | c.heading for c in winners))
         require(common & keys)
     lines = sorted(set(c.render(req) for c in winners))
+    if len(lines) > 1:
+        lines = [v if v.endswith((".", "!", "?")) else v + "." for v in lines]
     # Contradictory versions of the same term are unresolved.
     for clause in lines:
         pattern = re.sub(r"\d+(?:\.\d+)?", "#", clause.casefold())
         require(sum(re.sub(r"\d+(?:\.\d+)?", "#", v.casefold()) == pattern for v in lines) == 1)
-    return reply((_threshold(req, lines[0]) if len(lines) == 1 else "") + " ".join(lines))
+    exception = any(
+        r.row.pick(
+            "exception_clause",
+            "exception_note",
+            "exception_text",
+            "exceptions",
+            "exclusion_note",
+            "special_conditions",
+        )
+        for r in winners
+    )
+    return reply(
+        (_threshold(req, lines[0]) if len(lines) == 1 and not exception else "") + " ".join(lines)
+    )
 
 
 def overdue(data: Data, req: Request):

@@ -20,6 +20,23 @@ class Attribute:
 
 
 _FACTS = {
+    "credits": Attribute(
+        r"credits?|class passes",
+        "credits class_credits session_credits credit_count no_of_credits credits_included included_credits",
+        "credit count",
+    ),
+    "slots": Attribute(
+        r"daily slots?|slots? per day|maximum slots?",
+        "max_daily_slots max_slots_per_day daily_slot_limit",
+        "daily limit",
+        unit="slot",
+    ),
+    "edition": Attribute(
+        r"edition|which print|edition number",
+        "edition edition_number book_edition edition_name print_edition",
+        "edition",
+        "text",
+    ),
     "power": Attribute(
         r"kw|kilowatts?|maximum power|max power|power rating",
         "max_kw max_power_kw rated_kw rated_power_kw max_output_kw power_kw capacity_kw",
@@ -255,7 +272,7 @@ def _read(search, o, fact):
             x / 100 if k.endswith(("_paise", "_paisa", "_cents")) else x, currency_of(search.db, row, k)
         )
     unit = fact.unit
-    if unit in {"night", "day", "inch"} and x != 1:
+    if unit in {"night", "day", "inch", "slot"} and x != 1:
         unit += "es" if unit == "inch" else "s"
     return qty(x) + ((" " if unit != "%" else "") + unit if unit else "")
 
@@ -372,6 +389,12 @@ def scalar(search: Search):
     fields = matches(req)
     if not fields or (not search.subjects and not req.has("which|all|list|show|how many")):
         return None
+    if (
+        "genre" in fields
+        and "category" in search.hits
+        and req.has("available|availability|borrow|stock")
+    ):
+        fields.remove("genre")
     if "base" in fields and req.has(
         "per|kg|g|surcharge|adult|child|screen|show|session|ticket|seat|guest|unit|including"
     ):
@@ -384,7 +407,7 @@ def scalar(search: Search):
         return None
     if not any(_key(o, _FACTS[k]) for k in fields for o in search.offers):
         return None
-    _scope(search, *fields)
+    _scope(search, *fields, extra="pass together plus" if "credits" in fields else "")
     options = search.select()
     if not options:
         return None
@@ -405,6 +428,24 @@ def scalar(search: Search):
         )
         or (search.limit and req.has("price|fee|cost|budget"))
     )
+    if fields == ["credits"] and req.has("total|sum|combined|together|plus"):
+        items = {}
+        for o in options:
+            r, key = _key(o, _FACTS["credits"])
+            n = number(r.fields[key])
+            require(n >= 0 and n == int(n))
+            items[r] = (n, text(r.get("name")))
+        require(
+            search.count == 1
+            and not any(
+                (as_number(v) or 0) > 1
+                for i, v in enumerate(req.parts)
+                if not any(i in h.positions for h in search.hits.values())
+            )
+        )
+        total = sum(n for n, _ in items.values())
+        detail = " plus ".join(f"{name} ({qty(n)})" for n, name in items.values())
+        return reply(f"{detail} gives {qty(total)} credits in total")
     lines = set()
     for o in options:
         title = o.describe()

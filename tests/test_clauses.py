@@ -74,3 +74,56 @@ def test_general_policy_does_not_confirm_refund_state(pg, client):
     d.deny("Has my refund been approved?")
     d.deny("How much time is left for a refund if it starts at 4 pm?")
     d.deny("Issue a refund for my show")
+
+
+def test_structured_exceptions_and_cutoffs_are_not_lost(pg, client):
+    d = Desk(
+        pg,
+        client,
+        """
+        create table refund_policies(rule_name text,condition_text text,refund_percentage numeric,exception_note text);
+        insert into refund_policies values
+            ('Full refund','Cancelled > 36 hours before',100,'Excludes festival fares.'),
+            ('Partial refund','Cancelled 12-36 hours before',65,'AC tickets only.'),
+            ('No refund','Cancelled < 12 hours before',0,'Flights affected by weather are excluded.'),
+            ('Operator cancellation','Trip cancelled by the carrier',100,'A voucher also applies.');
+    """,
+    )
+    d.ask("If I cancel 2 days before departure what is the refund?", "100%", "festival")
+    d.ask("How much refund if I cancel 36 hours before departure in AC?", "65%", "AC", avoid=["100%"])
+    d.ask("What refund will I get if I cancel 720 minutes before departure?", "65%", "AC")
+    d.ask("What refund if I cancel 8 hours before departure?", "0%", "weather", avoid=["100%"])
+    d.ask("Company cancelled my trip, what do I get?", "100%", "voucher")
+    d.ask(
+        "If I cancel a ticket that cost 850 rupees more than 36 hours before, how much refund do I get?",
+        "100%",
+        "850",
+        "festival",
+        avoid=["65%"],
+    )
+    d.deny("If I cancel at least 36 hours before my trip, how much refund do I get?")
+    d.deny("If I cancel less than 20 hours before, how much is refunded?")
+    d.deny("Please cancel and process my refund")
+    d.deny("Can I get a refund on a non AC ticket 18 hours before the start?")
+    d.change(
+        "UPDATE refund_policies SET condition_text='Cancelled >= 36 hours before' where refund_percentage=100"
+    )
+    d.deny("If I cancel 36 hours before departure what is the refund?")
+
+
+def test_linked_policy_measures_and_named_exceptions(pg, client):
+    d = Desk(
+        pg,
+        client,
+        """
+        create table lending_rules(rule_description text, limit_days int, fine_per_day numeric);
+        insert into lending_rules values ('Standard loan period for general books',10,5),('Senior citizens have double the normal loan duration',20,3);
+        create table company_policies(rule_text text, is_refundable bool, exception_clause text, internal_note text);
+        insert into company_policies values ('Cancel at least 24 hours before pickup for a full refund.',true,'A closure overrides this requirement.','CANARY'),
+          ('No add-ons may be added after confirmation.',false,'Approval is possible for business contracts.','CANARY');
+    """,
+    )
+    d.ask("What is the normal loan period for general books?", "10 days", avoid=["20 days"])
+    d.ask("Senior citizens ke liye loan duration kya hai?", "20 days", "double", avoid=["10 days"])
+    d.ask("Full refund if I cancel 5 hours before pickup?", "24", "closure", avoid=["too late"])
+    d.ask("Can add-ons be added after booking is confirmed?", "no add-ons", "approval", "contracts")

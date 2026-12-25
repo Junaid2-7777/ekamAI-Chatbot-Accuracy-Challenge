@@ -469,6 +469,11 @@ class Purchase:
         if op == "status":
             require(
                 not self.req.has(
+                    "shift|postpone|move|switch|amend|split|merge|swap|upgrade|downgrade|extend|modify|reschedul\\w*|wrong|incorrect|move to|want to|fight"
+                )
+            )
+            require(
+                not self.req.has(
                     "seat|kit|details|outage|inspection|credits|deposit|refund|damage|quoted|trip|when|which|where was|what did|time|reason|charged|bill|fee|invoice|pickup|payment|amount|discount|planned|how much|was used|which|what about|procedure|value|price|unit|door|cost|pay|collect|warranty|distance|eligible|approved|kwh|kilometre|wear|rate|type|age|number of|duration|hours spent|can i|how many|can you change|allowed"
                 )
                 or self.req.has(

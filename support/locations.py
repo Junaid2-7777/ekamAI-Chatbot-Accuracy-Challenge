@@ -44,12 +44,23 @@ _FIELDS = {
         "max_capacity",
         "capacity",
         "total_capacity",
+        "floor_capacity",
         "max_guests",
         "seat_count",
+    ),
+    "area": (
+        "area",
+        "area_name",
+        "area_locality",
+        "locality",
+        "neighborhood",
+        "neighbourhood",
+        "suburb",
     ),
     "postcode": ("pincode", "pin_code", "postal_code", "postcode", "zip", "zip_code"),
     "surcharge": _SURCHARGE,
     "established": (
+        "opened_date",
         "opened_year",
         "opened_on",
         "opening_date",
@@ -92,9 +103,16 @@ def _metric(req, frame):
         ("surcharge", r"surcharge\w*|additional (?:fee|percentage)|markup"),
         ("postcode", r"(?:pin|postal|zip|post) ?code|what(?: s| is) (?:the )?pin"),
         ("city", r"(?:which|what) (?:is the )?(?:city|town)|city (?:is|of)"),
-        ("region", r"(?:which|what) (?:is the )?(?:state|area|region|district)"),
+        (
+            "area",
+            r"(?:which|what|its|the|your) (?:is the )?(?:area|locality|neighbou?rhood|suburb)|area of",
+        ),
+        ("region", r"(?:which|what) (?:is the )?(?:state|region|district)"),
         ("screens", r"screen count|number of screens|total screens|how many screens"),
-        ("established", r"year.*opened|when.*(?:opened|established)|opening (?:date|year)"),
+        (
+            "established",
+            r"year.*opened|when.*(?:opened|established)|opening (?:date|year)|opened (?:first|last|earliest|latest)|first opened|newest|oldest",
+        ),
         ("capacity", r"capacity|how many.*(?:accommodate|hold|fit)"),
     ):
         if req.has(pattern):
@@ -104,7 +122,7 @@ def _metric(req, frame):
         and req.has(
             "what about|how about|how much|and (?:in|at|for)|and the|same for|which of|instead|those|other"
         )
-        and not req.has("hours?|what time|city|location|phone")
+        and not req.has("hours?|what time|city|location|phone|also active|still active")
     ):
         return frame.get("site_detail")
     return ""
@@ -156,8 +174,9 @@ def _pretty(row, metric):
         return f"{title} has a {qty(v)}% surcharge" if v else f"{title} has no surcharge (0%)"
     if metric == "postcode":
         return f"The postal code for {title} is {text(v)}"
-    if metric in {"city", "region"}:
-        return f"{title} is in {text(v)}"
+    if metric in {"city", "region", "area"}:
+        name = text(row.get("name")) if metric == "area" else title
+        return f"{name} is in {text(v)}"
     if metric == "established":
         return f"{title} opened {'in' if str(v).isnumeric() else 'on'} {text(v)}"
     if metric == "screens":
@@ -212,11 +231,11 @@ def _unknown_city(search, extra):
 
 def locate(data, req):
     """Explicit site inquiries take precedence over coincidental public product words."""
-    if not data.rows("site") or not req.has(_SITE_WORDS):
+    if not data.rows("site") or not (req.has(_SITE_WORDS) or req.has("floor capacity")):
         return None
     if not (
         req.has(
-            r"which city|what city|located|pincode|postal code|postcode|phone|extension|opening|closing|in (?:what|which) city|active (?:branches|stores|shops|outlets)"
+            r"which city|what city|located|floor capacity|pincode|postal code|postcode|phone|extension|opening|closing|in (?:what|which) city|active (?:branches|stores|shops|outlets)"
         )
         or (req.operation == "hours" and req.has("close|closing|open|timings"))
     ):
@@ -273,7 +292,34 @@ def location(search: Search):
     ):
         op = "list"
     search.frame = search.frame.edit(site_detail=metric or None)
-    extra = _EXTRA | {"code", "s"} | {noun(w) for name, _ in asks for w in name.split()}
+    if (
+        not search.subjects
+        and req.has("it|its|one|this|that")
+        and req.prior.topic != "catalog"
+        and not req.has(r"which|what|first|one branch|one store")
+    ):
+        require(
+            req.has("branch|store|shop|hub|location|site|station|outlet") and search.hits.get("place")
+        )
+    extra = (
+        {
+            "floor",
+            "hota",
+            "hoti",
+            "locality",
+            "neighborhood",
+            "neighbourhood",
+            "suburb",
+            "first",
+            "earliest",
+            "latest",
+            "newest",
+            "oldest",
+        }
+        | _EXTRA
+        | {"code", "s"}
+        | {noun(w) for name, _ in asks for w in name.split()}
+    )
     extra.update(noun(w) for w in req.parts if w.endswith(("am", "pm")) and w[0].isdigit())
     if op == "hours":
         extra.update(
@@ -336,6 +382,28 @@ def location(search: Search):
             return reply(f"{prefix}{site_label(site)} is currently inactive")
         return reply(f"No {'inactive' if inactive else 'active'} locations match that request")
     places = chosen
+    if ("place" in search.hits and search.hits["place"].positions) or (
+        "city" in search.hits and search.hits["city"].positions
+    ):
+        search.frame = search.frame.edit(site_order=None)
+    ranked = search.frame.get("site_order")
+    reverse = req.has("other one|other branch|other location|other store")
+    if metric == "established" and req.has("first|earliest|latest|last|newest|oldest"):
+        ranked = "first" if req.has("first|earliest|oldest") else "last"
+        search.frame = search.frame.edit(site_order=ranked)
+    if ranked and (reverse or metric == "established" or req.has("that one|there|it|its")):
+        dates = {r: str(r.pick(*_FIELDS["established"]) or "") for r in places}
+        require(
+            all(re.fullmatch(r"\d{4}(?:-\d\d-\d\d)?", v) for v in dates.values())
+            and len({len(v) for v in dates.values()}) == 1
+        )
+        target = (min if ranked == "first" else max)(dates.values())
+        places = [r for r, v in dates.items() if (v == target) != reverse]
+        require(places)
+        if reverse:
+            require(len(places) == 1 and len(chosen) == 2)
+            search.frame = search.frame.edit(site_order="last" if ranked == "first" else "first")
+        specific = len(places) == 1
     if metric == "surcharge":
         if req.has("without|no surcharge|zero|none"):
             search.frame = search.frame.edit(surcharge_filter="0")
@@ -400,8 +468,12 @@ def location(search: Search):
     names = ", ".join(sorted(site_label(r) for r in places))
     if op == "count":
         return reply(f"There are {len(places)} matching locations. " + names)
-    if specific and req.has(
-        "which (?:branch|hub|location|store|shop|office|site|outlet) is|(?:what is|which is|what s).* (?:branch|store|location|site|shop|hub) code|branch code"
+    if (
+        specific
+        and not asks
+        and req.has(
+            "which (?:branch|hub|location|store|shop|office|site|outlet) is|(?:what is|which is|what s).* (?:branch|store|location|site|shop|hub) code|branch code"
+        )
     ):
         place = one(places)
         key = place.field("code")

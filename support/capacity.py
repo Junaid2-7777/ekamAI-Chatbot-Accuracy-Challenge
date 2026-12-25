@@ -4,6 +4,7 @@ import re
 from datetime import datetime
 from decimal import Decimal
 
+from support import relevance
 from support.evidence import Missing, number, one, qty, reply, require, text
 from support.language import as_number
 from support.market import Offer, Search, site_label
@@ -88,6 +89,115 @@ def _remaining(search: Search, offer: Offer) -> Decimal:
     return total - used
 
 
+def _copies(search):
+    """Inventory of physical copies. A holding location is not proof of loanability."""
+    req = search.req
+    if not search.subjects and not req.has("copies|books|titles|borrow"):
+        return None
+    choices = search.select(eligible=False)
+
+    def is_copy(o):
+        return "copy" in parts(label(o.rows[0].shape.relation.name))
+
+    if not any(is_copy(o) for o in choices):
+        return None
+    where = req.has("which (?:library|branch|location|site)|where")
+    if (
+        not where
+        and search.frame.operation not in {"stock", "count", "total"}
+        and not req.has("borrow|available|copies left")
+    ):
+        return None
+    require(search.subjects or req.has("all|every|copies|books|titles"))
+    require(all(is_copy(o) for o in choices))
+    relevance.check(
+        search,
+        {
+            "edition",
+            "right",
+            "now",
+            "borrow",
+            "borrowing",
+            "library",
+            "genre",
+            "title",
+            "holding",
+            "carry",
+            "stocked",
+            "find",
+            "shelf",
+            "physical",
+            "actually",
+            "still",
+            "lend",
+            "language",
+        },
+    )
+    groups = {}
+    for o in choices:
+        r = o.rows[0]
+        state = text(r.get("state")).casefold().replace("_", " ")
+        require(
+            state
+            in {
+                "on loan",
+                "loaned",
+                "checked out",
+                "borrowed",
+                "reserved",
+                "held",
+                "available",
+                "lost",
+                "in repair",
+                "unavailable",
+                "issued",
+                "maintenance",
+                "in maintenance",
+                "damaged",
+                "under maintenance",
+                "in stock",
+            }
+        )
+        if r.has("is_damaged", "damaged"):
+            damaged = r.pick("is_damaged", "damaged")
+            require(isinstance(damaged, bool) and not (damaged and state in {"available", "in stock"}))
+        require(all(x.active() for x in o.rows[1:]))
+        label_ = text(o.get("name"))
+        if lang := o.pick("language"):
+            label_ += " in " + text(lang)
+        if edition := o.pick("edition", "edition_number"):
+            label_ += f" (edition {text(edition)})"
+        locations = _sites(search, o)
+        site = one(locations) if locations else None
+        if search.hits.keys() & {"place", "city"}:
+            require(site)
+        if site and not site.active():
+            state = "inactive branch"
+        groups.setdefault(label_, {}).setdefault(site, []).append(state)
+    lines = []
+    for title, holdings in sorted(groups.items()):
+        total = 0
+        locations = []
+        for site, states in holdings.items():
+            available = sum(s in {"available", "in stock"} for s in states)
+            total += available
+            note = site_label(site) if site else "Stock"
+            if len(holdings) > 1:
+                note += f" ({available} available)"
+            if available == 0:
+                note += " — " + ", ".join(sorted(set(states)))
+            if site or available == 0:
+                locations.append(note)
+        if len(groups) > 1 and not total and req.has("which|available|any|show|list"):
+            continue
+        suffix = ". " + ", ".join(sorted(locations)) if locations else ""
+        lines.append(f"{total} {'copy' if total == 1 else 'copies'} of {title} available{suffix}")
+    if not lines and groups:
+        return reply("No matching copy is marked available")
+    require(lines)
+    return reply(". ".join(lines))
+
+
 async def details(conn, search: Search):
     """Return None only when no proposed operation in this family applies."""
     req = search.req
@@ -102,6 +212,9 @@ async def details(conn, search: Search):
         if field == "language":
             return reply(f"{one(names)} is listed in {', '.join(values)}.")
         return reply(f"{one(names)} was written by {', '.join(values)}.")
+    if any("copy" in parts(label(s.relation.name)) for s in data.shapes.values() if s.kind == "offer"):
+        if result := _copies(search):
+            return result
     if (
         search.subjects
         and req.has(r"which (?:site|campus|branch|venue|centre|center|outlet)|where is|where can i")
@@ -122,40 +235,12 @@ async def details(conn, search: Search):
         return None
     if data.rows("stock"):
         return None
-    is_copy = any("copy" in parts(label(o.rows[0].shape.relation.name)) for o in search.offers)
     slot = any(o.pick("slots", "slots_left", "slots_available") is not None for o in search.offers)
     cap = any(o.for_role("capacity") for o in search.offers)
-    if not (is_copy or slot or cap):
+    if not (slot or cap):
         return None
     require(search.subjects or req.has("all|total|copies|capacity|every"))
     matches = _scoped(search)
-    if is_copy:
-        require(all("copy" in parts(label(o.rows[0].shape.relation.name)) for o in matches))
-        states = [text(o.rows[0].get("state")).casefold().replace("_", " ") for o in matches]
-        require(
-            set(states)
-            <= {
-                "on loan",
-                "loaned",
-                "checked out",
-                "borrowed",
-                "reserved",
-                "held",
-                "available",
-                "lost",
-                "in repair",
-                "unavailable",
-                "issued",
-            }
-        )
-        n = states.count("available")
-        names = sorted({text(o.get("name")) for o in matches})
-        places = sorted({site_label(site, False) for o in matches for site in _sites(search, o)})
-        langs = sorted({text(o.pick("language")) for o in matches if o.pick("language")})
-        suffix = (" in " + ", ".join(langs) if langs else "") + (
-            " at " + ", ".join(places) if places else ""
-        )
-        return reply(f"{n} {'copy' if n == 1 else 'copies'} of {', '.join(names)} available{suffix}.")
     if slot:
         require(all(o.for_role("stock") for o in matches))
         n = sum(_whole(o.get("stock")) for o in matches)

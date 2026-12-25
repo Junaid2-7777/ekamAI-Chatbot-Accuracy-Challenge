@@ -170,14 +170,14 @@ ALIASES = {
     "heading": (
         "policy_key heading topic subject title key policy_name rule_name policy_type "
         "rule_type question category name subject_line section topic_name intent category_key "
-        "code label faq_title rule_key topic_key clause_name heading_text"
+        "code label faq_title rule_key topic_key clause_name heading_text policy_title rule_title policy_topic question_text"
     ),
     "body": (
         "policy_text rule_text policy_body text body terms policy rule content details answer "
         "description instructions value policy_description rule_description faq_answer "
         "answer_text answer_body public_text public_answer response response_text clause_text "
         "description_text terms_text terms_conditions conditions_text conditions explanation "
-        "copy guidance provision statement wording policy_details body_text"
+        "copy guidance provision statement wording policy_details body_text policy_rule condition_text eligibility_text rule_body rules_text"
     ),
     "total": (
         "order_total grand_total total_amount total_due invoice_total amount_total "
@@ -304,7 +304,7 @@ ALIASES = {
     "duration": (
         "duration_minutes duration_mins duration_min duration_hours duration_days "
         "length_minutes run_time_minutes turnaround_hours turnaround_days hours_required "
-        "service_duration_minutes duration"
+        "service_duration_minutes default_duration_min default_duration_minutes class_duration_minutes class_length_minutes course_duration_hours duration"
     ),
     "description": "public_description description short_description summary overview",
     "availability": (
@@ -866,6 +866,8 @@ def allowed(column: Column, kind: str) -> bool:
         return True
     if kind == "site" and name in {"pin_code", "pincode", "postcode", "postal_code", "zip", "zip_code"}:
         return True
+    if kind == "rule" and name in {"exception_note", "exclusion_note", "exceptions_note"}:
+        return True
     if tokens & _PRIVATE_FIELD:
         return kind == "site" and name in {
             "public_phone",
@@ -981,7 +983,7 @@ def describe(table: Relation) -> Shape:
         "weight": "actual_weight_kg weight_in_grams weight_gm",
         "currency": "base_currency default_currency",
         "timezone": "default_timezone report_timezone timezone_name local_tz business_tz",
-        "state": "status_code batch_status show_status change_status request_status repair_status service_status delivery_state state_name",
+        "state": "status_code status_flag batch_state batch_status show_status change_status request_status repair_status service_status delivery_state state_name",
         "total": "total_billed amount_billed fee_charged total_paid total_charge total_billed_amount total_fare total_charged",
         "paid": "total_paid amount net_amount collected_amount actual_amount net_paid charged_amount",
         "ordered": "booking_timestamp booking_datetime order_datetime booked_on registration_date registered_on created_date",
@@ -995,7 +997,7 @@ def describe(table: Relation) -> Shape:
         "quantity": "units_count no_of_units ticket_qty",
         "heading": "topic_name",
         "reference": "inv_id session_id session_ref request_code payment_code awb_no bill_id registration_id return_id invoice_id",
-        "price": "base_charge base_price menu_price pass_fee monthly_cost selling_fee base_tariff ticket_cost entry_price charge_per_unit price_each list_price",
+        "price": "base_charge base_price base_monthly_fee add_cost menu_price pass_fee monthly_cost selling_fee base_tariff ticket_cost entry_price charge_per_unit price_each list_price",
     }
     for role, spec in ALIASES.items():
         spec += " " + contextual.get(role, "")
