@@ -137,16 +137,34 @@ T = TypeVar("T")
 
 
 class Registry:
-    def __init__(self, network: Network, capacity: int = 48, sockets: int = 12):
+    def __init__(self, network: Network, capacity: int = 48, sockets: int = 12, *, continuity=None):
         self.sources: dict[str, Source] = {}
         self.network = network
         self.capacity = capacity
         self.pool = Sockets(network, sockets)
         self.connecting = asyncio.Semaphore(3)
         self.pending = 0
+        self.continuity = continuity
+        self.resume_locks = [asyncio.Lock() for _ in range(16)]
 
     async def connect(self, uri: str) -> str:
         target = self.network.parse(uri)
+        handle = self.continuity.issue(target) if self.continuity else secrets.token_urlsafe(24)
+        await self._register(target, handle)
+        return handle
+
+    async def lookup(self, handle: str) -> Source | None:
+        if (source := self.sources.get(handle)) or not self.continuity:
+            return source
+        target = self.continuity.restore(handle)
+        if not target:
+            return None
+        async with self.resume_locks[hash(handle) % len(self.resume_locks)]:
+            if handle not in self.sources:
+                await self._register(target, handle)
+            return self.sources[handle]
+
+    async def _register(self, target: Target, handle: str):
         if len(self.sources) + self.pending >= self.capacity or self.pending >= 9:
             raise Busy()
         self.pending += 1
@@ -156,11 +174,9 @@ class Registry:
                 source.catalog = await discover(conn)
             if self.pool.stopped:
                 raise Busy()
-            handle = secrets.token_urlsafe(24)
-            while handle in self.sources:
-                handle = secrets.token_urlsafe(24)
+            if handle in self.sources:
+                raise Busy()
             self.sources[handle] = source
-            return handle
         finally:
             self.pending -= 1
 

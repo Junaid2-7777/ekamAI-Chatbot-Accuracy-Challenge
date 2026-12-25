@@ -93,10 +93,11 @@ def create_app(
     connect_budget: float = 52,
     until: float | None = None,
     interpreter=None,
+    continuity=None,
 ) -> FastAPI:
     from support.service import respond
 
-    registry = Registry(network or Network())
+    registry = Registry(network or Network(), continuity=continuity)
 
     async def retire():
         while True:
@@ -145,11 +146,17 @@ def create_app(
     async def chat(body: Chat):
         if until and time() >= until:
             return REFER
-        source = registry.sources.get(body.source_id)
+        source = await registry.lookup(body.source_id)
         if source is None:
             return REFER
         session = source.session(body.session_id)
         async with session.lock:
-            return await respond(registry, source, session, body.message, interpreter)
+            if continuity:
+                session.frame = await continuity.read(body.source_id, body.session_id, session.frame)
+            previous = session.frame
+            result = await respond(registry, source, session, body.message, interpreter)
+            if continuity and (session.frame != previous or session.frame is None):
+                await continuity.write(body.source_id, body.session_id, session.frame)
+            return result
 
     return app

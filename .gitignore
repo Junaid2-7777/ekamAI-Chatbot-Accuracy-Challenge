@@ -34,3 +34,7 @@ htmlcov/
 *.py[cod]
 build/
 dist/
+
+.vercel/
+*.secret
+.docker/

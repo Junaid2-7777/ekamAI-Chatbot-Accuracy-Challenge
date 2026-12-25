@@ -1,0 +1,135 @@
+"""Optional single-region worker continuity. This module accepts no database results."""
+
+import asyncio
+import base64
+import hashlib
+import json
+import os
+import re
+import secrets
+from dataclasses import astuple
+from time import time
+
+from cryptography.hazmat.primitives.ciphers.aead import AESGCM
+
+from support.dialogue import Frame
+from support.network import Target
+
+
+def _encoded(b: bytes):
+    return base64.urlsafe_b64encode(b).decode("ascii").rstrip("=")
+
+
+def _decoded(s: str):
+    if len(s) > 32768 or not re.fullmatch(r"[A-Za-z0-9_-]+", s):
+        raise ValueError()
+    raw = base64.urlsafe_b64decode(s + "=" * (-len(s) % 4))
+    if _encoded(raw) != s:
+        raise ValueError()
+    return raw
+
+
+class RegionalCache:
+    """Use only the regional runtime cache. Never place application state in the HTTP cache."""
+
+    async def get(self, key):
+        from vercel.cache.runtime_cache import resolve_cache
+
+        return await resolve_cache(sync=False, strict=True).get(key)
+
+    async def set(self, key, value, ttl):
+        from vercel.cache.runtime_cache import resolve_cache
+
+        await resolve_cache(sync=False, strict=True).set(key, value, {"ttl": ttl})
+
+
+class Continuity:
+    """Opaque, authenticated capabilities keep the registration with its original caller.
+
+    Never put the password, connection mapping or schema in a cache. A replacement worker
+    rediscovers the catalog through a live connection before it can answer anything.
+    Only encrypted customer constraints are eligible for the ephemeral session cache.
+    """
+
+    def __init__(self, key: str, until: int, cache=None):
+        self.until = until
+        secret = _decoded(key)
+        if len(secret) != 32:
+            raise ValueError("Invalid deployment configuration")
+        self.cipher = AESGCM(secret)
+        self.cache = cache or RegionalCache()
+
+    def seal(self, purpose: bytes, payload):
+        if time() >= self.until:
+            raise ValueError()
+        nonce = secrets.token_bytes(12)
+        wire = json.dumps([self.until, payload], ensure_ascii=False, separators=(",", ":")).encode()
+        return _encoded(nonce + self.cipher.encrypt(nonce, wire, purpose))
+
+    def open(self, purpose: bytes, ciphertext: str):
+        b = _decoded(ciphertext)
+        end, payload = json.loads(self.cipher.decrypt(b[:12], b[12:], purpose))
+        if end != self.until or time() >= end:
+            raise ValueError()
+        return payload
+
+    def issue(self, target: Target):
+        # Only the fields already checked by Network.parse, never the original connection URI.
+        return self.seal(b"pg-source-v1", astuple(target))
+
+    def restore(self, handle: str) -> Target | None:
+        try:
+            return Target(*self.open(b"pg-source-v1", handle))
+        except Exception:
+            return None
+
+    @staticmethod
+    def session(handle, session):
+        return b"user-turn-v1\0" + handle.encode("ascii") + b"\0" + session.encode("utf8")
+
+    async def read(self, handle, session, local):
+        purpose = self.session(handle, session)
+        key = hashlib.sha256(purpose).hexdigest()
+        try:
+            async with asyncio.timeout(1.0):
+                value = await self.cache.get(key)
+            if value is None:
+                return local
+            topic, operation, pairs = self.open(purpose, value)
+            return Frame(topic, operation, tuple((k, v) for k, v in pairs)) if topic else None
+        except Exception:
+            # A failed remote read cannot supply context. Preserve only the same live session.
+            return local
+
+    async def write(self, handle, session, frame: Frame | None):
+        purpose = self.session(handle, session)
+        key = hashlib.sha256(purpose).hexdigest()
+        ttl = int(self.until - time())
+        if ttl <= 0:
+            return False
+        try:
+            # A signed empty frame supersedes stale context on a topic or privacy reset.
+            value = self.seal(purpose, astuple(frame or Frame()))
+            if len(value) > 32000:
+                return False
+            async with asyncio.timeout(1.0):
+                await self.cache.set(key, value, ttl)
+            return True
+        except Exception:
+            return False
+
+
+def deployed_app():
+    """Production entry point. Key material is independent of any model credential."""
+    import logging
+    from datetime import datetime
+
+    from support.api import create_app
+
+    logging.disable(logging.CRITICAL)
+    end = datetime.fromisoformat(os.getenv("SERVICE_UNTIL", "2027-01-04T18:30:00+00:00"))
+    if not end.tzinfo:
+        raise ValueError("A time zone is required")
+    until = int(end.timestamp())
+    backend = Continuity(os.environ["SESSION_SEAL_KEY"], until)
+    return create_app(until=until, continuity=backend)

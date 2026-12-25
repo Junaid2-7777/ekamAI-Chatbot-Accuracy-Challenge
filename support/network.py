@@ -172,6 +172,7 @@ class Network:
             addresses = ["127.0.0.1"]
             options = {"sslmode": "disable"}
         else:
+            _reject_if(target.port not in self.ports or (self.hosts and target.host not in self.hosts))
             addresses = list(
                 dict.fromkeys(str(public_address(a)) for a in await resolve(target.host, target.port))
             )

@@ -4,7 +4,7 @@ from typing import Annotated
 
 from pydantic import BaseModel, ConfigDict, StringConstraints, field_validator
 
-Handle = Annotated[str, StringConstraints(min_length=1, max_length=256)]
+Handle = Annotated[str, StringConstraints(min_length=1, max_length=24576)]
 
 
 class Wire(BaseModel):
@@ -30,7 +30,7 @@ class Connected(Wire):
 
 class Chat(Wire):
     source_id: Handle
-    session_id: Handle
+    session_id: Annotated[str, StringConstraints(min_length=1, max_length=256)]
     message: Annotated[str, StringConstraints(min_length=1, max_length=4096)]
 
 
