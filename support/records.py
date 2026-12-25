@@ -1,9 +1,19 @@
 """Private reference convention for fictional non-contact transaction facts only."""
 
 import re
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 
-from support import activity, aftercare, assets, ledger, policy, receipt, settlements, subscriptions
+from support import (
+    activity,
+    aftercare,
+    assets,
+    bulk,
+    ledger,
+    policy,
+    receipt,
+    settlements,
+    subscriptions,
+)
 from support.dialogue import Frame
 from support.evidence import Missing, money, number, one, qty, reply, require, text
 from support.language import Request, digits, tokens
@@ -137,6 +147,7 @@ def references(req: Request) -> tuple[str, ...]:
         and not req.has(r"polic\w*|terms?|rules?|generally|in general|different|another|new order")
         and (
             req.short
+            or (req.has("agar|what if|if i") and req.has("sheets?|copies|units?"))
             or req.operation in _RECORDOPS
             or req.has(_NOUN)
             or req.has(
@@ -190,6 +201,12 @@ def check_subject(req: Request):
         req.q,
     ):
         raise Missing()
+    # Only suppress the exact first-person introduction, never a person or account reference.
+    # The full original request is still required for the exact record lookup.
+    q = re.sub(r"^i (?:am|m) (?:the )?customer (?:on|for) ", "", req.q)
+    if req.has("paper|print|sheets?|gsm|bulk rate|job"):
+        q = re.sub(r"\b(?:art card|card stock)\b", "paper", q)
+    req = replace(req, q=q)
     if req.has(
         "notes?|instructions?|comments?|instrument|method|mode of payment|payment mode|gateway|card|third party|mr|mrs|ms|dr"
     ):
@@ -316,15 +333,20 @@ class Purchase:
         if not delivered and promised and header.field("delivered"):
             parts.append("No delivery is recorded")
         if delivered and promised and self.req.has("on time|early|late|delay"):
-            actual = policy.local_date(self.data, delivered)
-            target = policy.local_date(self.data, promised)
-            delta = (actual - target).days
-            if delta:
-                parts.append(
-                    f"It arrived {abs(delta)} day{'s' if abs(delta) != 1 else ''} {'late' if delta > 0 else 'early'}"
-                )
+            if len(str(delivered)) > 10 and len(str(promised)) > 10:
+                from support.time_math import punctuality
+
+                parts.append("It arrived " + punctuality(promised, delivered))
             else:
-                parts.append("It arrived on time")
+                actual = policy.local_date(self.data, delivered)
+                target = policy.local_date(self.data, promised)
+                delta = (actual - target).days
+                if delta:
+                    parts.append(
+                        f"It arrived {abs(delta)} day{'s' if abs(delta) != 1 else ''} {'late' if delta > 0 else 'early'}"
+                    )
+                else:
+                    parts.append("It arrived on time")
         if self.req.has("when|date|kab|eta"):
             require(delivered or promised or shipped)
         return reply(". ".join(parts))
@@ -468,6 +490,8 @@ class Purchase:
 
     async def resolve(self, conn):
         op = self.frame.operation
+        if result := await bulk.report(conn, self):
+            return result
         if result := await aftercare.tickets(conn, self):
             return result
         if result := await aftercare.line_fact(conn, self):

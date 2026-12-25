@@ -112,3 +112,26 @@ def test_line_discount_and_specific_refund(pg, client):
     d.ask("What discount did I get on silk cloth for order XA-08?", "65", avoid=["110", "20"])
     d.change("update refund_cases set line_no=7 where case_ref='RF-01'")
     d.deny("Was the refund for it approved?", same=True)
+
+
+def test_delivery_elapsed_time_across_offsets(pg, client):
+    d = Desk(
+        pg,
+        client,
+        """
+       create table store_settings(timezone text);
+       insert into store_settings values('Asia/Kolkata');
+       create table sales_orders(order_ref text primary key,order_status text,promised_delivery timestamptz,actual_delivery timestamptz);
+       insert into sales_orders values
+         ('DM-001','delivered','2025-07-05 06:00Z','2025-07-05 13:10+05:30'),
+         ('DM-002','delivered','2025-07-05 18:25Z','2025-07-06 00:13+05:30'),
+         ('DM-003','delivered','2025-07-05 06:00Z','2025-07-05 09:00+03:00');
+    """,
+    )
+    d.ask(
+        "Was order DM-001 delivered on time?", "1 hour", "40 minutes", "late", avoid=["arrived on time"]
+    )
+    d.ask("Was order DM-002 delivered late?", "18 minutes", "late", avoid=["1 day late"])
+    d.ask("Did order DM-003 arrive on time?", "arrived on time")
+    d.change("update sales_orders set actual_delivery='2025-07-05 05:50Z' where order_ref='DM-001'")
+    d.ask("Did order DM-001 arrive early?", "10 minutes", "early")

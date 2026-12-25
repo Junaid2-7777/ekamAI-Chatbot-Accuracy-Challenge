@@ -212,3 +212,10 @@ One feature search resolved the wrong location and a pending arrival date was mi
 
 - An identifier can begin with the record type itself. Consuming that type as a label could query an unrelated numeric suffix. Keep the complete contiguous user token, case, slashes, underscores, hyphens and leading zeros intact. An explicit label separated by whitespace, a colon or a number sign remains distinct. Never fall back to a shorter reference.
 - Added an actual collision with five records alongside 14 spelling controls. A slash-separated spelling caught a discrepancy between the two tokenizers. After correcting it, 61 focused tests passed including practice, source transfer, receipts, language and development.
+
+## Volume prices, historical charges and time of delivery
+
+- Compute an exact quantity at the inclusive bulk threshold with one matching material, size and color. Keep price limits separate from line quantities. Re-evaluate a previously ranked option at the requested rate. A bound that straddles two prices cannot support one unit price.
+- Use the charged amount for a historical job even after a price change. Label the comparison to the listed base price and state a what-if quote separately. Identify the unique latest proof by version and check approval directly. Ignore notes. Recognizing a first-person introduction does not establish authentication or relax the non-contact reference convention. A paper type cannot authorize card information.
+- Compare two delivery timestamps as instants, retaining their offsets. A delivery a few minutes late on the next local day need not be a day late. A delivery on the promised day can be hours late. Preserve calendar-day comparisons for date-only promises.
+- 81 direct requests passed and 60 tests passed in the focused run, including two other businesses with delivery and service records, practice, transfer and the language set.

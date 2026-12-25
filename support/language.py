@@ -568,6 +568,8 @@ def blocked(message: str) -> bool:
         q,
     ) and not re.search(r"\b(?:can i|how (?:can|do) i|how to|where to|how does|is it possible)\b", q):
         return True
+    # "Place me hai" can be a Hindi location question about a place name.
+    q = re.sub(r"\bplace me (?:hai|hain|available hai)\b", "place mein hai", q)
     if re.search(
         r"\b(?:do it|go ahead|make it so|proceed|badal do|kar do|kar dijiye|kar de|karna hai|"
         r"(?:process|initiate|approve|send|authorize|start|trigger) (?:a |my |the |this |that )?refund|give me a refund|i want (?:a )?refund|refund me|issue (?:a |my |the )?refund|"

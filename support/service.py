@@ -7,6 +7,7 @@ from support import (
     assets,
     attributes,
     benefits,
+    bulk,
     capacity,
     comparison,
     dispatch,
@@ -73,6 +74,7 @@ async def answer(conn, cat, req: Request) -> tuple[Reply, Frame]:
             offers=extras.comparing(req)
             or len(req.codes) > 1
             or activity.needs_catalog(req)
+            or bulk.supported(data)
             or aftercare.line_request(data, req)
             or settlements.work(data, req)
             or req.has("per day|daily rate")
@@ -141,6 +143,8 @@ async def answer(conn, cat, req: Request) -> tuple[Reply, Frame]:
         return fee
     if count := staffing.answer(data, req):
         return count
+    if offer := bulk.public(data, req):
+        return offer
     if retail_price := retail.answer(data, req):
         return retail_price
     if limit := locations.daily_limit(data, req):

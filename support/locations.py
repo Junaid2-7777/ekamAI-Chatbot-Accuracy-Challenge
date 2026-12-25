@@ -74,7 +74,7 @@ _FIELDS = {
 }
 _SITE_WORDS = r"garages?|salons?|resorts?|depots?|branch(?:es)?|shops?|outlets?|offices?|locations?|stores?|cent(?:er|re)s?|showrooms?|hubs?|studios?|counters?|facilit(?:y|ies)|sites?|cinemas?|stations?|terminals?|depots?|venues?|parks?|campuses?"
 _EXTRA = set(
-    """chair wahan was were located situated bay garage salon hub outlet since chal raha rahi chalta chali ev printing mode khula khuli present presence closest within locally local has closed weekly off timings daily nearby working timing holiday exception can available accessible wheelchair step free ramp access open close business offered provide include still active inactive enabled disabled current feature amenity city town state region district hub studio station kiosk map cinema building terminal venue branch usual regular time saturday sunday weekend weekday weekend-open opening closing date exact now tomorrow yesterday am pm please when until morning evening school around find outlet shop counter name where located does chain address or pincode pin postal code post postcode zip area reach contact connect phone telephone extension no staff number percent percentage surcharge extra fee zero without non both any require in operation operational minimum maximum charge low high least highest lowest smaller larger most more waale open sundays open on show has do parking count number screen total capacity established year originally first opened location building shop near specific what about instead airport station happen place is closed close willing see which off aaj kab khulta khulti khulne khula band bhai sir kya hai available what time opening city ka kaun closed chalu access day this""".split()
+    """chair wahan was were located situated bay garage salon hub outlet since chal raha rahi chalta chali ev printing mode khula khuli present presence closest within locally local has closed weekly off timings daily nearby working timing holiday exception can available accessible wheelchair step free ramp access open close business offered provide include still active inactive enabled disabled current feature amenity city town state region district hub studio station kiosk map cinema building terminal venue branch usual regular time saturday sunday weekend weekday weekend-open opening closing date exact now tomorrow yesterday am pm please when until morning evening school around find outlet shop counter name where located does chain toh address or pincode pin postal code post postcode zip area reach contact connect phone telephone extension no staff number percent percentage surcharge extra fee zero without non both any require in operation operational minimum maximum charge low high least highest lowest smaller larger most more waale open sundays open on show has do parking count number screen total capacity established year originally first opened location building shop near specific what about instead airport station happen place is closed close willing see which off aaj kab khulta khulti khulne khula band bhai sir kya hai available what time opening city ka kaun closed chalu access day this""".split()
 ) | set(opening._WEEKDAYS)
 
 
@@ -161,7 +161,9 @@ def _features(search):
     if (
         not ask
         and feature
-        and req.has("and in|what about|how about|aur|instead|and at|is it in|is that in")
+        and req.has(
+            "and in|what about|how about|aur|instead|and at|is it in|is that in|toh.*(?:me|mein) hai"
+        )
         and not req.has("hours?|phone|opening|close|city|active|inactive")
     ):
         negative = feature.startswith("!")

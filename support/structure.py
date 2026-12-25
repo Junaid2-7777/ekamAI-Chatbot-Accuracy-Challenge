@@ -497,6 +497,22 @@ def family(table: Relation) -> str:
         or words & {"hour", "holiday", "exception", "closure", "opening", "schedule", "timing"}
     ):
         return "hours"
+    if (
+        not order_keys
+        and names
+        & {
+            "bulk_threshold",
+            "bulk_min_quantity",
+            "min_bulk_quantity",
+            "bulk_minimum",
+            "volume_threshold",
+            "bulk_threshold_qty",
+            "bulk_min_qty",
+            "min_bulk_qty",
+        }
+        and names & {"bulk_rate", "bulk_price", "bulk_unit_price", "volume_rate", "volume_price"}
+    ):
+        return "offer"
     if "deal" in words and {"deal_code", "deal_label"} <= names and not order_keys:
         return "adjustment"
     if words & {"holiday", "closure", "exception", "timing", "hours", "hour"} and names & {

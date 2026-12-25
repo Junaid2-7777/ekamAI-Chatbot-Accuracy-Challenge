@@ -239,6 +239,8 @@ def _threshold(req: Request, clause: str):
 
 
 def prioritized(req: Request):
+    if req.has("lead time|urgent print|urgent printing|rush charge|rush fee"):
+        return True
     if req.has("agar|what if|what happens") and req.has("pick nahi|miss.*pick|pick.*late|late.*pick"):
         return True
     if req.has("add ons?|addons?") and req.has("premium|prices?|under|cost|below|above|cheapest"):
@@ -368,7 +370,11 @@ def candidate(data: Data, req: Request):
     explicit = prioritized(req)
     if req.has(
         r"my order|my booking|can you|can we|should i pay|i received|why|approved?|approval status|got|pending|status|was my|when.*my refund|i was|i want|file a claim|make a claim|where is my|account"
-    ) or any(any(c.isalpha() for c in code) for code in req.codes):
+    ) or any(
+        any(c.isalpha() for c in code)
+        and not (req.has("lead time") and re.fullmatch(r"[A-Ca-c]\d", code))
+        for code in req.codes
+    ):
         return None
     if result := _brackets(data, req):
         return result
@@ -430,6 +436,14 @@ def candidate(data: Data, req: Request):
             continue
         title = concepts(label(str(r.get("heading") or "")).replace("_", " "))
         words = concepts(str(body))
+        if req.has("lead time") and any(
+            code.casefold() not in tokens(str(body))
+            for code in req.codes
+            if any(c.isalpha() for c in code)
+        ):
+            continue
+        if req.has("urgent|rush") and not ({"urgent", "rush"} & (title | words)):
+            continue
         if r.has("limit_days", "loan_period_days"):
             words.add("duration")
         if r.has("grace_period_days", "grace_days"):
