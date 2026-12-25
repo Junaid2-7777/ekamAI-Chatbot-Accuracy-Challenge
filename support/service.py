@@ -14,6 +14,7 @@ from support import (
     policy,
     rates,
     relevance,
+    showings,
     terms,
     timetable,
     units,
@@ -92,6 +93,8 @@ async def answer(conn, cat, req: Request) -> tuple[Reply, Frame]:
         or req.has("stock|inventory|remaining quantity")
     )
     await data.public(conn, stock=stock)
+    if showing := showings.resolve(data, req):
+        return showing
     if scoped := locations.locate(data, req):
         return scoped
     if req.has(r"late fees?|fine|overdue") and req.has("cost|charge|fine|fee|fees|pay"):

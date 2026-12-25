@@ -169,6 +169,10 @@ def tokens(value: str, *, language=False) -> tuple[str, ...]:
 
 
 def noun(value: str) -> str:
+    if value in {"movies", "cookies", "ties", "brownies", "smoothies", "pies", "booties"}:
+        return value[:-1]
+    if value in {"series", "species"}:
+        return value
     if value.endswith("ies") and len(value) > 4:
         return value[:-3] + "y"
     if value.endswith(("sses", "ches", "xes", "shes")):

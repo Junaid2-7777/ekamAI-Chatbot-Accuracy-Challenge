@@ -13,6 +13,10 @@ def label(raw: str) -> str:
 
 
 def stem(word: str) -> str:
+    if word in {"movies", "cookies", "ties", "brownies", "smoothies", "pies", "booties"}:
+        return word[:-1]
+    if word in {"series", "species"}:
+        return word
     if word.endswith("ies"):
         return word[:-3] + "y"
     if word.endswith(("ches", "sses", "xes", "shes", "puses")) and not word.endswith(("bases", "ouses")):
