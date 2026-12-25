@@ -820,6 +820,8 @@ def allowed(column: Column, kind: str) -> bool:
         "cost_to_company",
     }:
         return False
+    if kind == "order" and name in {"consignee_city", "sender_city", "recipient_city", "receiver_city"}:
+        return True
     if tokens & _PRIVATE_FIELD:
         return kind == "site" and name in {
             "public_phone",
@@ -828,6 +830,53 @@ def allowed(column: Column, kind: str) -> bool:
             "business_phone",
             "support_phone",
         }
+    if kind in {"order", "line", "event"} and (
+        name
+        in {
+            "created_by",
+            "logged_by",
+            "updated_by",
+            "handled_by",
+            "approved_by",
+            "collected_by",
+            "signed_by",
+            "assigned_to",
+            "payment_details",
+            "note",
+            "instructions",
+            "metadata",
+            "raw",
+            "reason",
+        }
+        or tokens
+        & {
+            "learner",
+            "customer",
+            "agent",
+            "sender",
+            "recipient",
+            "staff",
+            "phone",
+            "email",
+            "emergency",
+            "instrument",
+            "notes",
+            "patient",
+            "comment",
+            "contact",
+            "commentary",
+            "coach",
+            "technician",
+            "driver",
+            "bank",
+            "employer",
+            "manager",
+            "mechanic",
+            "resident",
+            "consignee",
+        }
+    ):
+        return False
     if kind in {"order", "line", "event"} and (
         tokens & {"name", "email", "description", "reason", "detail", "body", "text"}
     ):
@@ -838,6 +887,7 @@ def allowed(column: Column, kind: str) -> bool:
             "plan_name",
             "variant_name",
             "title_name",
+            "status_text",
         }
     if kind in {"order", "line", "event"} and name in {
         "payment_details",

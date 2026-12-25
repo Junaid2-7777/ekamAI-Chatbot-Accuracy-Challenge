@@ -356,31 +356,72 @@ class Data:
             ],
         )
 
-    async def records(self, conn, refs: tuple[str, ...]):
+    def identifiers(self, s: Shape):
+        # Only a record's own identifiers, never a customer's or branch's number.
+        fk = {label(k) for e in self.edges if e.child == s.oid for k in e.source}
+        candidates = [n for n in s.candidates("reference") if n not in fk and n in s.fields]
+        if s.kind == "event":
+            # A foreign booking or invoice code in an event without a declared
+            # parent cannot serve as its own reference.
+            own = {label(n) for n in s.relation.pk}
+            candidates = [
+                n
+                for n in candidates
+                if n in own
+                or n in {"code", "ref", "id", "reference", "number"}
+                or re.fullmatch(
+                    r"(?:refund|request|return|invoice|inv|bill|receipt|claim|transaction|payment|change|ticket|event)_(?:ref|code|number|no|id)",
+                    n,
+                )
+            ]
+        return tuple(
+            k
+            for k in candidates
+            if not k.startswith(
+                (
+                    "customer_",
+                    "client_",
+                    "user_",
+                    "pupil_",
+                    "person_",
+                    "learner_",
+                    "employee_",
+                    "card_",
+                    "patron_",
+                    "student_",
+                    "payment_method_",
+                    "account_",
+                )
+            )
+        )
+
+    def identifies(self, row: Row, ref: str):
+        return any(
+            row.fields[name] is not None and str(row.fields[name]) == ref
+            for name in self.identifiers(row.shape)
+        )
+
+    async def records(self, conn, refs: tuple[str, ...], kind="order"):
         require(0 < len(refs) <= 6)
         projections = []
         for s in self.shapes.values():
-            if s.kind != "order":
+            if s.kind != kind or s.oid in self.tables:
                 continue
-            names = s.candidates("reference")
-            if not names:
-                continue
-            # Only a record's own identifiers, never a customer's or branch's number.
-            fk = {label(k) for e in self.edges if e.child == s.oid for k in e.source}
-            names = [
-                k
-                for k in names
-                if k not in fk
-                and not k.startswith(("site_", "store_", "branch_", "location_", "city_", "product_"))
-            ]
+            names = self.identifiers(s)
             if names:
                 projections.append(
                     Projection(s, tuple(((name, v),) for name in names[:5] for v in refs))
                 )
         await self.load(conn, projections)
 
-    async def children(self, conn, parents: list[Row], *kinds: str):
+    async def children(self, conn, parents: list[Row], *kinds: str, also: tuple[str, ...] = ()):
         clauses = defaultdict(set)
+        if also:
+            require(len(also) <= 3 and kinds == ("event",))
+            for shape in self.shapes.values():
+                if shape.kind == "event":
+                    for key in self.identifiers(shape)[:5]:
+                        clauses[shape.oid].update(((key, code),) for code in also)
         for parent in parents:
             for e in self.edges:
                 if e.parent != parent.oid or self.shapes[e.child].kind not in kinds:
