@@ -24,6 +24,7 @@ from support import (
     retail,
     settlements,
     showings,
+    staffing,
     stays,
     stockcells,
     subscriptions,
@@ -136,6 +137,8 @@ async def answer(conn, cat, req: Request) -> tuple[Reply, Frame]:
         return hours
     if fee := thresholds.tier(data, req):
         return fee
+    if count := staffing.answer(data, req):
+        return count
     if retail_price := retail.answer(data, req):
         return retail_price
     if limit := locations.daily_limit(data, req):

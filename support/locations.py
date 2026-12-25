@@ -155,6 +155,31 @@ def _features(search):
                     )
                     ask.setdefault((key, neg), set()).add(k)
                     break
+    # On a location change, reapply the customer's explicit facility filter.
+    # Re-derive which booleans mean it from this schema on every request.
+    feature = req.prior.get("site_feature")
+    if (
+        not ask
+        and feature
+        and req.has("and in|what about|how about|aur|instead|and at|is it in|is that in")
+        and not req.has("hours?|phone|opening|close|city|active|inactive")
+    ):
+        negative = feature.startswith("!")
+        key = feature.lstrip("!")
+        for shape in search.db.shapes.values():
+            if shape.kind != "site":
+                continue
+            for k, col in shape.fields.items():
+                if col.kind != "bool" or k in shape.candidates("enabled", "disabled"):
+                    continue
+                if (info := attributes._phrases(k)) and info[0] == key:
+                    ask.setdefault((key, negative), set()).add(k)
+        require(ask)
+    if len(ask) == 1:
+        name, neg = one(ask)
+        search.frame = search.frame.edit(site_feature=("!" if neg else "") + name)
+    else:
+        search.frame = search.frame.edit(site_feature=None)
     return ask
 
 
@@ -465,7 +490,12 @@ def location(search: Search):
                 verb = "has" if neg else "does not have"
                 if name == "walk-ins":
                     verb = "accepts" if neg else "does not accept"
-                return reply(f"No. {site_label(one(chosen))} {verb} {text(name)}")
+                feature = {
+                    "warehouse": "a warehouse",
+                    "flagship": "flagship status",
+                    "rooftop": "a rooftop",
+                }.get(name, name)
+                return reply(f"No. {site_label(one(chosen))} {verb} {text(feature)}")
             return reply(f"No matching location offers {text(wanted)}")
     if req.has("weekends?") and req.has("which|list|any|where|show"):
         places = [r for r in places if _weekend(search.db, r)]
@@ -519,6 +549,16 @@ def location(search: Search):
             )
         )
         return reply(f"{site_label(place)} has code {text(place.get('code'))}")
+    if (
+        specific
+        and not asks
+        and req.has("where|located|situated|location")
+        and not req.has("hours?|when|time|open|opening|close")
+    ):
+        place = one(places)
+        area = place.pick("state_name", "state", "province", "district")
+        if area and str(area).casefold() not in names.casefold() and place.get("city"):
+            return reply(f"{names}, {text(area)}")
     if deliberate and specific and not asks:
         return reply(f"Yes. {names} is {'inactive' if inactive else 'active'}")
     if asks:

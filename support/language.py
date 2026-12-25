@@ -546,7 +546,8 @@ def blocked(message: str) -> bool:
         and not re.search(r"\b(?:do they|can they|are they)\b", q)
     ):
         return True
-    if re.search(r"\b(?:phone|telephone|number|contact|details?|address)\b", q) and (
+    contact_query = re.sub(r"\bnumber of (?:staff|employees)\b", "headcount", q)
+    if re.search(r"\b(?:phone|telephone|number|contact|details?|address)\b", contact_query) and (
         re.search(r"['’]s\b", raw)
         or re.search(r"\b(?:customer|employee|staff|manager|driver|owner|patron|member)\b", q)
     ):

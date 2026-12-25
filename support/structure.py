@@ -48,14 +48,14 @@ ALIASES = {
     ),
     "colour": (
         "colour color finish shade hue colour_name color_name finish_name colourway "
-        "exterior_color colour_option color_variant"
+        "exterior_color colour_option color_variant colour_primary color_primary primary_colour primary_color"
     ),
     "size": (
         "size dimension dimensions option variant variant_name configuration style pack_size "
         "size_label size_name volume_label pack_label variant_label model_variant serving_size "
         "option_label option_name portion portion_size size_option option_value"
     ),
-    "material": "material fabric composition made_of",
+    "material": "material fabric composition made_of fabric_type material_type fabric_name",
     "brand": "brand manufacturer make maker brand_name",
     "price": (
         "sale_price selling_price effective_price offer_price discounted_price final_price "
@@ -912,6 +912,22 @@ def allowed(column: Column, kind: str) -> bool:
     if kind == "rule" and name in {"exception_note", "exclusion_note", "exceptions_note"}:
         return True
     if kind == "offer" and name in {"flavour_note", "flavor_note"}:
+        return True
+    if (
+        kind == "site"
+        and column.numeric
+        and name
+        in {
+            "total_staff",
+            "staff_count",
+            "num_staff",
+            "number_of_staff",
+            "employee_count",
+            "total_employees",
+            "number_of_employees",
+            "staff_headcount",
+        }
+    ):
         return True
     if tokens & _PRIVATE_FIELD:
         return kind == "site" and name in {

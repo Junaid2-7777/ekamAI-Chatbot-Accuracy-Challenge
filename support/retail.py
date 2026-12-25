@@ -35,7 +35,7 @@ _GLOBAL = (
     "stock_all_stores",
     "stock_across_stores",
 )
-_VARIANTS = frozenset(_PACK + _ENERGY)
+_VARIANTS = frozenset(_PACK + _ENERGY + _CARE + _GLOBAL)
 _LOCAL = {"city", "place"}
 _IDENT = {"subject", "category", "code"}
 _DIM = r"kg|kgs|kilo|kilos|kilograms?|g|gms?|grams?|l|lit(?:re|er)s?|ml|inch|inches|cm"
@@ -231,7 +231,11 @@ class Shelf:
         )
         require(not re.search(r"(?<!\w)-\s*\d", req.raw))
         frame = _numbers(req, hits, frame)
-        if req.has("limited edition"):
+        if req.has("limited edition") and not (
+            hits.keys() & _IDENT
+            and req.has("is|hai|was|does|still")
+            and not req.has("any|list|which|stock|available")
+        ):
             frame = frame.edit(limited=1)
         if req.has("cheapest|lowest price|most affordable|costliest|highest price|most expensive"):
             frame = frame.edit(
@@ -269,6 +273,9 @@ class Shelf:
         require(active)
         unit = one({self.db.currency(r) for r in active})
         currency_check(req, unit)
+        if frame.get("in_stock"):
+            active = [r for r in active if _posted(self.db, r) > 0]
+            require(active)
         if frame.get("rank"):
             price = (max if frame.get("rank") == "high" else min)(r.amount() for r in active)
             active = [r for r in active if r.amount() == price]
@@ -303,6 +310,44 @@ def _warranty(shelf, req, items):
     return reply(f"{products}. The standard warranty is {qty(months)} months.{more} {clause}")
 
 
+def _posted(data, row):
+    if row.field("stock"):
+        amount = number(row.get("stock"))
+    elif row.has(*_GLOBAL):
+        amount = number(row.pick(*_GLOBAL))
+    else:
+        cells = data.related(row, "stock", parents=False)
+        require(cells)
+        amounts = [number(c.get("stock")) for c in cells]
+        require(all(n >= 0 and int(n) == n for n in amounts))
+        amount = sum(amounts)
+    require(amount >= 0 and int(amount) == amount)
+    return amount
+
+
+def _detail(req, items):
+    lines = []
+    for row in items:
+        name = describe(row)
+        if req.has("limited edition"):
+            flag = row.pick(*_LIMITED)
+            require(isinstance(flag, bool))
+            lines.append(
+                f"Yes. {name} is a limited edition" if flag else f"No. {name} is not a limited edition"
+            )
+        if req.has("care|washing instructions?|how.*wash"):
+            lines.append(f"Care for {name} — " + text(row.pick(*_CARE)))
+        if req.has("fabric|material"):
+            lines.append(f"{name} is made of {text(row.get('material'))}")
+        if req.has("color|colou?rs?"):
+            color = text(row.get("colour"))
+            if secondary := row.pick(*_SECONDARY):
+                color += ", with " + text(secondary) + " as the secondary colour"
+            lines.append(f"{name} is {color}")
+    require(lines)
+    return reply(". ".join(lines))
+
+
 def _availability(shelf, req, hits, items):
     from support.market import site_label
 
@@ -312,19 +357,30 @@ def _availability(shelf, req, hits, items):
     specific = bool(hits.keys() & _LOCAL)
     require(not specific or selected)
     result = []
+    listing = (
+        specific
+        and req.has("limited edition")
+        and req.has("items?|any|which|what|list")
+        and not hits.keys() & _IDENT
+    )
+    if listing:
+        require(all(s.active() and shelf.db.related(s, "stock", parents=False) for s in selected))
     for row in items:
         if row.field("stock") and not specific:
             cells = [(None, number(row.get("stock")))]
         else:
             cells = []
             rows = shelf.db.related(row, "stock", parents=False)
-            require(rows)
+            if not rows and not specific and row.has(*_GLOBAL):
+                cells = [(None, _posted(shelf.db, row))]
             for site in selected:
                 matches = [n for n in rows if shelf.db.related(n, "site") == [site]]
-                if not matches and not specific:
+                if not matches and (not specific or listing):
                     continue
                 cell = one(matches)
                 cells.append((site, number(cell.get("stock"))))
+            if not cells and listing:
+                continue
             require(cells)
         require(all(n >= 0 and int(n) == n for _, n in cells))
         total = sum(n for _, n in cells)
@@ -341,12 +397,26 @@ def _availability(shelf, req, hits, items):
             for k, n in cells
             if k
         ]
-        scoped = " in recorded store counts" if details and len(selected) > len(details) else ""
         cost = money(row.amount(), shelf.db.currency(row))
-        line = f"{describe(row)} costs {cost} and {inventory}{scoped}"
+        if details and len(selected) > len(details):
+            line = f"{describe(row)} costs {cost}. The listed stores report {qty(total)} in stock"
+        else:
+            line = f"{describe(row)} costs {cost} and {inventory}"
         if details:
             line += ". " + ", ".join(sorted(details))
+            if not specific and row.has(*_GLOBAL):
+                aggregate = number(row.pick(*_GLOBAL))
+                require(aggregate >= 0 and int(aggregate) == aggregate)
+                if aggregate != total or len(selected) > len(details):
+                    line += f". The catalog reports {qty(aggregate)} across all stores"
+                    if aggregate != total:
+                        line += ". These counts differ"
         result.append(line)
+    if not result and listing:
+        return reply(
+            "No limited edition items are listed in stock at "
+            + ", ".join(sorted(map(site_label, selected)))
+        )
     return reply(". ".join(result) if result else "None of the matching items is in stock")
 
 
@@ -385,14 +455,29 @@ def answer(data, request):
     require(items)
     if not any(r.active() for r in items) and len(items) == 1:
         return reply(f"{describe(one(items))} is not currently listed"), frame
+    if frame.get("rank") and req.has("available|in stock") and not hits.keys() & _LOCAL:
+        frame = frame.edit(in_stock=1)
+    if req.has("available|in stock") and frame.get("rank") and hits.keys() & _LOCAL:
+        require(False)
     items = shelf.choose(items, req, frame)
     op = req.operation or old.operation or "list"
     if req.has("warranty|guarantee|extended|extension"):
         op = "warranty"
     if req.has("flavou?rs?"):
         op = "flavour"
-    if req.has("stock|available|availability|left|remaining|inventory"):
+    if req.has("stock|available|availability|left|remaining|inventory") or (
+        frame.get("limited") and hits.keys() & _LOCAL
+    ):
         op = "stock"
+    if not hits.keys() & _LOCAL and (
+        (req.has("limited edition") and not frame.get("limited"))
+        or req.has("care|how.*wash|washing instructions?")
+        or (
+            req.has("color|colou?rs?|fabric|material")
+            and not req.has("stock|price|cost|available|under|cheapest")
+        )
+    ):
+        return _detail(req, items), frame.switch("retail", "list")
     frame = frame.switch("retail", op)
     if op == "warranty":
         require(not hits.keys() & _LOCAL)
