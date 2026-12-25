@@ -20,6 +20,7 @@ from support import (
     merchandise,
     options,
     outlets,
+    packs,
     policy,
     portions,
     pricebook,
@@ -141,6 +142,7 @@ async def answer(conn, cat, req: Request) -> tuple[Reply, Frame]:
         stock=stock
         or stockcells.supports(data)
         or retail.supports(data)
+        or packs.supports(data)
         or pricebook.has_local_rates(data),
     )
     if (

@@ -2,6 +2,7 @@
 
 import re
 from calendar import month_abbr, month_name
+from dataclasses import replace
 
 from support import attributes, opening, policy, relevance, terms
 from support.evidence import Missing, date_label, number, one, qty, reply, require, text
@@ -266,6 +267,32 @@ def _unknown_city(search, extra):
 
 def locate(data, req):
     """Explicit site inquiries take precedence over coincidental public product words."""
+    if (
+        req.prior.topic == "catalog"
+        and req.prior.get("site_check")
+        and re.fullmatch(
+            r"is (?:it|this|that)(?: store| branch| location| shop)?(?: located)? in .+", req.q
+        )
+    ):
+        sites = data.rows("site")
+        ix = Index()
+        add_sites(ix, sites)
+        hits, frame = ix.search(req, req.prior)
+        require(set(hits) == {"city"} and hits["city"].positions)
+        # On this turn a city tests the last explicit place, not a switch
+        # to an unrelated outlet which happens to serve that city.
+
+        last, _ = ix.search(replace(req, q="", parts=()), req.prior)
+        require("place" in last)
+        place = one(last["place"].values)
+        target = sites[place]
+        require(target.get("city"))
+        search = Search(data, req, [], sites, hits, frame, None, 1)
+        require(not list(relevance.leftover(search, _EXTRA)))
+        prefix = "Yes" if place in hits["city"].values else "No"
+        return reply(
+            f"{prefix}. {site_label(target, False)} is in {text(target.get('city'))}"
+        ), req.prior
     if not data.rows("site") or not (req.has(_SITE_WORDS) or req.has("floor capacity")):
         return None
     if not (
@@ -320,7 +347,9 @@ def location(search: Search):
     op = search.frame.operation
     metric = _metric(req, search.frame)
     asks = _features(search)
-    deliberate = req.has("active|inactive|enabled|disabled|operational|in operation")
+    deliberate = req.has(
+        "active|inactive|enabled|disabled|operational|in operation|operate|operates|operating"
+    )
     inactive = req.has("inactive|disabled|not active|not operational")
     if req.has(
         "that (?:site|store|branch|hub|shop|cinema|location|station)|there too|that one|this (?:store|location|branch)"
@@ -368,6 +397,10 @@ def location(search: Search):
         | {"code", "s"}
         | {noun(w) for name, _ in asks for w in name.split()}
     )
+    if deliberate:
+        extra.update({"operate", "operating"})
+    if asks:
+        extra.update({"allow", "allowed", "support", "accept", "offer", "permit", "provide"})
     if "wide format" not in {name for name, _ in asks}:
         extra.discard("printing")
     if any(key == "walk-ins" for key, _ in asks):
@@ -415,6 +448,9 @@ def location(search: Search):
     if miss := _unknown_city(search, extra):
         return miss
     specific = bool(search.hits.keys() & {"place", "city"} and len(places) == 1)
+    search.frame = search.frame.edit(
+        site_check=1 if specific and "place" in search.hits and deliberate else None
+    )
     if deliberate:
         require(
             all(

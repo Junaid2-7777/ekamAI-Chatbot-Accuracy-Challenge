@@ -258,3 +258,9 @@ One feature search resolved the wrong location and a pending arrival date was mi
 
 - Distinguish the general offer of free delivery from the thresholds for a specific purchase. Return both the charging rule and the waiver for a general question. For a standard courier exception require the requested product words to be present in the applicable clause. Do not infer an exact-boundary fee from two open intervals.
 - 194 direct checks passed across related policy, receipt and settings fixtures, followed by 22 HTTP tests including practice.
+
+## Hard constraints on labelled packs
+
+- A request for a large bottle matched the smaller one in a shop. Treat the label's actual dimension, pack type, purchase count and product exclusions as independent constraints. Filter all variants before pricing or checking aisle stock. When only a refill is listed at the requested volume, name that distinction without inventing availability at the requested store.
+- A source may reuse one numeric column for grams and millilitres. Keep the explicit label unit, cross-check the amount and never exchange one dimension for the other. Also honor retirement and launch dates, distinguish a branch pickup feature from a pickup event, and confirm a named store's city against its actual row.
+- Started at 18 of 38 new direct checks. All 108 pack and price checks passed. A further regression test caught the same direct-parent issue recorded earlier for outlet-specific groceries. Both catalog paths now share that check. The 27-test HTTP rerun passed including practice, stock, labels and changed records. Exposed bookstore replay attempted 21 of 21 factual turns with four referrals.

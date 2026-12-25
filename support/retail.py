@@ -64,6 +64,11 @@ _NAMES = {
 }
 
 
+def standalone(data, s):
+    """A direct site parent makes the SKU itself an outlet listing."""
+    return not any(e.child == s.oid and data.shapes[e.parent].kind == "site" for e in data.edges)
+
+
 def supports(data):
     return any(
         s.kind == "offer"
@@ -71,7 +76,7 @@ def supports(data):
         and s.candidates("price")
         # Pack weight alone cannot turn an outlet's menu into a freestanding catalog.
         # Keep its local prices, feature flags and discounts on the site-aware path.
-        and not any(e.child == s.oid and data.shapes[e.parent].kind == "site" for e in data.edges)
+        and standalone(data, s)
         for s in data.shapes.values()
     )
 

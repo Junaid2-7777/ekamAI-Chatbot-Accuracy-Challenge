@@ -28,6 +28,12 @@ _FRAGMENT = set(
 _NO_AUTOCORRECT = _GRAMMAR | set(
     "least fewer under above below within total latest earliest lowest highest costlier cheaper budget today price limit spend".split()
 )
+_QUANTITY_UNITS = frozenset(
+    "adult bar bottle box carton child cm copy day g gm gram hour inch inr item jar kg litre ml month night of pack packet people person piece pouch pump refill rs rupee sachet seat sheet spray ticket tin tub tube unit vial".split()
+)
+_QUANTITY_LEADS = frozenset(
+    "above below between buy inr least most need order rs rupee take than under want".split()
+)
 _PRIORITY = {
     "code": 12,
     "category": 10,
@@ -164,6 +170,18 @@ class Index:
                 matched = self._lookup(phrase)
                 if matched:
                     quality, priority, role, ids = matched
+                    # A count or a budget can accidentally equal an internal
+                    # family code. A numeric code must not swallow its unit.
+                    if (
+                        role == "code"
+                        and len(phrase) == 1
+                        and phrase[0].isdigit()
+                        and (
+                            (b < len(words) and words[b] in _QUANTITY_UNITS)
+                            or (a and words[a - 1] in _QUANTITY_LEADS)
+                        )
+                    ):
+                        continue
                     if (
                         role == "place"
                         and len(phrase) == 1

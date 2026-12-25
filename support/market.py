@@ -144,7 +144,7 @@ def add_sites(index: Index, sites: list[Row]):
                 index.add(i, "feature", k.removeprefix("has_").removeprefix("is_").replace("_", " "))
 
 
-def add_offers(index: Index, offers: list[Offer]):
+def add_offers(index: Index, offers: list[Offer], *, skip_label=None):
     from support.enrolment import LANGUAGE, MODE
 
     for i, o in enumerate(offers):
@@ -160,6 +160,8 @@ def add_offers(index: Index, offers: list[Offer]):
             if r.pick("edition", "edition_number") is not None:
                 index.add(i, "edition", f"edition {r.pick('edition', 'edition_number')}")
             for role in ("name", "code", "category", "brand", "size", "colour", "material"):
+                if skip_label and skip_label(r, r.field(role)):
+                    continue
                 v = r.get(role)
                 if v is not None:
                     index.add(i, "subject" if role == "name" else role, v)

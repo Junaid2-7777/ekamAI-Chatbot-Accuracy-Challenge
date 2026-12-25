@@ -2,7 +2,7 @@
 
 import re
 
-from support import dated_slots, faq, policy, pricebook, relevance
+from support import dated_slots, faq, packs, policy, pricebook, relevance
 from support.dialogue import Frame
 from support.evidence import money, number, one, qty, reply, require, text
 from support.language import as_number, noun, tokens
@@ -37,7 +37,7 @@ _EXTRA = {
     noun(w)
     for w in """
  book copy edition branch store sale selling sold anywhere workshop class seat stock
- price total buy buying pack piece packet unit quantity take pick calculate amount discounted current
+ price total check buy buying pack piece packet unit quantity take pick calculate amount discounted current
  difference discount each sheet box jar bottle tub pencil title show list cheap how many selection please
  pay s m same there ones another cheaper where left among them remain given there other alternative
  aisle shelf locate actual retail base active available cost have still does it carry stocked outfit
@@ -47,9 +47,9 @@ _EXTRA = {
 }
 
 
-def _register(data, offers, sites):
+def _register(data, offers, sites, measured):
     ix = Index()
-    add_offers(ix, offers)
+    add_offers(ix, offers, skip_label=packs.variant_field if measured else None)
     add_sites(ix, sites)
     fields = {
         word
@@ -151,6 +151,7 @@ def _bare_count(req, positions, limits):
                     "box",
                     "item",
                     "packet",
+                    *packs.UNIT_WORDS,
                     "x",
                 }
                 or (i + 1 in positions and req.has("total|cost|price|want|buy|how much"))
@@ -224,14 +225,19 @@ def _filters(req, frame, hits, offers):
 
 def quote(data, req):
     calendar = dated_slots.applies(data, req)
-    if not (calendar or pricebook.has_local_rates(data)):
+    measured = packs.supports(data)
+    local = pricebook.has_local_rates(data)
+    if not (calendar or measured or local):
         return None
     offers = offerings(data)
     sites = data.rows("site")
-    ix = _register(data, offers, sites)
+    ix = _register(data, offers, sites, measured)
+    req, spec = packs.split(req) if measured else (req, {})
     new, _ = ix.search(req, Frame())
     previous = req.prior.switch("merchandise")
     if not _identity(new) and not previous.get("priced"):
+        if spec.get("pack_size") or spec.get("container"):
+            require(False)
         return None
     if calendar:
         hits, frame = ix.search(req, previous)
@@ -266,8 +272,9 @@ def quote(data, req):
                 del hits[k]
                 frame = frame.edit(**{"match_" + k: None})
     search = Search(data, req, offers, sites, hits, frame, None, 1)
-    relevance.check(search, _EXTRA)
-    require(not list(relevance.leftover(search, _EXTRA)))
+    extra = (_EXTRA | packs.UNIT_WORDS | {"returnable", "care"}) if measured else _EXTRA
+    relevance.check(search, extra)
+    require(not list(relevance.leftover(search, extra)))
     # Every identifier, including an unrecognized model suffix, must have evidence.
     bound = {i for h in hits.values() for i in h.positions}
     require(
@@ -277,6 +284,11 @@ def quote(data, req):
         )
     )
     found = _visible(search)
+    if measured:
+        frame = frame.edit(**spec)
+        found, alternative = packs.select(search, ix, found, frame)
+        if alternative:
+            return alternative, Frame()
     require(found)
     frame = _filters(req, frame, hits, found)
     old_n = int(previous.get("units", 1))
@@ -291,11 +303,14 @@ def quote(data, req):
     elif req.operation:
         frame = frame.switch("merchandise", req.operation)
     frame = frame.edit(priced=1)
-    eligible = [o for o in found if o.active()]
+    eligible = [o for o in found if (packs.current(data, o) if measured else o.active())]
     if not eligible:
-        return reply(
-            ", ".join(sorted({pricebook.caption(o) for o in found})) + " is currently unavailable"
-        ), frame
+        return packs.unavailable(data, found), frame
+    if req.has("returnable") or (
+        previous.operation == "returnable" and not req.operation and not req.has("stock|available|where")
+    ):
+        require(not req.has("if|once|within|once|when|price|cost|stock"))
+        return packs.returnable(eligible), frame.switch("merchandise", "returnable")
     if active:
         return reply(", ".join(sorted({pricebook.caption(o) for o in eligible})) + " is active"), frame
     selected = search.places() if hits.keys() & _SITES else []
@@ -319,7 +334,7 @@ def quote(data, req):
                 o,
                 selected,
                 price=not (where and not frame.get("cost") and not frame.get("rank")),
-                complete=len(eligible) == 1,
+                complete=len(eligible) == 1 and (not where or len(selected) == 1),
             )
             if not block and not listing:
                 require(False)
@@ -357,9 +372,9 @@ def quote(data, req):
             require(len({c.product for c in cells}) == 1)
             winner = one({c.product for c in cells})
             here = [c for c in book.cells(winner) if c.place in target and c.count() > 0]
-            require(all(c.place for c in cells))
             if here:
                 return reply("Yes. " + ". ".join(c.render(inventory=True) for c in here)), frame
+            require(all(c.place for c in cells))
             return reply(
                 f"No matching stock listed there for the {'lowest' if rank == 'minimum' else 'highest'} priced option. "
                 + ". ".join(c.render(inventory=True) for c in cells)
@@ -379,7 +394,9 @@ def quote(data, req):
             show_base=not frame.get("cost"),
         )
         if (
-            not c.place
+            local
+            and sites
+            and not c.place
             and n == 1
             and not frame.get("cost")
             and len(cells) <= 4
