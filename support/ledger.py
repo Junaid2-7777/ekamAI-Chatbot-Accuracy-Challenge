@@ -73,6 +73,8 @@ _MONETARY = {
     "net": "net_amount net_charge net_total final_amount net_paid paid_amount amount_paid",
     "charge": "charged_amount gross_amount amount_charged charge_amount total_charged total_charge",
     "fee": "change_fee reschedule_fee amendment_fee modification_fee",
+    "room": "total_room_charge room_charge room_charges accommodation_charge accommodation_amount",
+    "amenity": "amenity_charge amenities_charge amenity_charges amenities_total amenity_total",
     "deposit": "deposit_paid deposit_amount security_deposit advance_paid deposit",
     "balance": "balance_due outstanding_amount outstanding_balance remaining_balance remaining_due balance_amount unpaid_amount amount_outstanding amount_due balance",
     "unit": "unit_price unit_price_charged unit_rate price_per_unit rate_per_unit unit_charge billed_rate",
@@ -89,6 +91,8 @@ LABELS = {
     "net": "net amount",
     "charge": "amount charged",
     "fee": "change fee",
+    "room": "room charge",
+    "amenity": "amenity charge",
     "deposit": "deposit",
     "balance": "balance due",
     "unit": "unit rate",
@@ -326,6 +330,8 @@ def measure(data, header, events, req, role):
 def metrics(req: Request):
     found = []
     for role, pattern in [
+        ("amenity", r"(?:amenity|amenities) (?:charge|fee|cost)s?"),
+        ("room", r"(?:room|accommodation) (?:charge|cost)s?"),
         ("tax", r"tax|gst|vat|taxes"),
         ("base", r"base (?:amount|price|fare|charge|cost|fees?|rate)|subtotal|pre tax|before tax"),
         ("discount", r"discounts?|rebate|discounted"),

@@ -7,7 +7,7 @@ a receipt from today's catalog price or settlement from a booking's status.
 from datetime import datetime
 
 from support import ledger
-from support.evidence import Missing, money, number, one, qty, reply, require, text
+from support.evidence import Missing, day, money, number, one, qty, reply, require, text
 from support.language import Request
 from support.ledger import names, render_date
 from support.structure import label, parts
@@ -25,11 +25,33 @@ def _stay(data, header, req):
     which = [k for k in _STAY_DATES if req.has(rf"check(?:ed)? ?{k}")]
     if not which and req.has("dates|what date|which date|what days|which days|for when"):
         which = list(_STAY_DATES)
-    if not which or req.has(r"cancel\w*|refund\w*|cutoff|charge\w*|booked on|policy"):
+    length = req.has("nights?|how long|length of stay")
+    guests = req.has("how many guests?|number of guests?|guest count|kitna guests?|party size")
+    if not (which or length or guests) or req.has(
+        r"cancel\w*|refund\w*|cutoff|charge\w*|booked on|policy"
+    ):
         return None
     start, end = [header.pick(*fields) for fields in _STAY_DATES.values()]
     require(start and end and start <= end)
     parts = []
+    if guests:
+        n = number(header.get("party"))
+        require(n > 0 and int(n) == n)
+        parts.append(f"The booking is for {qty(n)} guest" + ("s" if n != 1 else ""))
+    if length or len(which) == 2:
+        require(
+            not length
+            or not req.has("actually|actual|did i stay|did we stay|spent|extended|remaining|add|extend")
+        )
+        n = (day(end) - day(start)).days
+        require(
+            n >= 0
+            and (
+                not header.has("nights", "number_of_nights", "num_nights")
+                or number(header.pick("nights", "number_of_nights", "num_nights")) == n
+            )
+        )
+        parts.append(f"The booked stay is {n} night" + ("s" if n != 1 else ""))
     for k in which:
         planned = header.pick(*_STAY_DATES[k])
         actual = header.pick(
@@ -452,6 +474,10 @@ async def report(conn, purchase):
         and not req.has("declared value")
     ):
         return None
+    if req.has("amenity|amenities") and req.has(
+        "cover|covers|items?|itemi[sz]ed|include|includes|breakdown|what for|for which|which amenities"
+    ):
+        raise Missing()
     roles = ledger.metrics(req)
     payment_state = req.has(
         "payment (?:state|status|received)|settled|has .* been paid|is (?:it|this|that|my .*?) paid|status of (?:my |the )?payment|is payment|payment successful|did .*payment go through"

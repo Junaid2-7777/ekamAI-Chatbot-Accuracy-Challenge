@@ -128,7 +128,7 @@ def _phrases(field):
     return name, {name}
 
 
-def _available_flags(options):
+def available_flags(options):
     fields = {}
     for shape in {r.oid: r.shape for o in options for r in o.rows}.values():
         for field, col in shape.fields.items():
@@ -168,7 +168,7 @@ def features(search):
     prior = search.frame.get("flag_requirements", "")
     if not search.offers or (not search.subjects and "feature" in search.hits):
         return None
-    fields = _available_flags(search.offers)
+    fields = available_flags(search.offers)
     req = search.req
     asks = {}
     used = set()

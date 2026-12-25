@@ -22,6 +22,7 @@ from support import (
     relevance,
     settlements,
     showings,
+    stays,
     stockcells,
     subscriptions,
     terms,
@@ -88,7 +89,11 @@ async def answer(conn, cat, req: Request) -> tuple[Reply, Frame]:
         and not req.has(r"polic\w*|rules?|conditions?|if i|can i|usually|general")
     ):
         raise Missing()
-    if faq.prioritized(req) or (req.operation == "custom" and req.has("return|refund|exchange")):
+    if (
+        faq.prioritized(req) or (req.operation == "custom" and req.has("return|refund|exchange"))
+    ) and not (
+        stays.supported(data) and req.has("extra beds?") and req.has(r"\d+ (?:guests?|people|adults?)")
+    ):
         await data.public(conn, offers=False)
         if found := faq.candidate(data, req):
             return found, Frame("policy", req.operation)
@@ -128,6 +133,8 @@ async def answer(conn, cat, req: Request) -> tuple[Reply, Frame]:
         return hours
     if limit := locations.daily_limit(data, req):
         return limit
+    if stay := stays.answer(data, req):
+        return stay
     if quoted := portions.quote(data, req):
         return quoted
     if plans := subscriptions.plans(data, req):

@@ -280,7 +280,7 @@ ALIASES = {
     "weight": "weight_kg weight_in_kg shipment_weight_kg kg weight_g grams weight_grams weight",
     "party": (
         "party_size people_count pax guest_count attendees participants num_seats ticket_count "
-        "passenger_count booked_seats number_of_guests headcount number_of_people guests "
+        "passenger_count booked_seats number_of_guests num_guests headcount number_of_people guests "
         "persons"
     ),
     "voided": (

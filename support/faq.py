@@ -110,7 +110,7 @@ def concepts(value: str):
     return {_LEXICON.get(t, t) for t in terms - _COMMON if len(t) > 2 and not t.isdigit()}
 
 
-def _allowed(row: Row):
+def allowed(row: Row):
     return not any(
         str(row.fields[k]).strip().casefold() not in {"*", "all", "global", "any", "everyone", "general"}
         for k in row.fields.keys() & SCOPED_FIELDS
@@ -270,7 +270,7 @@ def _brackets(data, req):
         r
         for r in data.rows("rule")
         if r.has("refund_percentage", "refund_percent", "refund_pct")
-        and _allowed(r)
+        and allowed(r)
         and policy.current_rule(data, r)
     ]
     if not rows or not req.has("refund|cancel|cancelled|canceled|money back"):
@@ -424,7 +424,7 @@ def candidate(data: Data, req: Request):
     matches = []
     for r in data.rows("rule"):
         body = r.get("body")
-        if not body or not _allowed(r):
+        if not body or not allowed(r):
             continue
         title = concepts(label(str(r.get("heading") or "")).replace("_", " "))
         words = concepts(str(body))
@@ -437,6 +437,23 @@ def candidate(data: Data, req: Request):
         if keys & {"cod", "deal"} - (title | words):
             continue
         overlap = (title | words) & keys
+        scope = keys & {
+            "pet",
+            "smoking",
+            "alcohol",
+            "photography",
+            "camera",
+            "bag",
+            "allergen",
+            "wheelchair",
+            "accessibility",
+            "parking",
+            "allergy",
+            "gluten",
+            "bicycle",
+        }
+        if scope - overlap:
+            continue
         if not overlap or (requested and not overlap & requested and len(overlap - _WEAK) < 2):
             continue
         if not explicit and not (keys & title or len(words & keys) >= 2):
