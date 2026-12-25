@@ -63,6 +63,8 @@ _PAYMENT = INVOICE | {
 }
 _UNITS = ("", "_inr", "_usd", "_paise", "_paisa", "_cents", "_eur", "_gbp", "_rs", "_aud", "_cad")
 _MONETARY = {
+    "payable": "amount_payable total_payable fee_payable net_payable payable_amount final_payable",
+    "scheduled": "planned_amount scheduled_amount installment_amount instalment_amount expected_amount amount_scheduled",
     "tax": "tax_amount tax tax_total total_tax taxes tax_paid taxes_paid gst_amount gst gst_paid tax_charged vat vat_amount sales_tax",
     "base": "base_amount base_charge base_price base_fee subtotal_amount base_cost subtotal sub_total base_fare amount_before_tax pre_tax_amount base_cost basic_charge principal_amount",
     "total": "grand_total order_total total_billed billed_amount amount_billed fee_charged total_amount total_charge invoice_total total_due total_payable final_cost total_fare total_price bill_amount final_amount total_cost charge_amount total_charged total_paid total",
@@ -148,9 +150,13 @@ def sum_of(values):
     return result
 
 
+def amount_field(shape, role: str):
+    candidates = (*_NAMES.get(role, ()), *shape.candidates(role))
+    return next((n for n in candidates if n in shape.fields and shape.fields[n].numeric), None)
+
+
 def amount(data: Data, row: Row, role: str):
-    candidates = list(_NAMES.get(role, ())) + list(row.shape.candidates(role))
-    key = next((n for n in candidates if n in row.fields and row.shape.fields[n].numeric), None)
+    key = amount_field(row.shape, role)
     if not key:
         return None
     value = number(row.fields[key])

@@ -133,7 +133,7 @@ ALIASES = {
         "status state stage current_status order_state shipment_status current_state milestone "
         "booking_status delivery_status order_status fulfillment_status job_status "
         "current_stage payment_status ticket_status booking_state status_name last_status "
-        "progress repair_status payment_state reservation_status"
+        "progress repair_status payment_state reservation_status enrolment_status enrollment_status"
     ),
     "enabled": (
         "is_active active is_available available sellable is_sellable sale_enabled enabled "

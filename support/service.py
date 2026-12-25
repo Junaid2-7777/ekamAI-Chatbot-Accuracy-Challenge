@@ -74,6 +74,7 @@ async def answer(conn, cat, req: Request) -> tuple[Reply, Frame]:
             offers=extras.comparing(req)
             or len(req.codes) > 1
             or activity.needs_catalog(req)
+            or req.has("batch|course|class|plan")
             or bulk.supported(data)
             or aftercare.line_request(data, req)
             or settlements.work(data, req)

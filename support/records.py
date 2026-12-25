@@ -8,6 +8,7 @@ from support import (
     aftercare,
     assets,
     bulk,
+    instalments,
     ledger,
     policy,
     receipt,
@@ -89,6 +90,10 @@ def references(req: Request) -> tuple[str, ...]:
         code
         for code in req.codes
         if code in raw
+        and not (
+            re.fullmatch(r"\d+(?:st|nd|rd|th)", code, re.I)
+            and req.has(re.escape(code.casefold()) + r" (?:install?ments?|emis?|payments?)")
+        )
         and not re.fullmatch(
             r"\d+[-_]?(?:days?|nights?|hours?|mins?|minutes?|yrs?|years?|months?|weeks?|kgs?|g|gm|ml|km|cm|seater|kg|gb|kwh|pcs|pieces?|pack|person|guests?)",
             code,
@@ -148,6 +153,7 @@ def references(req: Request) -> tuple[str, ...]:
         and (
             req.short
             or (req.has("agar|what if|if i") and req.has("sheets?|copies|units?"))
+            or req.has("install?ments?|emis?|outstanding|balance|baaki|baki|pending (?:payment|amount)")
             or req.operation in _RECORDOPS
             or req.has(_NOUN)
             or req.has(
@@ -490,6 +496,8 @@ class Purchase:
 
     async def resolve(self, conn):
         op = self.frame.operation
+        if result := await instalments.report(conn, self):
+            return result
         if result := await bulk.report(conn, self):
             return result
         if result := await aftercare.tickets(conn, self):
