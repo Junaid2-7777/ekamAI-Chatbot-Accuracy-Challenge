@@ -3,7 +3,7 @@
 import re
 from dataclasses import dataclass
 
-from support import activity, assets, ledger, policy, receipt, settlements, subscriptions
+from support import activity, aftercare, assets, ledger, policy, receipt, settlements, subscriptions
 from support.dialogue import Frame
 from support.evidence import Missing, money, number, one, qty, reply, require, text
 from support.language import Request, digits, tokens
@@ -462,6 +462,10 @@ class Purchase:
 
     async def resolve(self, conn):
         op = self.frame.operation
+        if result := await aftercare.tickets(conn, self):
+            return result
+        if result := await aftercare.line_fact(conn, self):
+            return result
         if result := await self.referenced_lines(conn):
             return result
         if result := await subscriptions.report(conn, self):

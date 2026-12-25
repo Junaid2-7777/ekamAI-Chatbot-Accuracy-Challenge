@@ -2,6 +2,7 @@
 
 from support import (
     activity,
+    aftercare,
     allowances,
     assets,
     attributes,
@@ -72,6 +73,7 @@ async def answer(conn, cat, req: Request) -> tuple[Reply, Frame]:
             offers=extras.comparing(req)
             or len(req.codes) > 1
             or activity.needs_catalog(req)
+            or aftercare.line_request(data, req)
             or settlements.work(data, req)
             or req.has("per day|daily rate")
             or order.frame.operation in {"contents", "warranty", "return", "assembly"},

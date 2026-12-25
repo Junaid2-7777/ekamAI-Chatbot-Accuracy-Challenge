@@ -564,6 +564,23 @@ def family(table: Relation) -> str:
         return "site"
     if "zone" in words and not order_keys and names & {"zone_name", "area_name", "locality"}:
         return "offer"
+    if (
+        "ticket" in words
+        and order_keys
+        and names
+        & {"order_id", "order_ref", "order_code", "order_number", "booking_id", "booking_ref", "sale_id"}
+        and names & {"ticket_id", "ticket_number", "ticket_no", "ticket_ref", "ticket_code"}
+        and names
+        & {
+            "scheduled_at",
+            "scheduled_date",
+            "scheduled_for",
+            "planned_at",
+            "scheduled_time",
+            "planned_time",
+        }
+    ):
+        return "event"
     if words & {"payment", "bill", "invoice", "billing", "refund", "return", "receipt"} and words & {
         "item",
         "line",
@@ -1058,7 +1075,7 @@ def describe(table: Relation) -> Shape:
         "weight": "actual_weight_kg weight_in_grams weight_gm",
         "currency": "base_currency default_currency",
         "timezone": "default_timezone report_timezone timezone_name local_tz business_tz",
-        "state": "status_code status_flag batch_state batch_status show_status change_status request_status repair_status service_status delivery_state state_name",
+        "state": "status_code status_flag case_status batch_state batch_status show_status change_status request_status repair_status service_status delivery_state state_name",
         "total": "total_billed amount_billed fee_charged total_paid total_charge total_billed_amount total_fare total_charged",
         "paid": "total_paid amount net_amount collected_amount actual_amount net_paid charged_amount",
         "ordered": "booking_timestamp booking_datetime order_datetime booked_on registration_date registered_on created_date",

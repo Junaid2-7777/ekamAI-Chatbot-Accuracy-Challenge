@@ -201,3 +201,9 @@ One feature search resolved the wrong location and a pending arrival date was mi
 - Preserve the difference between the sum of posted location rows and the independently stated catalog total. When they disagree report both. A complete location-specific listing can support “no limited edition items are listed” even if catalog stock elsewhere is positive. A missing specific cell cannot justify an out-of-stock answer. Use explicit care, color, material and limited-edition fields instead of trying to infer them from a title.
 - Public headcounts may be read only from an aggregate column on the location. Staff names, shifts and contact information stay private. Re-bind the caller's earlier cities before combining locations. Repeat a stated property filter when the caller switches cities. A location without a requested feature can support a negative.
 - 144 direct requests passed, followed by 66 focused tests including privacy, site filters, mixed levels of inventory, changed counts, language, practice and transfer.
+
+## Post-purchase services
+
+- Treat a ticket scheduled for an order as a separate event. Keep its completion time and ticket status distinct from its scheduled time and order status. With two tickets, an unresolved “it” cannot identify either one. Only a verified complete link supports absence.
+- Match a caller's product words within the exact purchased lines, including an item that is no longer listed. Re-resolve those words and their line number on a refund follow-up. An approved amount says nothing about settlement. Do not surface private case reasons. Reject a dangling line and a mixed-subject request.
+- 58 tests passed. Both added PostgreSQL fixtures were rerun with a reference switch and an additional self-reference form, 34 requests in total. The local tracing helper now treats any unexpected exception as a test failure even for an anticipated handoff.
