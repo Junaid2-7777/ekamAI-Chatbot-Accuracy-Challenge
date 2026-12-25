@@ -40,6 +40,7 @@
 |---|---|
 | A [read-only user](../docs/03-practice-database.md) saw zero foreign keys in one information-schema view and seven through the catalog. | Use permission-aware catalog discovery and test composite relationships with a non-owner. |
 | [Two rankings](../docs/research/14-local-schema-retrieval.md) agreed 23 times and chose the wrong field in 12 of those agreements. | Keep competing interpretations and test grain, role and event time independently. |
+| The closest three labels [missed a selected field on 12 of 25 practice turns](../docs/research/15-practice-retrieval.md). | Keep the whole authorized structural graph on small sources. Retrieve policy clauses separately and seek required operands even when they score poorly. |
 | A [cross-session test](../docs/research/12-transfer-experiments.md) returned no departures after settings were removed, although all six trips existed. | Validate prerequisites for negative answers separately from the final join. |
 | Separate reads [produced −5 seats](../docs/research/12-transfer-experiments.md) when the only actual answers were two or five. | Use a consistent snapshot per turn and a fresh one for the follow-up. |
 | [Short-language tests](../docs/research/13-language-stress-test.md) showed that normalization can collapse two different plans or room names. | Preserve ordered original spans, script marks, exact IDs, numbers and comparisons locally. |

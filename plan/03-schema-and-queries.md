@@ -39,6 +39,8 @@ First choose the subject and requested measure. Form candidate paths joining bot
 
 The initial search budget is three candidates per uncertain role and up to two **complete** competing plans. This is a tunable compute limit. Retain high-priority exact matches even if outside the shortlist. On small schemas examine every compatible role before a definitive negative. For larger ones a cut search remains incomplete. Two top-three encoder views covered 29 of 32 invented targets yet agreed on twelve wrong first choices. Use them only if a measured improvement justifies the deployment cost.
 
+**Apply limits per role after decomposing the question.** In a [controlled ranking of the 25 factual examples](../docs/research/15-practice-retrieval.md), three global field candidates missed the selected role twelve times. The policy-text probes ranked 42nd, 34th and 33rd. Keep a separate path to governing terms and settings. For availability, require a specific inventory or capacity role even if a price or size wins the initial search. If using a quantized encoder, verify that changing unrelated batch contents cannot change a customer's evidence selection.
+
 ## 3. Bind mentions before arithmetic
 
 1. **Protect the literal.** Preserve codes, dimensions, decimal points, negation, versions, accents and original word order. Separate a request for four units from a four-person capacity. Parse an amount only after assigning its role. Use exact, parameterized comparison for identifiers. Never fuzzy-repair a private reference.

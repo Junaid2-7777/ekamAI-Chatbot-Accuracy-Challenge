@@ -50,6 +50,7 @@ For the proposed implementation and schedule, open the [build plan](../plan/READ
 | [Four PostgreSQL experiments](research/12-transfer-experiments.md) | Different payment answers under competing dates and keys, local time and ties, missing slot counts and a negative availability that never existed. | End-to-end interpretation, cross-source isolation and deployed load. |
 | [32 pairs of short messages](research/13-language-stress-test.md) | 64 authored branches with expected behavior. Four meaning-changing lexical collisions reproduced, including decimal and Devanagari loss. | Accuracy of an Adaption-backed or local parser. |
 | [32 field lookups on four schemas](research/14-local-schema-retrieval.md) | Compared lexical retrieval and one local CPU encoder over 48 invented labels. The table-qualified representation placed the correct field in the first three 25 times. | Generalization, query correctness or inference on a hidden schema. The prompts share four business contexts. |
+| [25 practice field lookups](research/15-practice-retrieval.md) | A search over 52 column labels retrieved the chosen field among its top three on only 13 factual turns. Adding full user history changed the failure cases without increasing that total. | Whether a complete question parser, graph-based lookup and answer verifier would deliver a correct customer response. |
 
 ## Evidence discipline
 
