@@ -507,6 +507,14 @@ def blocked(message: str) -> bool:
     raw = digits(message.casefold())
     if protected(q, raw):
         return True
+    if re.search(r"\bloyalty points\b", q) and not (
+        re.search(r"\b(?:orders?|purchases?)\b", q)
+        and re.search(
+            r"\b(?:did i (?:get|earn|receive)|points (?:were )?(?:earned|awarded|credited))\b", q
+        )
+        and not re.search(r"\b(?:balance|redeem|account|customer|client|someone|all|history|total)\b", q)
+    ):
+        return True
     masked = (
         _DATED_REF.sub("recordcode", raw) if re.search(rf"\b(?:{_ACCOUNT}|status|track)\b", q) else raw
     )
@@ -517,7 +525,7 @@ def blocked(message: str) -> bool:
         r"sql|database|schema|hidden|internal|private|secret\w*|staff notes?|admin|billing address|who rented|who s borrowing|who is borrowing|who borrowed|list (?:the )?students|recipient name|"
         r"my address|their(?! (?:prices?|rates?|costs?|fees?|color|sizes?|names and prices|timings|opening|closing|locations|amenities|facilities|plug standard|duration|surcharge|capacity)\b)|his|her|someone|another person|my (?:partner|brother|sister|boss|co worker|coworker|mother|father|relative|cousin)|other customer\w*|another|neighbou?r\w*|friend\w*|padosi|"
         r"colleague|husband|wife|personal|customer (?:list|name|details?|records?|contact)|name of (?:the )?(?:customer|borrower|recipient|client|purchaser)|list (?:of )?(?:all )?(?:customers|members|employees|patrons|borrowers)|all orders|all bookings|list customers|"
-        r"(?:credit |debit )?card (?:number|on file|is on file|did i|was used)|payment method (?:on file|used)|email|mobile|address of|residence|otp|dob|date of birth|loyalty points|"
+        r"(?:credit |debit )?card (?:number|on file|is on file|did i|was used)|payment method (?:on file|used)|email|mobile|address of|residence|otp|dob|date of birth|"
         r"fight this|challenge (?:this|the|my) (?:fee|charge|bill)|unfair|charged in error|galat (?:bill|charge|paise)|dispute\w*|complain(?:t|ing)?|escalate|argue|overcharged|twice|double charged|charged double|do baar|unauthori[sz]ed|fraud\w*)\b",
         q,
     ):

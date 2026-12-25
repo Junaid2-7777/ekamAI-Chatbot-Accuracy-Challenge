@@ -59,6 +59,7 @@ _BASICS = {
     "exchange_days": "exchange_window_days exchange_period_days",
     "return_days": "return_window_days sale_return_window_days return_period_days",
     "basket_limit": "max_items_per_order maximum_items_per_order max_order_items",
+    "point_value": "loyalty_point_value point_value loyalty_point_value_inr point_value_inr value_per_point value_per_loyalty_point loyalty_point_worth",
     "loyalty": "loyalty_threshold_inr loyalty_threshold loyalty_spend_threshold loyalty_minimum_spend",
     "tax": "tax_rate tax_percentage tax_percent tax_pct gst_rate gst_percent gst_pct gst_percentage default_gst_rate sales_tax_rate service_tax_rate vat_rate vat_percent gst_rate_percent gst_rate_pct vat_rate_percent tax_rate_percent",
     "basis": ALIASES["basis"] + " pricing_unit unit_basis",
@@ -198,6 +199,14 @@ def render(data, key):
     if key == "prefix":
         require(re.fullmatch(r"[A-Za-z][A-Za-z0-9_-]{0,11}", raw))
         return f"The order number prefix is {raw}"
+    if key == "point_value":
+        amount = number(raw)
+        unit = data.currency()
+        if any(r.has("loyalty_point_value_inr", "point_value_inr") for r in data.rows("setting")):
+            require(not unit or unit == "INR")
+            unit = "INR"
+        require(amount >= 0 and unit)
+        return f"One loyalty point is worth {money(amount, unit)}"
     if key == "shipping":
         return f"The free shipping threshold is {money(number(raw), data.currency())}"
     if key == "tax":
@@ -244,6 +253,11 @@ def render(data, key):
 
 
 def requested(req: Request):
+    if re.fullmatch(
+        r"(?:(?:what s|what is|how much is|value of|the|value|a|one|1|ek|of|per|each|loyalty|reward) )+point(?: (?:ki|ka|value|kya|hai|worth|in|rs|rupees|inr))*",
+        req.q,
+    ) and req.has("value|worth|how much"):
+        return ["point_value"]
     if req.prior.topic == "basket" and req.has("tax|gst|vat") and not req.has("rate|percentage"):
         return None
     if (

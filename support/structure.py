@@ -212,7 +212,7 @@ ALIASES = {
     ),
     "delivered": (
         "delivered_on delivered_at delivered_date actual_delivery delivery_completed_at "
-        "actual_delivery_date received_at received_on received_date delivery_date "
+        "actual_delivery_at actual_delivery_date received_at received_on received_date delivery_date "
         "actual_delivery_on delivered_time delivery_at delivery_timestamp completed_at "
         "arrived_at completed_on fulfilled_at collected_at"
     ),
@@ -662,6 +662,20 @@ def family(table: Relation) -> str:
         "component",
     }:
         return "line"
+    if (
+        "return" in words
+        and any(n.startswith(("order_", "purchase_", "invoice_")) for n in order_keys)
+        and names
+        & {
+            "return_status",
+            "request_status",
+            "refund_amount",
+            "return_qty",
+            "requested_on",
+            "requested_at",
+        }
+    ):
+        return "event"
     if order_keys and (
         ("inspection" in words and names & {"inspected_at", "inspection_date", "inspection_ref"})
         or ("deposit" in words and names & {"held_amount", "released_amount"})
@@ -1200,7 +1214,7 @@ def describe(table: Relation) -> Shape:
         "enabled": "is_functional is_operational functional operational is_enforced",
         "quantity": "units_count no_of_units ticket_qty",
         "heading": "topic_name",
-        "reference": "sub_id sub_ref inv_id session_id session_ref request_code payment_code awb_no bill_id registration_id return_id invoice_id",
+        "reference": "sub_id sub_ref inv_id session_id session_ref request_code payment_code awb_no bill_id registration_id return_id return_code return_ref return_number invoice_id",
         "price": "base_charge base_price base_monthly_fee add_cost menu_price pass_fee monthly_cost selling_fee base_tariff ticket_cost entry_price charge_per_unit price_each list_price",
     }
     for role, spec in ALIASES.items():

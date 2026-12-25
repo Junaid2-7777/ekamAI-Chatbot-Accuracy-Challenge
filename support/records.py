@@ -12,6 +12,7 @@ from support import (
     ledger,
     policy,
     receipt,
+    returns,
     settlements,
     subscriptions,
 )
@@ -138,6 +139,8 @@ def references(req: Request) -> tuple[str, ...]:
         or req.has(r"my|mera|meri|detail\w*|last paid|how many seat|postage")
     ):
         return refs
+    if not refs and req.has("point") and req.has("worth|value") and not req.has("order|booking|my"):
+        return ()
     # A change to a hypothetical public policy does not inherit a past purchase.
     if (
         not refs
@@ -200,6 +203,12 @@ class PrivateSubject(Missing):
 
 
 def check_subject(req: Request):
+    if (
+        req.prior.topic == "record"
+        and req.prior.get("returned")
+        and re.fullmatch(r"why (?:not approved|was it (?:denied|rejected|not approved))", req.q)
+    ):
+        raise Missing()
     # A field-only question about the same purchase does not change its owner.
     # Reject the field itself. Never retain context across an ownership challenge.
     if req.prior.topic == "record" and re.fullmatch(
@@ -210,6 +219,15 @@ def check_subject(req: Request):
     # Only suppress the exact first-person introduction, never a person or account reference.
     # The full original request is still required for the exact record lookup.
     q = re.sub(r"^i (?:am|m) (?:the )?customer (?:on|for) ", "", req.q)
+    if req.has("my order") and len(req.codes) == 1:
+        code = req.codes[0]
+        if any(c.isalpha() for c in code) and any(c.isdigit() for c in code):
+            literal = re.escape(" ".join(tokens(code, language=True)))
+            if re.fullmatch(
+                rf"i (?:am|m) (?:the )?customer (?:{literal} )?(?:did my order reach me|has my order (?:{literal} )?been delivered|what is my order status)",
+                q,
+            ):
+                q = q.replace("customer ", "", 1)
     if req.has("paper|print|sheets?|gsm|bulk rate|job"):
         q = re.sub(r"\b(?:art card|card stock)\b", "paper", q)
     req = replace(req, q=q)
@@ -532,6 +550,8 @@ class Purchase:
         if result := await aftercare.line_fact(conn, self):
             return result
         if result := await self.referenced_lines(conn):
+            return result
+        if result := await returns.report(conn, self):
             return result
         if result := await subscriptions.report(conn, self):
             return result
