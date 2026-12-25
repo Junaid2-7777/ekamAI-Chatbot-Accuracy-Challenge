@@ -33,6 +33,7 @@
 | Accuracy comparisons | [06 · Evaluation](06-evaluation.md) | Does an improvement survive changes to names, rows, session order, language and business structure? |
 | Hosting and safety | [07 · Operations](07-operations.md) | What protects the one-time database connection, deadlines and credentials? |
 | Entry and interview | [08 · Submission and walkthrough](08-submission-and-walkthrough.md) | How will an evaluator verify the public API, Git history and 2–3 minute demonstration? |
+| Final sign-off | [09 · Release record template](09-release-record.md) | Which revision was actually tested and submitted, what did it cost and what defects remain? |
 
 ## What the measurements changed
 

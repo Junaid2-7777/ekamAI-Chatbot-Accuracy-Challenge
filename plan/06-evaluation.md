@@ -130,6 +130,8 @@ These are engineering goals. Do not surrender an otherwise valid opportunity for
 
 ### One scorecard per revision, retained on owned test data only
 
+Use a private copy of the [release record template](09-release-record.md) to track actual results. Include a repeat test where unrelated questions enter and leave an encoder batch. Ensure another customer's language never changes a previously supported selection.
+
 Record the SHA, environment and artifact identifier, fixture manifests, local parser and model versions, cost assumption, run time, random seed and changed behavior. For each suite and business show `N, U, C, H, Z, F`, points, ceiling, pessimistic points, answerable success, referral precision/recall, unnecessary referrals, complete lists, full sessions correct, missing/extra claims, invalid/late calls, p50/p95/max latency, usage and credit estimate. Use “undefined” for empty denominators.
 
 Also list cases gained and lost, first fault, reproducible mutation, fix and regression test. Cross-check totals and counts independently. Use paired whole-session comparisons and keep all variants of the same underlying scenario grouped. Never turn multiple retries, load replays or paraphrases into independent examples.

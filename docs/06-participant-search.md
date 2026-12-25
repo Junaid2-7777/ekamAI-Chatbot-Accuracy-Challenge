@@ -42,7 +42,7 @@ An independent search widened the vocabulary to ComWise, Turrant, Grihastha, Eka
 
 [TensorHack](https://tensorhack.com/hackathons/unstop-1870094-7006a80c) has a generic teammate section with no identified entry. [Jamao](https://jamao.in/e/ekam-ai-build-sprint-chatbot-accuracy-challenge) uses 4 January in its header, although the body distinguishes the earlier submission deadline from the uptime obligation. The [official timeline](01-event.md) controls. Product demonstrations under the company name are catalogued separately in the [video review](research/06-video-transcripts.md).
 
-## How to update the finding
+## Later search and how to update the finding
 
 **23:03 IST recheck, 25 December.** A final pass over the same date-scoped repositories, commits and public code results found no attributable entry. With a push-date filter instead of a creation-date filter, the three API markers together found two older, unrelated projects. The four public code queries for the practice stem, event title, fictional business with handoff, and product-location pair with handoff returned zero each. The index also omitted this repository's published evidence, so zero is a weak negative.
 
