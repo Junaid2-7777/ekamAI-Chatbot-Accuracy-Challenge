@@ -6,6 +6,7 @@ from support import (
     attributes,
     capacity,
     comparison,
+    extras,
     faq,
     hire,
     locations,
@@ -61,10 +62,13 @@ async def answer(conn, cat, req: Request) -> tuple[Reply, Frame]:
         order = await Purchase.bind(conn, data, req, refs)
         await data.public(
             conn,
-            offers=len(req.codes) > 1
+            offers=extras.comparing(req)
+            or len(req.codes) > 1
             or activity.needs_catalog(req)
             or order.frame.operation in {"contents", "warranty", "return", "assembly"},
         )
+        if extras.comparing(req):
+            return extras.compare(order), order.frame
         return await order.resolve(conn), order.frame
     if faq.prioritized(req) or (req.operation == "custom" and req.has("return|refund|exchange")):
         await data.public(conn, offers=False)
@@ -94,6 +98,8 @@ async def answer(conn, cat, req: Request) -> tuple[Reply, Frame]:
         or req.has("stock|inventory|remaining quantity")
     )
     await data.public(conn, stock=stock or stockcells.supports(data))
+    if quote := extras.quote(data, req):
+        return quote
     if showing := showings.resolve(data, req):
         return showing
     if scoped := locations.locate(data, req):

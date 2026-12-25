@@ -456,7 +456,7 @@ def blocked(message: str) -> bool:
     if re.search(
         r"\b(?:do it|go ahead|make it so|proceed|badal do|kar do|kar dijiye|kar de|karna hai|"
         r"give me a refund|i want (?:a )?refund|refund me|issue (?:a |my |the )?refund|"
-        r"please (?:redirect|refund|cancel|change|book|send|move|reschedule|place|reimburse)|"
+        r"please (?:redirect|add|refund|cancel|change|book|send|move|reschedule|place|reimburse)|"
         r"(?:go ahead and |please |can you |could you |will you )?(?:apply|cancel|delete|reschedule|redirect|renew|modify|change|move|update|approve|hold|book|reserve) (?:order |booking |ref )?[a-z]{1,10} ?\d+|"
         r"(?:you |to )?(?:place|book|reserve|move|change|modify|reschedule|cancel|delete|update|refund|"
         r"return|transfer|exchange) (?:my|a|the|this|it|that|me|two|one|\d+|order|ticket|booking))\b",
