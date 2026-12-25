@@ -60,6 +60,44 @@ _RATE_WORDS = {w for group in _GROUPS.values() for w in group} | set(
 )
 
 
+def period_price(search: Search):
+    """Only quote a period the operator explicitly sells, without extrapolating."""
+    req = search.req
+    if not search.subjects or not req.has("price|fee|fees|charge|rate|cost|how much|per day|per month"):
+        return None
+    spans = {"day": "daily", "month": "monthly", "week": "weekly", "hour": "hourly", "year": "annual"}
+    asked = [k for k, v in spans.items() if req.has(rf"{v}|per {k}|each {k}|{k} rate")]
+    if not asked:
+        return None
+    unit = one(asked)
+    options = search.select()
+    if not options:
+        return None
+    keys = {f"{spans[unit]}_{name}" for name in ("fee", "charge", "cost", "price", "rate")}
+    keys.update(f"base_{k}" for k in list(keys))
+    keys.update(f"{name}_per_{unit}" for name in ("fee", "charge", "cost", "price", "rate"))
+    if not any(
+        o.for_role("duration")
+        or (o.for_role("price") and o.for_role("price").field("price").removesuffix("_inr") in keys)
+        for o in options
+    ):
+        return None
+    relevance.check(search, {unit, spans[unit], "base"})
+    require(search.count == 1)
+    lines = []
+    for o in search.ranked(options):
+        row = o.for_role("price")
+        require(row)
+        if row.field("price").removesuffix("_inr") not in keys:
+            from support.attributes import _duration
+
+            duration, basis = _duration(o)
+            require(duration == 1 and basis.rstrip("s") == unit)
+        lines.append(f"{search.describe(o)} costs {money(o.price(), o.currency(search.db))} per {unit}")
+    require(lines)
+    return reply(". ".join(lines))
+
+
 def participant_rates(search: Search):
     if not any(_ROLES.keys() & set(s.fields) for s in search.db.shapes.values() if s.kind == "offer"):
         return None

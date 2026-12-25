@@ -59,18 +59,25 @@ def availability(search: Search):
                 if not amount
                 else f"{title} has {qty(amount)} in stock{location}"
             )
-            if amount and offer.for_role("price"):
+            if site and not site.active():
+                line += ". This location is inactive"
+            elif amount and offer.for_role("price"):
                 line += f" at {money(offer.price(), offer.currency(data))} each"
             if not amount and site and site.get("city") and len(offers) == 1:
                 for other in search.sites:
                     if (
                         other != site
+                        and other.active()
                         and other.get("city") == site.get("city")
                         and (n := cell(other, offer, optional=True))
                     ):
                         line += f". {site_label(other, False)} has {qty(n)} available"
         else:
-            yes = [f"{site_label(s, False)} ({qty(v)})" for v, s in counts if v > 0]
+            yes = [
+                f"{site_label(s, False)} ({qty(v)}{'' if s.active() else ', inactive location'})"
+                for v, s in counts
+                if v > 0
+            ]
             no = [site_label(s, False) for v, s in counts if not v]
             line = f"{title} has {qty(sum(v for v, _ in counts))} in stock"
             if yes:

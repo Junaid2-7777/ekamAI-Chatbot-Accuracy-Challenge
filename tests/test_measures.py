@@ -73,6 +73,20 @@ def test_filter_by_level_and_rank_at_asked_grain(pg, client):
     d.deny("How many sessions does Tamil Dawn have in the special summer edition?")
 
 
+def test_advertised_period_is_not_prorated(pg, client):
+    d = Desk(
+        pg,
+        client,
+        """
+        create table plans(plan_id text primary key, plan_label text, duration_days int, price_inr numeric);
+        insert into plans values ('X1', 'Daily Pass',1,480),('X7','Flexi Access',7,1400);
+    """,
+    )
+    d.ask("What is the daily price of the Daily Pass plan?", "480", "per day", avoid=["1400"])
+    d.ask("How long is its duration?", "1 day", same=True)
+    d.deny("What is the daily price of Flexi Access?")
+
+
 def test_individual_resources_and_ratings(pg, client):
     d = Desk(
         pg,

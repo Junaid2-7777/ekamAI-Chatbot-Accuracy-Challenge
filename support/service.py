@@ -141,7 +141,13 @@ async def answer(conn, cat, req: Request) -> tuple[Reply, Frame]:
         return policy.priced_policy(search), search.frame
     if op == "warranty" and search.subjects:
         return policy.warranty_list(search), search.frame
-    for handler in (measures.scalar, rates.resources, rates.participant_rates, units.quote):
+    for handler in (
+        measures.scalar,
+        rates.period_price,
+        rates.resources,
+        rates.participant_rates,
+        units.quote,
+    ):
         if special := handler(search):
             return special, search.frame
     if special := options.quote(search):

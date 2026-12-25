@@ -40,6 +40,12 @@ def test_versioned_public_clauses(pg, client):
         "INSERT INTO policies VALUES('Returns','Returns are accepted within 30 days of receipt in original packaging.',null,null,true,true)"
     )
     d.deny("What is the return policy?")
+    d.deny("Can I get a full refund if I cancel 8 hours before delivery?")
+    d.change(
+        "UPDATE policies SET rule_text='Cancellations must be made 24 hours before start for a full refund.' WHERE category='Cancellations'"
+    )
+    d.ask("Can I get a full refund if I cancel a booking 12 hours before the start time?", "no", "24")
+    d.ask("Can I get a full refund if I cancel 2 days before the start time?", "yes", "24")
     d.deny("Cancel my booking please")
     d.deny("I want a full refund now")
 

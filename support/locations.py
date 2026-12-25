@@ -273,7 +273,7 @@ def location(search: Search):
     ):
         op = "list"
     search.frame = search.frame.edit(site_detail=metric or None)
-    extra = _EXTRA | {noun(w) for name, _ in asks for w in name.split()}
+    extra = _EXTRA | {"code", "s"} | {noun(w) for name, _ in asks for w in name.split()}
     extra.update(noun(w) for w in req.parts if w.endswith(("am", "pm")) and w[0].isdigit())
     if op == "hours":
         extra.update(
@@ -400,6 +400,19 @@ def location(search: Search):
     names = ", ".join(sorted(site_label(r) for r in places))
     if op == "count":
         return reply(f"There are {len(places)} matching locations. " + names)
+    if specific and req.has(
+        "which (?:branch|hub|location|store|shop|office|site|outlet) is|(?:what is|which is|what s).* (?:branch|store|location|site|shop|hub) code|branch code"
+    ):
+        place = one(places)
+        key = place.field("code")
+        require(
+            key
+            and (
+                key.endswith(("code", "ref", "number"))
+                or (key.endswith("_id") and not str(place.get("code")).isdigit())
+            )
+        )
+        return reply(f"{site_label(place)} has code {text(place.get('code'))}")
     if deliberate and specific and not asks:
         return reply(f"Yes. {names} is {'inactive' if inactive else 'active'}")
     if asks:

@@ -27,6 +27,8 @@ def test_location_attributes_and_unknowns(pg, client):
     d.ask("Which active branches have zero surcharge?", "Lane", "0%", avoid=["Gate"])
     d.ask("What about inactive branches?", "no", same=True)
     d.ask("Which active branch has the lowest surcharge?", "Lane", same=True)
+    d.ask("Which branch is Aster Gate?", "Aster Gate", "BX-1", "Surat")
+    d.ask("What is the branch code of Aster Lane?", "BX-2")
     d.ask("What is the surcharge at Aster Gate?", "5.5%")
     d.ask("Is that location active?", "yes", "active", "Gate", same=True)
     d.ask("What is its postal code?", "050910", same=True)

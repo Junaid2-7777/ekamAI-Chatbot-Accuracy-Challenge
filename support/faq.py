@@ -162,6 +162,23 @@ def _threshold(req: Request, clause: str):
         )
     ):
         return ""
+
+    def anchor(tail):
+        for name, form in (
+            ("pickup", r"pick ?up|collection"),
+            ("delivery", r"delivery|arrival"),
+            ("dispatch", r"dispatch|shipment"),
+            ("return", r"return|drop ?off"),
+            ("purchase", r"order|purchase"),
+            ("start", r"start|departure|session|event|showtime|show|check ?in|class|beginning"),
+        ):
+            if re.search(r"\b(?:" + form + r")\b", tail):
+                return name
+        return None
+
+    given, rule = anchor(req.q[hours.end() :]), anchor(body[match.end() :])
+    if given and rule and given != rule:
+        raise Missing()
     threshold = as_number(match[2])
     if not threshold:
         return ""
@@ -186,6 +203,11 @@ def _threshold(req: Request, clause: str):
 
 
 def prioritized(req: Request):
+    # "Start time" names the anchor in a cutoff question. It need not be the requested fact.
+    if req.has("refund|refundable|money back") and req.has(
+        "if i|can i|will i|how long before|if we|cutoff|before"
+    ):
+        return True
     return req.has(
         r"polic\w*|rules?|terms?|conditions?|mandatory|allowed|prohibited|are .* permitted|restrictions?|documents?|(?:what|which) (?:happens|fees?|charges?|proof)|can i (?:bring|carry)|(?:minimum|maximum) (?:weight|charge) (?:for|accepted|allowed)|how long can|what if|eligibility criteria|procedur\w*|which circumstances|is it necessary"
     ) or req.operation in {"refund", "cancel", "return"}
