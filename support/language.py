@@ -77,6 +77,21 @@ _WORDS = {
     "kaunse": "which",
     "kaunsa": "which",
     "konse": "which",
+    "kaunsi": "which",
+    "konsay": "which",
+    "mahine": "month",
+    "mahina": "month",
+    "mahino": "month",
+    "mehnga": "costlier",
+    "mehanga": "costlier",
+    "jyada": "zyada",
+    "purana": "oldest",
+    "purani": "oldest",
+    "gaadi": "vehicle",
+    "gadi": "vehicle",
+    "gaadiyan": "vehicles",
+    "gaadiyaan": "vehicles",
+    "gaadiyon": "vehicles",
     "konsi": "which",
     "chahiye": "want",
     "waala": "wala",
@@ -165,6 +180,10 @@ def tokens(value: str, *, language=False) -> tuple[str, ...]:
     result = _TOKEN.findall(value)
     if language:
         result = [_WORDS.get(t, t) for t in result]
+        if "kaun" in result or "kon" in result:
+            result = re.sub(
+                r"\b(?:kaun|kon) (?:kaun )?(?:sa|si|se)\b", "which", " ".join(result)
+            ).split()
     return tuple(result)
 
 

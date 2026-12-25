@@ -62,3 +62,65 @@ def test_weekend_on_related_calendar(pg, client):
     d.ask("Does Lake Tower offer parking?", "no", "parking")
     d.deny("Is Valley Road open now?")
     d.deny("What are your hours at Violet Crescent?")
+
+
+def test_noun_in_name_does_not_pick_an_unrelated_inactive_branch(pg, client):
+    d = Desk(
+        pg,
+        client,
+        """
+        create table garage_locations(garage_code text primary key, garage_name text, city text, total_bays int,
+            established_year int, has_ev_charging boolean, is_active boolean);
+        insert into garage_locations values
+            ('D12','Sunshine Repairs','Rohtak',7,1998,true,true),
+            ('D13','Waterside Workshop','Kota',4,2013,false,true),
+            ('D14','Drift Garage & Service','Shimla',2,1990,true,false);
+        create table workshop_settings(setting_key text,setting_value text);
+        insert into workshop_settings values ('max_vehicles_per_day','9');
+        create table service_policies(topic text,rule_text text);
+        insert into service_policies values ('Limit', 'Maximum 9 vehicles are serviced per garage per day.');
+    """,
+    )
+    d.ask("Kaunse garage mein EV charging hai?", "Sunshine", "charging", avoid=["Waterside", "Drift"])
+    d.ask("Which garage has the most bays?", "Sunshine", "7", avoid=["Waterside"])
+    d.ask("Waterside Workshop mein kitne bays hain?", "4", "Kota")
+    d.ask(
+        "Sunshine Repairs me EV charging hai kya? Aur ye garage kab se chal raha hai?",
+        "charging",
+        "1998",
+    )
+    d.ask("Shimla me kaunsa garage active hai aur usme kitne bays hain?", "inactive", "2 bays")
+    d.ask(
+        "Garage locations me sabse purana garage kaunsa hai aur kis city me hai?",
+        "Sunshine",
+        "Rohtak",
+        "1998",
+    )
+    d.ask(
+        "Mere paas 5 gaadiyan hain. Sunshine Repairs ek din me kitni gaadiyan serve kar sakta hai?",
+        "9 vehicles",
+        "within",
+        "confirmation",
+    )
+    d.ask("Can you service 10 vehicles in a day at Sunshine Repairs?", "9 vehicles", "over")
+    d.deny("Can I bring 5 vehicles tomorrow to Sunshine Repairs for a free inspection?")
+    d.deny("Is the Drift Garage street address available?")
+    d.deny("Which outlet was it?")
+    d.change("update garage_locations set has_ev_charging=true where garage_code='D13'")
+    d.ask("Kaun se garage mein EV charging hai?", "Sunshine", "Waterside", avoid=["Drift"])
+    d.change("update garage_locations set has_ev_charging=null where garage_code='D13'")
+    d.deny("Which garages have EV charging?")
+
+
+def test_branch_opened_and_mode(pg, client):
+    d = Desk(
+        pg,
+        client,
+        """
+        create table branch_centres(branch_id text primary key,centre_name text,city text, mode text,
+            opened_on date,is_active bool);
+        insert into branch_centres values('BR-P01','Winter Garden','Nagpur','Hybrid','2018-05-06',true);
+    """,
+    )
+    d.ask("Winter Garden branch ka mode kya hai aur woh kab khula?", "Hybrid", "6 May 2018")
+    d.deny("Winter Garden branch ka payment mode kya hai?")

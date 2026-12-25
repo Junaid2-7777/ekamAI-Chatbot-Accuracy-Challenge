@@ -22,7 +22,7 @@ _GRAMMAR = set(
 """.split()
 )
 _FRAGMENT = set(
-    """point station hub shop center centre city region school hospital restaurant cafe mall supermarket office campus college workshop venue academy hall house institute clinic cinemas cinema market theater theatre service desk plan studio course tour charging pack packet box bag bottle zone package hospital library facility movie film travel ticket registration trip program screen language park plaza center store program batch system road street building tower centre school seat power site weekly daily""".split()
+    """garage spa lodging lodge hotel villa resort apartment room property gym factory showroom resort retreat print restaurant depot terminal salon club point station hub shop center centre city region school hospital restaurant cafe mall supermarket office campus college workshop venue academy hall house institute clinic cinemas cinema market theater theatre service desk plan studio course tour charging pack packet box bag bottle zone package hospital library facility movie film travel ticket registration trip program screen language park plaza center store program batch system road street building tower centre school seat power site weekly daily""".split()
 )
 _PRIORITY = {
     "code": 12,

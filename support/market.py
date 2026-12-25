@@ -96,7 +96,16 @@ def site_label(row: Row, city=True) -> str:
         row.get("name")
         or row.get("location")
         or row.get("code")
-        or row.pick("lab", "branch_code", "store_code", "site_id", "branch_id")
+        or row.pick(
+            "lab",
+            "branch_code",
+            "store_code",
+            "area_locality",
+            "area",
+            "locality",
+            "site_id",
+            "branch_id",
+        )
     )
     s = text(name)
     area = row.pick("area", "area_locality", "neighborhood", "neighbourhood", "suburb", "district_name")

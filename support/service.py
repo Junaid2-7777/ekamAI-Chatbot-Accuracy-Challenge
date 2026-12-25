@@ -40,7 +40,7 @@ async def answer(conn, cat, req: Request) -> tuple[Reply, Frame]:
     refs = references(req)
     if not refs and (roles := terms.requested(req)):
         await data.load(conn, [Projection(s) for s in data.shapes.values() if s.kind == "setting"])
-        if found := terms.answer(data, roles):
+        if found := terms.answer(data, roles, req):
             return found
     if any(s.kind == "line" for s in data.shapes.values()) and (scope := line_scope(req, refs)):
         check_subject(req)
@@ -66,6 +66,12 @@ async def answer(conn, cat, req: Request) -> tuple[Reply, Frame]:
         if extras.comparing(req):
             return extras.compare(order), order.frame
         return await order.resolve(conn), order.frame
+    if (
+        req.has(r"vehicles?|cars?")
+        and req.has("today|kal|tomorrow|on .*day|next week")
+        and req.has("bring|book|available|slot")
+    ):
+        raise Missing()
     if faq.prioritized(req) or (req.operation == "custom" and req.has("return|refund|exchange")):
         await data.public(conn, offers=False)
         if found := faq.candidate(data, req):
@@ -98,6 +104,14 @@ async def answer(conn, cat, req: Request) -> tuple[Reply, Frame]:
         or req.has("stock|inventory|remaining quantity")
     )
     await data.public(conn, stock=stock or stockcells.supports(data))
+    if (
+        (req.operation == "hours" or req.has("opens?|closes?|opening|closing|khulta|band hota"))
+        and not data.rows("site")
+        and (hours := terms.hours(data, req))
+    ):
+        return hours
+    if limit := locations.daily_limit(data, req):
+        return limit
     if plans := subscriptions.plans(data, req):
         return plans
     if quote := extras.quote(data, req):

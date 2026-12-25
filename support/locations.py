@@ -3,7 +3,7 @@
 import re
 from calendar import month_abbr, month_name
 
-from support import attributes, opening, relevance
+from support import attributes, opening, policy, relevance, terms
 from support.evidence import Missing, date_label, number, one, qty, reply, require, text
 from support.language import noun
 from support.market import Search, add_sites, site_label
@@ -31,6 +31,8 @@ _WEEKEND = (
     "weekend_service",
 )
 _FIELDS = {
+    "bays": ("total_bays", "service_bays", "bay_count", "num_bays", "number_of_bays"),
+    "mode": ("mode", "branch_mode", "service_mode", "delivery_mode"),
     "screens": (
         "total_screens",
         "screen_count",
@@ -69,9 +71,9 @@ _FIELDS = {
         "established_on",
     ),
 }
-_SITE_WORDS = r"branch(?:es)?|shops?|outlets?|offices?|locations?|stores?|cent(?:er|re)s?|showrooms?|hubs?|studios?|counters?|facilit(?:y|ies)|sites?|cinemas?|stations?|terminals?|depots?|venues?|parks?|campuses?"
+_SITE_WORDS = r"garages?|salons?|resorts?|depots?|branch(?:es)?|shops?|outlets?|offices?|locations?|stores?|cent(?:er|re)s?|showrooms?|hubs?|studios?|counters?|facilit(?:y|ies)|sites?|cinemas?|stations?|terminals?|depots?|venues?|parks?|campuses?"
 _EXTRA = set(
-    """was were located situated present presence closest within locally local has closed weekly off timings daily nearby working timing holiday exception can available accessible wheelchair step free ramp access open close business offered provide include still active inactive enabled disabled current feature amenity city town state region district hub studio station kiosk map cinema building terminal venue branch usual regular time saturday sunday weekend weekday weekend-open opening closing date exact now tomorrow yesterday am pm please when until morning evening school around find outlet shop counter name where located does chain address or pincode pin postal code post postcode zip area reach contact connect phone telephone extension no staff number percent percentage surcharge extra fee zero without non both any require in operation operational minimum maximum charge low high least highest lowest smaller larger most more waale open sundays open on show has do parking count number screen total capacity established year originally first opened location building shop near specific what about instead airport station happen place is closed close willing see which off aaj kab khulta khulti khulne khula band bhai sir kya hai available what time opening city ka kaun closed chalu access day this""".split()
+    """was were located situated bay garage salon hub outlet since chal raha rahi chalta chali ev printing mode khula khuli present presence closest within locally local has closed weekly off timings daily nearby working timing holiday exception can available accessible wheelchair step free ramp access open close business offered provide include still active inactive enabled disabled current feature amenity city town state region district hub studio station kiosk map cinema building terminal venue branch usual regular time saturday sunday weekend weekday weekend-open opening closing date exact now tomorrow yesterday am pm please when until morning evening school around find outlet shop counter name where located does chain address or pincode pin postal code post postcode zip area reach contact connect phone telephone extension no staff number percent percentage surcharge extra fee zero without non both any require in operation operational minimum maximum charge low high least highest lowest smaller larger most more waale open sundays open on show has do parking count number screen total capacity established year originally first opened location building shop near specific what about instead airport station happen place is closed close willing see which off aaj kab khulta khulti khulne khula band bhai sir kya hai available what time opening city ka kaun closed chalu access day this""".split()
 ) | set(opening._WEEKDAYS)
 
 
@@ -89,7 +91,7 @@ def _site_field(r, metric):
     raw = r.pick(*_FIELDS[metric])
     if metric == "surcharge":
         return surcharge(r)
-    if metric in {"capacity", "screens"}:
+    if metric in {"capacity", "screens", "bays"}:
         v = number(raw)
         require(v >= 0 and int(v) == v)
         return v
@@ -100,6 +102,7 @@ def _site_field(r, metric):
 
 def _metric(req, frame):
     for key, pattern in (
+        ("bays", r"bays?"),
         ("surcharge", r"surcharge\w*|additional (?:fee|percentage)|markup"),
         ("postcode", r"(?:pin|postal|zip|post) ?code|what(?: s| is) (?:the )?pin"),
         ("city", r"(?:which|what) (?:is the )?(?:city|town)|city (?:is|of)"),
@@ -111,8 +114,9 @@ def _metric(req, frame):
         ("screens", r"screen count|number of screens|total screens|how many screens"),
         (
             "established",
-            r"year.*opened|when.*(?:opened|established)|opening (?:date|year)|opened (?:first|last|earliest|latest)|first opened|newest|oldest",
+            r"year.*opened|when.*(?:opened|established)|opening (?:date|year)|opened (?:first|last|earliest|latest)|first opened|newest|oldest|kab se|kab khul[ia]|since when",
         ),
+        ("mode", r"mode"),
         ("capacity", r"capacity|how many.*(?:accommodate|hold|fit)"),
     ):
         if req.has(pattern):
@@ -179,8 +183,10 @@ def _pretty(row, metric):
         return f"{name} is in {text(v)}"
     if metric == "established":
         return f"{title} opened {'in' if str(v).isnumeric() else 'on'} {text(v)}"
-    if metric == "screens":
-        return f"{title} has {qty(v)} screens"
+    if metric in {"screens", "bays"}:
+        return f"{title} has {qty(v)} {metric[:-1] if v == 1 else metric}"
+    if metric == "mode":
+        return f"The mode at {title} is {text(v)}"
     return f"The capacity of {title} is {qty(v)}"
 
 
@@ -235,7 +241,7 @@ def locate(data, req):
         return None
     if not (
         req.has(
-            r"which city|what city|located|floor capacity|pincode|postal code|postcode|phone|extension|opening|closing|in (?:what|which) city|active (?:branches|stores|shops|outlets)"
+            r"which city|what city|located|floor capacity|bays?|mode|charging|oldest|kab se|pincode|postal code|postcode|phone|extension|opening|closing|in (?:what|which) city|active (?:branches|stores|shops|outlets)"
         )
         or (req.operation == "hours" and req.has("close|closing|open|timings"))
     ):
@@ -269,6 +275,12 @@ def location(search: Search):
             "nearest|closest|near me|my location|maps?|distance|directions|route|owner|manager|employee|my address|staff number|who|whose|handled|used for|for this|last week|footfall"
         )
     )
+    require(not req.has("address|which street|street name|how to reach|directions"))
+    if req.has(r"was it|on it|was that|did i|in my (?:booking|order)") and not search.hits.keys() & {
+        "place",
+        "city",
+    }:
+        raise Missing()
     op = search.frame.operation
     metric = _metric(req, search.frame)
     asks = _features(search)
@@ -320,6 +332,8 @@ def location(search: Search):
         | {"code", "s"}
         | {noun(w) for name, _ in asks for w in name.split()}
     )
+    if "wide format" not in {name for name, _ in asks}:
+        extra.discard("printing")
     if any(key == "walk-ins" for key, _ in asks):
         extra.update({"walk", "in", "ins", "walkin", "accept", "allow", "allowed"})
     extra.update(noun(w) for w in req.parts if w.endswith(("am", "pm")) and w[0].isdigit())
@@ -376,6 +390,8 @@ def location(search: Search):
     if not chosen:
         if specific:
             site = one(places)
+            if metric == "bays" and not asks:
+                return reply(f"{site_label(site)} is inactive. " + _pretty(site, metric))
             if metric in {"city", "postcode", "region", "established"} and not deliberate:
                 return reply(_pretty(site, metric) + ". This location is currently inactive")
             if inactive and site.active():
@@ -421,7 +437,7 @@ def location(search: Search):
                 return reply(
                     f"No {state} location in this selection has a {qty(amount)}% surcharge. {names}"
                 )
-    if metric in {"screens", "surcharge", "capacity"} and req.has(
+    if metric in {"screens", "surcharge", "capacity", "bays"} and req.has(
         "highest|most|minimum|lowest|maximum|fewest|least|smallest|largest"
     ):
         if places:
@@ -454,7 +470,19 @@ def location(search: Search):
     if not places:
         return reply("No listed location matches all those conditions")
     if metric:
-        return reply(". ".join(sorted(_pretty(r, metric) for r in places)))
+        metric_lines = []
+        for r in places:
+            line = _pretty(r, metric)
+            if metric == "established" and req.has("mode"):
+                line += ". " + _pretty(r, "mode")
+            if asks:
+                line += ". It " + " and ".join(
+                    ("does not have " if neg else "has ")
+                    + {"ev charging": "EV charging", "wifi": "WiFi"}.get(name, text(name))
+                    for name, neg in asks
+                )
+            metric_lines.append(line)
+        return reply(". ".join(sorted(metric_lines)))
     if op == "hours":
         return opening.hours(search, places)
     if op == "phone":
@@ -505,8 +533,71 @@ def location(search: Search):
                     if len(places) == 1
                     else ("do not accept" if neg else "accept")
                 )
-            return reply(f"Yes. {names} {verb} {text(name)}")
+            if name == "flagship":
+                verb = "is" if len(places) == 1 else "are"
+                obj = "a flagship store" if len(places) == 1 else "flagship stores"
+                return reply(f"Yes. {names} {verb} {'not ' if neg else ''}{obj}")
+            feature = {
+                "experience zone": "an experience zone",
+                "warehouse": "a warehouse",
+                "rooftop": "a rooftop",
+                "ev charging": "EV charging",
+                "wifi": "WiFi",
+                "wide format": "wide format printing",
+            }.get(name, name)
+            return reply(f"Yes. {names} {verb} {text(feature)}")
         joiner = " or " if req.has("either|or") else " and "
         features = joiner.join(("without " if neg else "") + name for name, neg in asks)
         return reply(f"Matching locations for {features} include {names}")
     return reply("Yes. " + names)
+
+
+def daily_limit(data, req):
+    """Compare the service limit, never infer an open slot from static capacity."""
+    if not req.has("vehicles?") or not req.has("per day|in a day|ek (?:hi )?day|daily"):
+        return None
+    if not (raw := terms.values(data, "vehicles")):
+        return None
+    require(
+        not req.has(
+            "cost|price|parking|left|remaining|per hour|tomorrow|today|next day|scheduled|free|last week|time slot"
+        )
+    )
+    limit = number(one(raw))
+    require(limit >= 0 and int(limit) == limit)
+    rows = data.rows("site")
+    ix = Index()
+    add_sites(ix, rows)
+    hits, frame = ix.search(req, req.frame("catalog", "capacity"))
+    names = [
+        site_label(row)
+        for i, row in enumerate(rows)
+        if all(i in hits[k].values for k in hits.keys() & {"place", "city"}) and row.active()
+    ]
+    units = set()
+    for r in data.rows("rule"):
+        if not r.active() or not policy.current_rule(data, r):
+            continue
+        s = str(r.get("body") or "").casefold()
+        if m := re.search(
+            r"\b(\d+) vehicles?(?: are (?:serviced|accepted|handled|permitted|allowed))? per (garage|location|shop|site|branch|station) per day\b",
+            s,
+        ):
+            require(number(m[1]) == limit)
+            units.add(m[2])
+    suffix = ""
+    if units:
+        suffix = " per " + one(units)
+    if hits.keys() & {"place", "city"}:
+        require(units)
+        suffix = " at " + one(names)
+    elif re.search(r"\b(?:in|at|near) (?!a day|one day)", req.q):
+        raise Missing()
+    phrase = f"The service limit is {qty(limit)} vehicles per day{suffix}."
+    counts = re.findall(r"\b(\d+) vehicles?\b", req.q)
+    if counts:
+        n = number(one(counts))
+        require(n > 0)
+        comparison = "within" if n <= limit else "over"
+        phrase += f" {qty(n)} is {comparison} that limit. A specific slot still needs confirmation."
+    return reply(phrase), frame

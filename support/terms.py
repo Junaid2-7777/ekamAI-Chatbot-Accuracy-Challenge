@@ -6,8 +6,20 @@ from datetime import timezone as fixed_zone
 from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
 
 from support.dialogue import Frame
-from support.evidence import Missing, date_label, day, money, number, one, qty, reply, require, text
-from support.language import Request
+from support.evidence import (
+    Missing,
+    clock,
+    date_label,
+    day,
+    money,
+    number,
+    one,
+    qty,
+    reply,
+    require,
+    text,
+)
+from support.language import Request, tokens
 from support.structure import ALIASES, label
 
 KEYS = (
@@ -37,17 +49,26 @@ VALUES = (
 _BASICS = {
     "currency": ALIASES["currency"] + " base_currency default_currency pricing_currency",
     "timezone": ALIASES["timezone"]
-    + " default_timezone report_timezone timezone_name local_tz business_tz",
+    + " default_timezone report_timezone timezone_name local_tz business_tz primary_timezone reporting_timezone",
     "asof": ALIASES["asof"] + " asof asof_date reference_day snapshot_day",
     "prefix": "order_prefix order_code_prefix order_id_prefix order_number_prefix",
-    "name": "business_name organisation_name organization_name public_business_name company_name brand_name chain_name trading_name registered_business_name",
+    "name": "business_name organisation_name organization_name public_business_name company_name brand_name chain_name trading_name registered_business_name shop_name store_name",
     "offset": "tz_offset utc_offset timezone_offset time_zone_offset",
     "area": "service_area service_region coverage_area",
     "shipping": "free_shipping_threshold free_delivery_threshold free_delivery_above minimum_free_shipping free_delivery_minimum minimum_for_free_delivery",
-    "tax": "tax_rate tax_percentage tax_percent tax_pct gst_rate gst_percent gst_pct gst_percentage default_gst_rate sales_tax_rate service_tax_rate vat_rate vat_percent",
+    "tax": "tax_rate tax_percentage tax_percent tax_pct gst_rate gst_percent gst_pct gst_percentage default_gst_rate sales_tax_rate service_tax_rate vat_rate vat_percent gst_rate_percent gst_rate_pct vat_rate_percent tax_rate_percent",
     "basis": ALIASES["basis"] + " pricing_unit unit_basis",
     "booking": "booking_open_days booking_horizon_days advance_booking_days max_advance_booking_days",
     "opening": "business_hours operating_hours opening_hours store_hours",
+    "open": "open_time opening_time opens_at store_open_time business_open_time",
+    "close": "close_time closing_time closes_at store_close_time business_close_time",
+    "home": "home_service_enabled home_service_available offers_home_service home_service_supported",
+    "preorder": "accepts_online_preorder accepts_online_preorders online_preorders_enabled online_preorder_enabled",
+    "advance_hours": "max_advance_order_hours maximum_advance_order_hours preorder_window_hours max_preorder_hours",
+    "minimum_deposit": "min_instalment_percent minimum_instalment_percent minimum_installment_percent min_installment_percent",
+    "service_duration": "default_service_duration_minutes default_duration_minutes",
+    "vehicles": "max_vehicles_per_day maximum_vehicles_per_day vehicles_per_day_limit",
+    "cutoff": "booking_cutoff_hours reservation_cutoff_hours",
 }
 _FIELDS = {key: tuple(dict.fromkeys(vals.split())) for key, vals in _BASICS.items()}
 CURRENCY_ONLY = (
@@ -82,6 +103,8 @@ def values(data, role):
     keys = _FIELDS[role]
     found = set()
     for r in data.rows("setting"):
+        if not r.active():
+            continue
         for key in keys:
             if r.fields.get(key) is not None:
                 found.add(str(r.fields[key]).strip())
@@ -163,6 +186,28 @@ def render(data, key):
     if key == "tax":
         value = tax_rate(data)
         return f"The tax rate is {qty(value)}%"
+    if key in {"home", "preorder"}:
+        require(raw.casefold() in {"true", "false", "yes", "no", "1", "0"})
+        flag = raw.casefold() in {"true", "yes", "1"}
+        if key == "home":
+            return "Home service is available" if flag else "Home service is not available"
+        message = "Online preorders are accepted" if flag else "Online preorders are not accepted"
+        if flag and values(data, "advance_hours"):
+            message += " up to " + render(data, "advance_hours") + " in advance"
+        return message
+    if key in {"service_duration", "cutoff", "advance_hours", "vehicles", "minimum_deposit"}:
+        n = number(raw)
+        require(n >= 0)
+        if key == "minimum_deposit":
+            require(n <= 100)
+            return f"The minimum instalment is {qty(n)}%"
+        require(int(n) == n)
+        return {
+            "service_duration": f"The default service duration is {qty(n)} minutes",
+            "cutoff": f"The booking cutoff is {qty(n)} hours",
+            "advance_hours": f"{qty(n)} hours",
+            "vehicles": f"The daily limit is {qty(n)} vehicles",
+        }[key]
     if key == "booking":
         n = number(raw)
         require(n >= 0 and int(n) == n)
@@ -179,6 +224,10 @@ def requested(req: Request):
         "order (?:(?:number|code|id) )?prefix|prefix (?:for|of) (?:the )?orders?"
     ) and not req.has("my|your password|secret|private|and|token|key|customer|show all"):
         return ["prefix"]
+    if req.has("currency code") and not req.has(
+        "account|card|exchange|convert|order|booking|rate|password"
+    ):
+        return ["currency"]
     if req.has(
         r"order (?:number|ref)|tracking|invoice|customer|phone|contact|private|email|my (?:name|payment)|code|what else|list (?:the |all )?settings|exchange rate|convert|in dollars"
     ):
@@ -196,7 +245,19 @@ def requested(req: Request):
             r"(?:as of|reference|business|snapshot|current) date|what (?:is|s) today s date|as of when",
         ),
         ("area", r"service area|coverage area|service region"),
-        ("booking", r"how far in advance|how many day (?:in advance|before).*book"),
+        (
+            "booking",
+            r"how far in advance|how many day (?:in advance|before).*book|advance booking (?:limit|window|kitna)|kitna day (?:se |pehle )?(?:advance|.*advance book)",
+        ),
+        ("preorder", r"online pre ?orders?|pre ?orders? online"),
+        ("home", r"home service|(?:service|repair).*ghar (?:pe|par)|ghar (?:pe|par).*service"),
+        ("service_duration", r"default (?:service )?duration|standard service duration"),
+        ("minimum_deposit", r"min(?:imum)? install?ment percent(?:age)?"),
+        ("cutoff", r"booking cutoff|reservation cutoff"),
+        (
+            "vehicles",
+            r"vehicles?.*(?:one day|per day|in a day|ek (?:hi )?day|daily)|(?:per day|ek (?:hi )?day|daily).*vehicles?",
+        ),
         (
             "shipping",
             r"free (?:shipping|delivery) (?:threshold|limit|minimum)|(?:threshold|minimum (?:order|amount|value)).*free (?:shipping|delivery)",
@@ -209,7 +270,7 @@ def requested(req: Request):
     ):
         if req.has(pat):
             if key in {"tax", "shipping"} and (
-                req.codes
+                (req.codes and not req.has(r"settings (?:on|as of|dated)"))
                 or req.has(r"total|after|plus|including|included|charged|my|specific|this|that")
             ):
                 return None
@@ -217,7 +278,52 @@ def requested(req: Request):
     return roles
 
 
-def answer(data, roles):
+def hours(data, req):
+    """Opening hours in a single business-wide record, where no branch was named."""
+    if not values(data, "open") or not values(data, "close"):
+        return None
+    names = values(data, "name")
+    scope = set(
+        "what when at do does is are the time it your you business store shop open opens opening closes closing close hour from to until daily and of s operate operation working kya kitna hai hain kab hota baje tak khula band khulta khulti ki ke ka aur aapke aapki".split()
+    )
+    scope.update(word for v in names for word in tokens(v, language=True))
+    if set(req.parts) - scope:
+        return None
+    start = clock(one(values(data, "open")))
+    end = clock(one(values(data, "close")))
+    require(start != end)
+    prefix = text(one(names)) if names else "The business"
+    return reply(f"{prefix} opens at {start} and closes at {end}"), Frame("terms", "hours")
+
+
+def answer(data, roles, req: Request):
+    if req.has("settings (?:on|as of|dated)"):
+        from dateutil.parser import parse
+
+        q = re.split(r"\bsettings (?:on|as of|dated)\s+", req.q)
+        require(len(q) == 2)
+        require(
+            re.fullmatch(r"(?:\d{1,2} [a-z]{3,9} \d{4}|[a-z]{3,9} \d{1,2} \d{4}|\d{4} \d\d \d\d)", q[1])
+        )
+        try:
+            requested_date = (
+                datetime.strptime(q[1], "%Y %m %d").date()
+                if q[1][0:4].isdigit()
+                else parse(q[1], fuzzy=False, dayfirst=True).date()
+            )
+        except (ValueError, OverflowError):
+            raise Missing() from None
+        require(
+            len(re.findall(r"\d+", q[1])) >= 2
+            and re.search(r"\b\d{4}\b", q[1])
+            and requested_date == day(reference(data))
+        )
+    if "home" in roles and req.has(
+        "charge|cost|fee|at my|how much|price|which|location|in my|area|where|tomorrow|for me"
+    ):
+        return None
+    if "vehicles" in roles:
+        return None
     if any(not values(data, k) and not (k == "timezone" and values(data, "offset")) for k in roles):
         if any(values(data, k) for k in roles):
             raise Missing()
