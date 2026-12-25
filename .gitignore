@@ -24,3 +24,13 @@ traces/
 __pycache__/
 .pytest_cache/
 node_modules/
+
+.ruff_cache/
+.coverage*
+htmlcov/
+*.egg-info/
+*.mp4
+*.wav
+*.py[cod]
+build/
+dist/
