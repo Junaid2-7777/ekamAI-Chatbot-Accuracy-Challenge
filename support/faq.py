@@ -246,7 +246,26 @@ def extra_seats(req: Request):
     )
 
 
+def _general_freight(req: Request):
+    if not req.has("free shipping|free delivery|shipping free|delivery free"):
+        return False
+    # A basket value, a product or a delivery zone calls for a scoped answer.
+    return set(req.parts) <= set(
+        "is it there available do does you your offer have provide can i we get any all on for orders order minimum value spend amount required to cost fee how much what s when the policy rules threshold limit free shipping delivery ship deliver kya milta milti mil sakta sakti hai hota hoti kab h kya kitna kitne pe par se bhi ka ki".split()
+    )
+
+
+def _shipping_scope(req: Request):
+    return (
+        req.has("shipped|delivered|ship|deliver")
+        and req.has("normally|regularly|via|standard|normal|regular|by courier")
+        and not req.has("where|status|when|what time|my order|my booking|how much|cost|fee|charge")
+    )
+
+
 def prioritized(req: Request):
+    if _general_freight(req) or _shipping_scope(req):
+        return True
     if extra_seats(req):
         return True
     if req.has("lead time|urgent print|urgent printing|rush charge|rush fee"):
@@ -433,6 +452,8 @@ def candidate(data: Data, req: Request):
     ):
         return None
     keys = concepts(req.q)
+    generic_shipping = _general_freight(req)
+    shipping_scope = _shipping_scope(req)
     if "deal" in keys and req.has("two|together|more than one|multiple|stack"):
         keys.add("combine")
     if req.has("money back"):
@@ -458,6 +479,34 @@ def candidate(data: Data, req: Request):
             continue
         title = concepts(label(str(r.get("heading") or "")).replace("_", " "))
         words = concepts(str(body))
+        if generic_shipping:
+            if "delivery" not in title | words or not re.search(
+                r"\b(?:free|fees?|charges?|costs?|waiv\w*)\b", str(body), re.I
+            ):
+                continue
+            if not policy.current_rule(data, r):
+                continue
+            matches.append(Clause(r, title, words, 1))
+            continue
+        if shipping_scope:
+            targets = keys - {
+                "delivery",
+                "normally",
+                "normal",
+                "regularly",
+                "standard",
+                "regular",
+                "via",
+                "using",
+                "offer",
+                "possible",
+                "send",
+                "sent",
+            }
+            if not targets or targets - (title | words) or "delivery" not in words:
+                continue
+            if not re.search(r"\b(?:normal|standard|regular|courier|post)\b", str(body), re.I):
+                continue
         if extra_seats(req) and not (
             {"capacity", "limit"} & (title | words) and {"seat", "batch"} & (title | words)
         ):
@@ -534,7 +583,11 @@ def candidate(data: Data, req: Request):
             score -= 3
         matches.append(Clause(r, title, words, score))
     if not matches:
+        if shipping_scope:
+            raise Missing()
         return None
+    if generic_shipping:
+        require(any(re.search(r"\b(?:free|waiv\w*)\b", str(c.row.get("body")), re.I) for c in matches))
     best = max(c.score for c in matches)
     winners = [c for c in matches if c.score == best]
     if req.has(

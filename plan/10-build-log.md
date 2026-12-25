@@ -253,3 +253,8 @@ One feature search resolved the wrong location and a pending arrival date was mi
 - A precise order lookup can ask about multiple facts. Read the purchased lines and the order's state together, or a planned pickup and an absent actual pickup. Refer if a required fact is missing. A request for the contents of a cancelled order is still about its lines. When a price has no unit basis, quote its stored label without multiplying.
 - Resolve a change of subject to the fulfilling outlet even after a total. Distinguish sales or rental locations with public fields and no customer identifiers from transactions. Keep supplier and vendor relations private.
 - The initial 20 combined checks passed eight. All 21 passed after corrections along with 70 receipt and payment checks, including mutations and privacy challenges.
+
+## Shipping terms
+
+- Distinguish the general offer of free delivery from the thresholds for a specific purchase. Return both the charging rule and the waiver for a general question. For a standard courier exception require the requested product words to be present in the applicable clause. Do not infer an exact-boundary fee from two open intervals.
+- 194 direct checks passed across related policy, receipt and settings fixtures, followed by 22 HTTP tests including practice.

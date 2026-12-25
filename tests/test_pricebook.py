@@ -129,6 +129,11 @@ def test_partial_overrides(pg, client):
 
 def test_markdown_inside_site_stock(pg, client):
     d = Desk(pg, client, _BOOKS)
+    d.ask("Do you offer free shipping?", "above", "1000", "60", "below", avoid=["Collector"])
+    d.ask("Kya free delivery milta hai?", "above", "1000", "60", "below")
+    d.ask("Can a collector's set be shipped normally?", "cannot", "standard courier", avoid=["above"])
+    d.deny("Can a luxury set be shipped normally?")
+    d.deny("Can this be delivered by regular courier?")
     d.ask(
         "What's the price of Sandalwood Sketches paperback?",
         "560",
