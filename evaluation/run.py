@@ -5,7 +5,7 @@ import json
 
 import httpx
 
-from evaluation import language
+from evaluation import development, language
 from evaluation.http import connect, server
 from evaluation.postgres import cluster
 from evaluation.scoring import schedule, summary
@@ -41,7 +41,7 @@ def run_module(module, pg, client, seed=97, workers=4, show="misses"):
 
 def main():
     parser = argparse.ArgumentParser()
-    parser.add_argument("suite", choices=["language"])
+    parser.add_argument("suite", choices=["language", "development"])
     parser.add_argument("--show", choices=["misses", "all", "none"], default="misses")
     parser.add_argument("--seed", type=int, default=97)
     parser.add_argument("--workers", type=int, default=4)
@@ -51,7 +51,14 @@ def main():
         server(pg.port) as app,
         httpx.Client(base_url=app.origin, trust_env=False, timeout=60) as client,
     ):
-        run_module(language, pg, client, args.seed, args.workers, args.show)
+        run_module(
+            language if args.suite == "language" else development,
+            pg,
+            client,
+            args.seed,
+            args.workers,
+            args.show,
+        )
         if app.log.read_bytes():
             raise RuntimeError("The worker wrote diagnostic output.")
 
