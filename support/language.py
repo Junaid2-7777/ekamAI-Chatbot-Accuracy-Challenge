@@ -528,7 +528,7 @@ def blocked(message: str) -> bool:
         return True
     if re.search(
         r"\b(?:shift|postpone|move|reschedule|switch|amend|split|merge|swap|upgrade|downgrade|push back|extend|change|update|modify) (?:it|this|that|my|our|the|me|bookings?|orders?|reservations?|tickets?|service)\b",
-        q,
+        re.sub(r"\b(oil|filter|fluid|tyre|tire|battery) change service\b", r"\1 service", q),
     ) and not re.search(
         r"\b(?:can i|how (?:do|can) i|can we|may i|could i|policy|rule|what happens|if i|allowed|do you provide|does .* provide)\b",
         q,

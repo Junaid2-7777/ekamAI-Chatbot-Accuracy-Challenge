@@ -304,6 +304,15 @@ class Search:
                 "metre",
                 "km",
                 "kwh",
+                "min",
+                "month",
+                "months",
+                "year",
+                "years",
+                "hour",
+                "day",
+                "week",
+                "weeks",
             }:
                 continue
             value = as_number(word)

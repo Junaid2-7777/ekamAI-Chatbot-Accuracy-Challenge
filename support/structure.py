@@ -303,7 +303,7 @@ ALIASES = {
     "admission": "admission_fee entrance_fee entry_fee ticket_price adult_price",
     "duration": (
         "duration_minutes duration_mins duration_min duration_hours duration_days "
-        "length_minutes run_time_minutes turnaround_hours turnaround_days hours_required "
+        "length_minutes run_time_minutes turnaround_hours turnaround_days hours_required base_duration_minutes base_duration_mins "
         "service_duration_minutes default_duration_min default_duration_minutes class_duration_minutes class_length_minutes course_duration_hours duration"
     ),
     "description": "public_description description short_description summary overview",

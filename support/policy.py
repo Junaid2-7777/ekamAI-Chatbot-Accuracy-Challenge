@@ -310,7 +310,7 @@ def warranty(offer: Offer) -> tuple[int, str]:
     return int(value), unit
 
 
-def _describes(offer: Offer, clause: str) -> bool:
+def describes(offer: Offer, clause: str) -> bool:
     parts = {noun(t) for t in tokens(clause)}
     return any(
         x and set(map(noun, tokens(str(x)))) <= parts for x in (*offer.names(), offer.get("category"))
@@ -332,11 +332,16 @@ def warranty_list(search: Search):
         entries = [
             f"{', '.join(sorted(names))} {'have' if len(names) > 1 else 'has'} a warranty of {v} {u}"
         ]
-    for rule in rules(
-        search.db, "return", required=False, context=tuple(r for o in offers for r in o.rows)
-    ):
+    context = tuple(r for o in offers for r in o.rows)
+    for rule in rules(search.db, "warranty", required=False, context=context):
+        if any(describes(o, rule) for o in offers) or (
+            search.req.has("claim|issue|cover|exclusion|problem|damage|rule|rules")
+            and not any(describes(o, rule) for o in search.offers)
+        ):
+            entries.append(text(rule, 500).rstrip("."))
+    for rule in rules(search.db, "return", required=False, context=context):
         for clause in re.split(r"(?<=\.)\s+", rule):
-            if "trial" in clause.lower() and all(_describes(o, clause) for o in offers):
+            if "trial" in clause.lower() and all(describes(o, clause) for o in offers):
                 entries.append(clause.rstrip("."))
     return reply(". ".join(dict.fromkeys(entries)))
 
@@ -406,7 +411,7 @@ def returns(data: Data, record: Row, offer: Offer, title: str):
         if re.search(
             r"\btrial|nights?|extended|longer|extension|holiday|override|unless\b", segment, re.I
         ):
-            require(not _describes(offer, segment) and re.search(r"\btrial\b", segment, re.I))
+            require(not describes(offer, segment) and re.search(r"\btrial\b", segment, re.I))
     expires = delivered + timedelta(days=duration)
     today = day(reference(data) or datetime.now(UTC))
     require(delivered <= today)
