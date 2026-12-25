@@ -296,7 +296,7 @@ async def report(conn, purchase):
         return None
     require(
         not req.has(
-            r"refund\w*|payment|tax|invoice|when will|when can|finish by|change|rush|urgent|reprint|today|almost|delivery|tomorrow|rejected|confirm|cancel|send|email|copy of|my proof file|staff|discount code|please approve|approve (?:the|this|my|it)|mark|move|place|request|charge me|make it|reason"
+            r"refund\w*|payment|tax|invoice|exact date|kab tak|will be|will it|guarantee|ready|kab hoga|kab hogi|when will|when can|finish by|change|rush|urgent|reprint|today|almost|delivery|tomorrow|rejected|confirm|cancel|send|email|copy of|my proof file|staff|discount code|please approve|approve (?:the|this|my|it)|mark|move|place|request|charge me|make it|reason"
         )
     )
     if req.has("proof|proofs|proofing"):
@@ -337,6 +337,11 @@ async def report(conn, purchase):
         "charge|charged|rate|price|save|cost|paper|total|amount|bulk|sheets?"
     ):
         return purchase.status()
+    require(
+        req.has(
+            r"paper|material|charg\w*|price|rate|bulk|cost|save|saving\w*|hota|base|how much|what if|if i|compare|total|kitna|amount"
+        )
+    )
     rows = data.related(header, "offer")
     row = one(r for r in rows if r.has(*_CUTOFF) and r.has(*_BULK))
     amount = ledger.amount(data, header, "total")

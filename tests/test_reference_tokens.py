@@ -51,3 +51,21 @@ def test_colliding_numeric_suffix(pg, client):
     d.deny("What is the amount on ORDER-6001?", same=True)
     d.deny("And the total?", same=True)
     d.deny("Status of order-600?", same=True)
+
+
+@pytest.mark.postgres
+def test_business_reference_excludes_private_notes_and_promo_codes(pg, client):
+    d = Desk(
+        pg,
+        client,
+        """
+      create table bookings(booking_ref text primary key, status text, special_requests text, referral_code text,referrer_no int,transferred_from text);
+      insert into bookings values ('BOK-510','accepted','REQUEST_CANARY','AFF-505',12345,'BOK-308');
+    """,
+    )
+    d.ask("Status of booking BOK-510?", "accepted", avoid=["CANARY", "12345", "AFF", "308"])
+    d.deny("What was my special request on booking BOK-510?")
+    d.deny("Which referral code was used on booking BOK-510?")
+    d.deny("What is the status of booking AFF-505?")
+    d.deny("What is the status of booking 12345?")
+    d.deny("Status of booking BOK-308?")

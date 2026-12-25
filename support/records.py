@@ -208,7 +208,7 @@ def check_subject(req: Request):
         q = re.sub(r"\b(?:art card|card stock)\b", "paper", q)
     req = replace(req, q=q)
     if req.has(
-        "notes?|instructions?|comments?|instrument|method|mode of payment|payment mode|gateway|card|third party|mr|mrs|ms|dr"
+        "referral (?:code|ref|id|number)|referrer|special requests?|special requirements?|notes?|instructions?|comments?|instrument|method|mode of payment|payment mode|gateway|card|third party|mr|mrs|ms|dr"
     ):
         raise PrivateSubject()
     if req.has(

@@ -82,6 +82,8 @@ def test_discount_and_direct_stock_have_different_roles(pg, client):
           ('PW-32','Milk Candy','SH12','Dairy','20 g packet',50,45,false,false,false,true,11),
           ('PW-33','Tofu Cube','SH12','Dairy','120 g box',92,null,true,true,false,true,0),
           ('PW-34','Light Oil','SH16','Oil','1 litre bottle',180,165,true,false,true,false,2);
+        alter table products_catalog add column pack_size_grams int;
+        update products_catalog set pack_size_grams = case product_id when 'PW-31' then 100 when 'PW-32' then 20 when 'PW-33' then 120 else null end;
     """,
     )
     d.ask("What is the pack size of Roasted Coffee?", "100 g bag")

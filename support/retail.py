@@ -66,7 +66,12 @@ _NAMES = {
 
 def supports(data):
     return any(
-        s.kind == "offer" and s.fields.keys() & _VARIANTS and s.candidates("price")
+        s.kind == "offer"
+        and s.fields.keys() & _VARIANTS
+        and s.candidates("price")
+        # Pack weight alone cannot turn an outlet's menu into a freestanding catalog.
+        # Keep its local prices, feature flags and discounts on the site-aware path.
+        and not any(e.child == s.oid and data.shapes[e.parent].kind == "site" for e in data.edges)
         for s in data.shapes.values()
     )
 
