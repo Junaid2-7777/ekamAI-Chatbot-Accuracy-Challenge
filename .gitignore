@@ -1,0 +1,26 @@
+# Organizer materials and local research scratch space
+*.zip
+*.xlsx
+*.xls
+*.pdf
+/.research/
+/.private/
+/tmp/
+/local/
+# Secrets, database files, traces and test artefacts
+.env
+.env.*
+!.env.example
+*.key
+*.pem
+*.pgpass
+*.sqlite*
+*.db
+*.dump
+*.log
+logs/
+traces/
+.venv/
+__pycache__/
+.pytest_cache/
+node_modules/

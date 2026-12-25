@@ -1,0 +1,62 @@
+Educational Reading and Understanding License 1.0
+
+Copyright (c) 2026 Junaid Ahamed (Junaid2-7777).
+All rights reserved except for the limited permissions below.
+
+1. Scope
+
+This license applies only to the original material in this repository for
+which the author controls the relevant rights. It includes data, annotations,
+research notes, plans, documentation, examples, designs and source code.
+Third-party material, event resources, linked works, and pre-existing rights
+in them remain subject to their respective owners' terms.
+
+2. Permitted purpose
+
+Individuals may read and privately study this material solely for education
+and understanding. They may use AI agents to read, analyze and explain the
+material to them solely for that same purpose. Individuals and operators of
+AI agents may make only the temporary technical copies necessary for that
+use. Keep this notice with any permitted copy. The operator is responsible
+for limiting each agent's use to these purposes.
+
+3. Prohibited uses
+
+Without the author's prior written permission, you may not, directly or
+through another person, service or AI agent:
+
+- Use the author's algorithms, methods, ideas, strategies or designs learned
+  from this material to implement, develop or improve any solution, product,
+  service, competition entry or other project, even for noncommercial use.
+- Copy the material or any part of it one for one, translate it into another
+  language or framework, adapt it, or reproduce its substance by rewriting,
+  rebranding, rearranging, disguising or repackaging it.
+- Publish, distribute, sublicense, sell, deploy or otherwise exploit the
+  material or derivatives, or present any portion as your own work.
+- Incorporate the material into a dataset, persistent retrieval index,
+  training corpus, model weights, fine-tuning or distillation pipeline, or
+  use it to generate a substitute implementation.
+
+Attribution does not authorize these acts. No patent license is granted.
+
+4. Limits and termination
+
+These conditions apply to the extent enforceable under applicable law.
+They do not restrict rights that cannot lawfully be limited, permissions
+already granted under applicable hosting platform terms, independently
+developed work made without use of this material, or rights obtained from
+other sources. No ownership is claimed over public facts or others' ideas.
+Separate permissions granted directly by the author remain in effect.
+
+Permission under this license ends automatically if its conditions are
+breached. Stop using the material and remove copies made under this license
+when permission ends, subject to applicable law.
+
+5. Disclaimer
+
+The material is provided as is, without warranties of any kind. To the
+extent allowed by law, the author disclaims liability for claims, losses
+or damages resulting from use of the material.
+
+Contact the author through the GitHub profile Junaid2-7777 to request
+written permission for any other use.
