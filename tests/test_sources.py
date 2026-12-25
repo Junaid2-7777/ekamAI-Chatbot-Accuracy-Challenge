@@ -152,3 +152,80 @@ def test_unusable_registration_unpublished(pg):
         await r.close()
 
     run(check())
+
+
+def test_unsupported_question_releases_socket_and_cancel_discards_it(pg):
+    from support.evidence import Missing
+
+    db = pg.database()
+    with db.owner() as c:
+        c.execute("CREATE TABLE products(name text,price int)")
+    db.grant()
+
+    async def check():
+        registry = Registry(Network(fixture_port=db.port), sockets=1)
+        try:
+            source = registry.sources[await registry.connect(db.url)]
+            with pytest.raises(Missing):
+                async with registry.pool.snapshot(source) as c:
+                    first = c.info.backend_pid
+                    raise Missing()
+            async with registry.pool.snapshot(source) as c:
+                assert c.info.backend_pid == first
+            started = asyncio.Event()
+
+            async def long_read():
+                async with registry.pool.snapshot(source) as c:
+                    started.set()
+                    await c.execute("SELECT pg_sleep(2)")
+
+            task = asyncio.create_task(long_read())
+            await started.wait()
+            await asyncio.sleep(0.05)
+            task.cancel()
+            with pytest.raises(asyncio.CancelledError):
+                await task
+            async with asyncio.timeout(5), registry.pool.snapshot(source) as c:
+                assert (await (await c.execute("SELECT 1")).fetchone()) == (1,)
+                assert c.info.backend_pid != first
+            assert registry.pool.count == 1 and len(registry.pool.idle) == 1
+        finally:
+            await registry.close()
+
+    run(check())
+
+
+def test_revoked_columns_and_metadata_drift(pg):
+    from support.service import respond
+
+    db = pg.database()
+    with db.owner() as c:
+        c.execute("CREATE TABLE goods(name text,price_inr int)")
+        c.execute("INSERT INTO goods VALUES('Apple Bucket',97)")
+    db.grant()
+
+    async def check():
+        registry = Registry(Network(fixture_port=db.port))
+        try:
+            source = registry.sources[await registry.connect(db.url)]
+
+            async def ask():
+                return await respond(
+                    registry, source, source.session("stock"), "What is the Apple Bucket price?"
+                )
+
+            assert "97" in (await ask()).answer
+            with db.owner() as c:
+                c.execute("ALTER TABLE goods RENAME price_inr TO sale_price")
+                c.execute("UPDATE goods SET sale_price=80")
+            assert "80" in (await ask()).answer
+            with db.owner() as c:
+                c.execute(sql.SQL("REVOKE SELECT ON goods FROM {}").format(sql.Identifier(db.role)))
+            with pytest.raises(psycopg.errors.InsufficientPrivilege):
+                await ask()
+            db.grant()
+            assert "80" in (await ask()).answer
+        finally:
+            await registry.close()
+
+    run(check())

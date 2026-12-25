@@ -111,6 +111,11 @@ def hire(data: Data, req: Request):
         or ((hits or req.prior.topic == "hire") and _amount(req.q, r"hour|min|day|night|nights"))
         or (req.prior.topic == "hire" and req.short)
     )
+    if req.prior.topic != "hire" and not hits and not matching_categories:
+        require(
+            not req.has(r"and|its|it|that one|the other|uska|iska|also|aur")
+            or req.has("rooms?|studios?|halls?|equipment|packages?")
+        )
     if hits:
         require(len(hits) == 1)
         frame = frame.edit(item=hits[0][1])

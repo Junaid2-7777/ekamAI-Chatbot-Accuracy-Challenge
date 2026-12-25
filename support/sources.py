@@ -12,6 +12,7 @@ import psycopg
 from psycopg import errors
 
 from support.catalog import Catalog, discover
+from support.evidence import Missing
 from support.network import Network, Target
 
 if TYPE_CHECKING:
@@ -115,19 +116,28 @@ class Sockets:
         async with source.lock:
             conn = await self._take(source)
             try:
-                async with conn.transaction():
-                    await conn.execute("SET TRANSACTION ISOLATION LEVEL REPEATABLE READ READ ONLY")
-                    await conn.execute("""
-                        SET LOCAL search_path = pg_catalog;
-                        SET LOCAL statement_timeout = '2500ms';
-                        SET LOCAL lock_timeout = '500ms';
-                        SET LOCAL idle_in_transaction_session_timeout = '10s';
-                        SET LOCAL TIME ZONE 'UTC';
-                        SET LOCAL DateStyle = 'ISO, YMD'
-                    """)
+                # One parameter-free control batch keeps remote latency independent of
+                # the number of transaction settings. All user values use bound reads.
+                await conn.execute("""
+                    BEGIN ISOLATION LEVEL REPEATABLE READ READ ONLY;
+                    SET LOCAL search_path = pg_catalog;
+                    SET LOCAL statement_timeout = '2500ms';
+                    SET LOCAL lock_timeout = '500ms';
+                    SET LOCAL idle_in_transaction_session_timeout = '10s';
+                    SET LOCAL TIME ZONE 'UTC';
+                    SET LOCAL DateStyle = 'ISO, YMD'
+                """)
+                try:
                     yield conn
+                except Missing:
+                    # Evidence gaps are normal. Release a healthy socket after rollback.
+                    await conn.execute("ROLLBACK")
+                    raise
+                else:
+                    await conn.execute("COMMIT")
             except BaseException:
-                await conn.close()
+                if conn.info.transaction_status != psycopg.pq.TransactionStatus.IDLE:
+                    await conn.close()
                 raise
             finally:
                 await self._release(conn, source)
