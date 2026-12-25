@@ -9,8 +9,10 @@ from support import (
     faq,
     hire,
     locations,
+    measures,
     options,
     policy,
+    rates,
     relevance,
     terms,
     timetable,
@@ -66,7 +68,17 @@ async def answer(conn, cat, req: Request) -> tuple[Reply, Frame]:
         await data.public(conn, offers=False)
         if found := faq.candidate(data, req):
             return found, Frame("policy", req.operation)
-    if req.operation in {"custom", "launch", "delivery_time", "return", "refund", "cancel"}:
+    public_field = req.operation in {"return", "launch", "delivery_time"} and measures.available(
+        data, req
+    )
+    if not public_field and req.operation in {
+        "custom",
+        "launch",
+        "delivery_time",
+        "return",
+        "refund",
+        "cancel",
+    }:
         await data.public(conn, offers=False)
         if req.operation == "refund":
             return policy.full_refund(data, req), Frame("policy", req.operation)
@@ -126,8 +138,9 @@ async def answer(conn, cat, req: Request) -> tuple[Reply, Frame]:
         return policy.priced_policy(search), search.frame
     if op == "warranty" and search.subjects:
         return policy.warranty_list(search), search.frame
-    if special := units.quote(search):
-        return special, search.frame
+    for handler in (measures.scalar, rates.resources, rates.participant_rates, units.quote):
+        if special := handler(search):
+            return special, search.frame
     if special := options.quote(search):
         return special, search.frame
     if special := attributes.details(search):

@@ -116,8 +116,33 @@ def add_offers(index: Index, offers: list[Offer]):
                 v = r.get(role)
                 if v is not None:
                     index.add(i, "subject" if role == "name" else role, v)
+            for role, columns in {
+                "level": (
+                    "level",
+                    "level_band",
+                    "proficiency",
+                    "skill_level",
+                    "language_level",
+                    "difficulty_level",
+                    "course_level",
+                    "experience_level",
+                    "difficulty",
+                ),
+                "language": ("language_name", "language", "language_code", "medium_of_instruction"),
+                "region": (
+                    "region",
+                    "region_name",
+                    "state_name",
+                    "service_region",
+                    "country",
+                    "suburb",
+                    "district_name",
+                ),
+            }.items():
+                for key in columns:
+                    if key in r.fields and isinstance(r.fields[key], str):
+                        index.add(i, role, r.fields[key])
             for key in (
-                "language",
                 "flavour",
                 "flavor",
                 "style_name",
@@ -253,6 +278,22 @@ class Search:
             count = int(frame.get("quantity"))
         if expand:
             frame = frame.switch("catalog", "stock")
+        if (
+            req.operation in {"phone", "hours"}
+            and req.has("cost|prices?|how much|per day|fees?|cheapest|less than|budget")
+            and not req.has("phone|telephone|contact|extension|opening|hours?|shut|close")
+        ):
+            frame = frame.switch("catalog", "minimum" if req.has("cheapest") else "price")
+        if any(
+            k in {"category", "subject", "code", "size", "extra", "level", "language", "region"}
+            and h.positions
+            for k, h in hits.items()
+        ) and not req.has("those|these|them|same|that one|this one|there"):
+            frame = frame.edit(ranked=None, filter_key=None, filter_value=None, flag_requirements=None)
+        if frame.operation in {"minimum", "maximum"} and not req.has(
+            "most guests|maximum capacity|highest capacity|maximum weight|longest|maximum kw|most seat"
+        ):
+            frame = frame.edit(ranked=frame.operation)
         return cls(data, req, offers, sites, hits, frame, limit, count)
 
     @property
@@ -281,6 +322,23 @@ class Search:
             if any(self.at_sites(o) for o in choices):
                 require(all(self.at_sites(o) for o in choices))
                 choices = [o for o in choices if one(self.at_sites(o)) in sites]
+        # Repeat the user's previous ordering for references such as "its price".
+        # Never promote the database row that won the last comparison to a saved slot.
+        if (
+            eligible
+            and choices
+            and self.frame.get("ranked") in {"minimum", "maximum"}
+            and self.frame.operation not in {"minimum", "maximum"}
+            and not self.req.has("all|each|every|other|instead|no budget|both")
+            and self.req.has(
+                "it|its|that|that one|this|the cheapest|least expensive|same|the most expensive|uska|iska|those|price|how many|what about"
+            )
+        ):
+            if self.limit:
+                choices = [o for o in choices if self.limit.accepts(o.price())]
+            require(choices and len({o.currency(self.db) for o in choices}) == 1)
+            target = (min if self.frame.get("ranked") == "minimum" else max)(o.price() for o in choices)
+            choices = [o for o in choices if o.price() == target]
         return choices
 
     def places(self):

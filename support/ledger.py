@@ -151,6 +151,12 @@ def amount(data: Data, row: Row, role: str):
         return None
     value = number(row.fields[key])
     require(value >= 0)
+    if key.endswith(("_paise", "_paisa", "_cents")):
+        value /= 100
+    return Amount(value, currency_of(data, row, key))
+
+
+def currency_of(data, row, key):
     suffix = key.rsplit("_", 1)[-1]
     symbol = {
         "paise": "INR",
@@ -163,11 +169,9 @@ def amount(data: Data, row: Row, role: str):
         "cad": "CAD",
         "aud": "AUD",
     }.get(suffix)
-    if suffix in {"paise", "paisa", "cents"}:
-        value /= 100
     unit = str(row.get("currency") or "").strip().upper() or symbol or data.currency()
     require(not symbol or symbol == unit)
-    return Amount(value, unit)
+    return unit
 
 
 def payment_state(r):

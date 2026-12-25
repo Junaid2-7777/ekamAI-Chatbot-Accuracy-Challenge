@@ -359,6 +359,7 @@ _OFFER = set(
     batch training membershiptype lesson locker catalogue bundle exhibit tour experience type good
     car bike access entry tickettype screening admission salon tarif food meal medical therapy
     subscriptiontype jobtype repairtype labtest charge rulebook deliveryzone grade size flavour
+    excursion expedition outing trek cruise itinerary circuit fareclass adventure studio classpass attraction destination
     flavor ingredient tag amenity finish priceband pricelist""".split()
 )
 
@@ -781,7 +782,22 @@ def family(table: Relation) -> str:
     if names & {"tracking_number", "promised_delivery", "delivered_at", "order_total", "booking_ref"}:
         return "order"
     if words & _OFFER or any(
-        c.numeric and ("price" in label(c.name) or label(c.name) in {"fare", "rate", "fee", "rent"})
+        c.numeric
+        and (
+            "price" in label(c.name)
+            or label(c.name) in {"fare", "rate", "fee", "rent"}
+            or label(c.name)
+            in {
+                "adult_rate",
+                "adult_fare",
+                "adult_fee",
+                "child_rate",
+                "child_fare",
+                "child_fee",
+                "regular_fee",
+                "standard_rate",
+            }
+        )
         for c in table.columns
     ):
         return "offer"

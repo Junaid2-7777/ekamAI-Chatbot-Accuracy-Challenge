@@ -121,16 +121,7 @@ def render(data, key):
     if key == "shipping":
         return f"The free shipping threshold is {money(number(raw), data.currency())}"
     if key == "tax":
-        value = number(raw.removesuffix("%"))
-        explicit = raw.endswith("%") or any(
-            any(k.endswith(("percentage", "percent", "pct")) and k in r.fields for k in _FIELDS["tax"])
-            for r in data.rows("setting")
-        )
-        if not explicit and 0 < value < 1:
-            value *= 100
-        elif not explicit and value == 1:
-            raise Missing()
-        require(0 <= value <= 100)
+        value = tax_rate(data)
         return f"The tax rate is {qty(value)}%"
     if key == "booking":
         n = number(raw)
@@ -188,3 +179,18 @@ def answer(data, roles):
             raise Missing()
         return None
     return reply(". ".join(render(data, k) for k in roles)), Frame("terms", roles[-1])
+
+
+def tax_rate(data):
+    raw = text(one(values(data, "tax")), 24)
+    value = number(raw.removesuffix("%"))
+    explicit = raw.endswith("%") or any(
+        any(k.endswith(("percentage", "percent", "pct")) and k in r.fields for k in _FIELDS["tax"])
+        for r in data.rows("setting")
+    )
+    if not explicit and 0 < value < 1:
+        value *= 100
+    elif not explicit and value == 1:
+        raise Missing()
+    require(0 <= value <= 100)
+    return value

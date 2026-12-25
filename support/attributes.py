@@ -108,6 +108,8 @@ def _phrases(field):
     }:
         return None
     name = " ".join(w for w in words if w not in _SKIP)
+    if name == "remote" and field == "is_remote":
+        return name, {name}
     if len(name) < 2:
         return None
     for head, variants in _FEATURES:
@@ -175,6 +177,7 @@ def features(search):
                 if n == "online":
                     statement = "is offered online" if included else "is not offered online"
                 elif n in {
+                    "remote",
                     "vegan",
                     "vegetarian",
                     "refundable",

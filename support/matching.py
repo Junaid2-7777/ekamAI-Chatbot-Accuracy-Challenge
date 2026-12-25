@@ -21,6 +21,9 @@ _GRAMMAR = set(
     kitna hai hain ka ke ki me mein se kya aur bhi ji par tak most seat person people day change same
 """.split()
 )
+_FRAGMENT = set(
+    """point station hub shop center centre city region school hospital restaurant cafe mall supermarket office campus college workshop venue academy hall house institute clinic cinemas cinema market theater theatre service desk plan studio course tour charging zone package hospital library facility movie film travel ticket registration trip program language park plaza center store program batch system road street building tower centre school seat power site weekly daily""".split()
+)
 _PRIORITY = {
     "code": 12,
     "category": 10,
@@ -68,7 +71,11 @@ class Index:
                 whole = len(phrase) == len(parts)
                 if not whole and (role in {"code", "feature"} or any(t.isdigit() for t in phrase)):
                     continue
-                if not whole and len(phrase) == 1 and (len(phrase[0]) < 3 or phrase[0] in _GRAMMAR):
+                if (
+                    not whole
+                    and len(phrase) == 1
+                    and (len(phrase[0]) < 3 or phrase[0] in _GRAMMAR or phrase[0] in _FRAGMENT)
+                ):
                     continue
                 if (
                     len(phrase) == 1
@@ -87,6 +94,8 @@ class Index:
                     self.by_initial[phrase[0][:1]].add(phrase[0])
 
     def _lookup(self, phrase: tuple[str, ...], role: str | None = None):
+        if phrase == ("meeting",) and phrase not in self.terms and ("conference",) in self.terms:
+            phrase = ("conference",)
         found = self.terms.get(phrase, {})
         fuzzy = False
         word = phrase[0]
@@ -110,6 +119,8 @@ class Index:
     def search(self, request: Request, frame: Frame, drop=()) -> tuple[dict[str, Hit], Frame]:
         raw = request.parts
         words = tuple(noun(w) for w in raw)
+        if "meeting" in words and ("meeting",) not in self.terms and ("conference",) in self.terms:
+            words = tuple("conference" if t == "meeting" else t for t in words)
         candidates = []
         for a in range(len(words)):
             for b in range(a + 1, min(a + self.max_words, len(words)) + 1):
@@ -148,6 +159,15 @@ class Index:
         used = set()
         hits: dict[str, Hit] = {}
         for _, _, _, hit in sorted(candidates, key=lambda x: x[:3], reverse=True):
+            if (
+                hit.utterance
+                in {"remote", "online", "available", "recliner", "non", "active", "premium"}
+                and hit.role == "subject"
+                and not hit.positions == frozenset(range(len(words)))
+                and request.has(r"is (?:it|that|this)|does (?:it|that|this)")
+                and frame.get("match_subject")
+            ):
+                continue
             if used & hit.positions:
                 continue
             existing = hits.get(hit.role)
@@ -180,10 +200,35 @@ class Index:
                 r"same|instead|rather|in that|there|what about|how about|and in|also|aur"
             ):
                 remove.update(
-                    {"subject", "category", "code", "colour", "material", "size", "brand", "extra"}
+                    {
+                        "subject",
+                        "category",
+                        "code",
+                        "colour",
+                        "material",
+                        "size",
+                        "brand",
+                        "extra",
+                        "level",
+                        "region",
+                        "language",
+                    }
                 )
             if "code" in hits:
-                remove.update({"subject", "category", "size", "colour", "material", "brand"})
+                remove.update(
+                    {
+                        "subject",
+                        "category",
+                        "size",
+                        "colour",
+                        "material",
+                        "brand",
+                        "level",
+                        "region",
+                        "language",
+                        "extra",
+                    }
+                )
         for key, v in frame.slots:
             if key.startswith("match_"):
                 role = key[6:]
