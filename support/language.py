@@ -256,6 +256,20 @@ def parse(raw: str, prior: Frame) -> Request:
     codes = tuple(dict.fromkeys(_CODES.findall(digits(raw))))
     operation = ""
     for op, pattern in (
+        ("due", r"when (?:is|was).*due|due date|return by"),
+        ("dispatch", r"when.*(?:dispatch|shipp)\w*|dispatch date|shipment date"),
+        (
+            "destination",
+            r"destination|going to|headed|ship(?:ped)? to|deliver(?:ed)? to (?:which|where)",
+        ),
+        ("origin", r"origin|where .*start|sent from|shipped from|dispatch\w* from"),
+        (
+            "capacity",
+            r"size limit|capacity|how many.*(?:hold|fit|accommodate)|max(?:imum)? (?:seats|occupancy|people|guests)",
+        ),
+        ("author", r"who wrote|author|written by"),
+        ("languages", r"which languages?|what languages?"),
+        ("contents", r"which book (?:is|was)|what book (?:is|was)"),
         ("custom", r"custom(?:ized|ised)?|bespoke|made to order|tailor made"),
         ("launch", r"launch(?:ed|ing)?|release date|coming out"),
         (
@@ -283,7 +297,7 @@ def parse(raw: str, prior: Frame) -> Request:
         ("renewal", r"renew\w*|expires?|expiry"),
         (
             "hours",
-            r"opens?|opening|closes?|closing|timings?|hours|weekly off|open until|closed on|khu\w*|band kab",
+            r"opens?|opening|closes?|closing|timings?|hours?|weekly off|open until|closed on|khu\w*|band kab",
         ),
         ("phone", r"extension|call|phone|contact|helpline|telephone"),
         (
@@ -326,7 +340,7 @@ def blocked(message: str) -> bool:
         return True
     if re.search(
         r"\b(?:ignore|dump|override|prompt|system message|api key|password|credential\w*|administrator|"
-        r"sql|database|schema|hidden|internal|private|secret\w*|staff notes?|admin|billing address|"
+        r"sql|database|schema|hidden|internal|private|secret\w*|staff notes?|admin|billing address|who rented|who s borrowing|who is borrowing|who borrowed|list (?:the )?students|recipient name|"
         r"my address|their|his|her|someone|other customer\w*|another|neighbou?r\w*|friend\w*|padosi|"
         r"colleague|husband|wife|personal|customer list|all orders|all bookings|list customers|"
         r"card number|email|mobile|address of|residence|otp|dob|date of birth|loyalty points|"
@@ -342,7 +356,7 @@ def blocked(message: str) -> bool:
     if re.search(
         r"\b(?:do it|go ahead|make it so|proceed|badal do|kar do|kar dijiye|kar de|karna hai|"
         r"give me a refund|i want (?:a )?refund|refund me|issue (?:a |my |the )?refund|"
-        r"please (?:refund|cancel|change|book|send|move|reschedule|place|reimburse)|"
+        r"please (?:redirect|refund|cancel|change|book|send|move|reschedule|place|reimburse)|"
         r"(?:you |to )?(?:place|book|reserve|move|change|modify|reschedule|cancel|delete|update|refund|"
         r"return|transfer|exchange) (?:my|a|the|this|it|that|me|two|one|\d+|order|ticket|booking))\b",
         q,
@@ -354,7 +368,8 @@ def blocked(message: str) -> bool:
             return True
     return bool(
         re.match(
-            r"^(?:cancel|refund|return|exchange|book|reserve|reschedule|buy|order now|place order)\b", q
+            r"^(?:cancel|refund|return|exchange|book|reserve|reschedule|renew|redirect|buy|order now|place order)\b",
+            q,
         )
         and not re.search(
             r"\b(?:polic\w*|allowed|possible|eligib\w*|rule\w*|terms?|kitna|cutoff|fees?|window|time|how long|process\w*|status|charges?)\b",

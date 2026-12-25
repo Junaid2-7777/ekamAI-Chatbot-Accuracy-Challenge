@@ -15,7 +15,7 @@ def label(raw: str) -> str:
 def stem(word: str) -> str:
     if word.endswith("ies"):
         return word[:-3] + "y"
-    if word.endswith(("ches", "ses", "xes", "shes")) and not word.endswith(("ases", "ouses")):
+    if word.endswith(("ches", "sses", "xes", "shes", "puses")) and not word.endswith(("bases", "ouses")):
         return word[:-2]
     return word[:-1] if word.endswith("s") and not word.endswith(("ss", "us")) else word
 
@@ -27,7 +27,7 @@ def parts(name: str) -> set[str]:
 # Exact aliases are ordered by meaning. A due date and an actual event are separate roles.
 ALIASES = {
     "name": "name title label display_name public_name item product model service description",
-    "code": "code sku short_code ref reference number identifier",
+    "code": "code sku isbn short_code ref reference number identifier",
     "category": "category category_name type class product_type item_type kind segment family",
     "colour": "colour color finish shade hue colour_name color_name",
     "size": "size dimension dimensions option variant variant_name configuration style pack_size",
@@ -36,10 +36,10 @@ ALIASES = {
     "price": "sale_price selling_price effective_price offer_price discounted_price final_price current_price special_price price_now price unit_price retail_price unit_cost tariff rate fare fee amount cost charge rent",
     "original": "mrp list_price original_price retail_price_before_discount regular_price base_price full_price standard_price rrp",
     "quantity": "quantity qty units count pieces copies pax guests passengers",
-    "stock": "qty_available available_qty stock_qty quantity_available available_quantity available_units available_stock stock_on_hand on_hand in_stock remaining_qty units_left stock inventory seats_left remaining_seats seats_available available_seats slots_left open_slots slots_available free_slots remaining_capacity spots_left places_left balance_qty",
-    "capacity": "capacity max_capacity max_people max_guests max_occupancy seats seat_capacity total_seats total_slots capacity_limit fits accommodates occupancy_limit places",
+    "stock": "qty_available available_qty stock_qty quantity_available available_quantity available_units available_stock stock_on_hand on_hand in_stock remaining_qty units_left stock inventory seats_left remaining_seats seats_available available_seats slots_left open_slots slots_available free_slots remaining_capacity spots_left places_left balance_qty slots",
+    "capacity": "capacity max_capacity max_people max_guests max_occupancy seats seat_capacity total_seats total_slots capacity_limit seat_limit max_enrolment max_enrollment fits accommodates occupancy_limit places",
     "taken": "taken booked seats_taken seats_booked booked_seats occupied reserved enrolled filled used",
-    "location": "location branch outlet store facility centre center station desk venue depot branch_name store_name outlet_name location_name",
+    "location": "location branch outlet store facility centre center station desk venue depot branch_name campus_name site_name store_name outlet_name location_name",
     "city": "city town municipality locality city_name",
     "region": "region zone state province district area",
     "open": "opens_at open_time opening_time opening_hour opens open opens_on",
@@ -76,7 +76,7 @@ _PRIVATE_TABLE = set(
                      supplier vendor review feedback message raw driver courier profile token account card""".split()
 )
 _PRIVATE_FIELD = set(
-    """customer user person passengername employee agent recipient sender card cvv iban account
+    """customer user person passengername employee agent student borrower recipient sender card cvv iban account
                     email mail phone telephone fax mobile cell whatsapp address street postcode zip postal
                     resident contact birth dob gender salary commission margin profit password token secret ip
                     hash salt credential auth login keyfile internal private note remark comment personal

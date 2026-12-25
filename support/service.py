@@ -1,6 +1,6 @@
 """Turn coordinator. Only validated facts or explicit user constraints can affect follow-ups."""
 
-from support import allowances, hire, policy, timetable
+from support import allowances, capacity, faq, hire, policy, timetable
 from support.contracts import REFER, Reply
 from support.dialogue import EMPTY, Frame
 from support.evidence import Missing
@@ -31,9 +31,29 @@ async def answer(conn, cat, req: Request) -> tuple[Reply, Frame]:
         return timetable.journey(data, req)
     stock = req.operation == "stock" or req.prior.operation == "stock"
     await data.public(conn, stock=stock)
+    if req.has(r"late fees?|fine|overdue") and req.has("cost|charge|fine|fee|fees|pay"):
+        return faq.overdue(data, req), Frame("policy", "late_fee")
+    if req.operation not in {
+        "delivery_fee",
+        "assembly",
+        "warranty",
+        "emi",
+        "phone",
+        "hours",
+        "price",
+        "minimum",
+        "maximum",
+        "stock",
+    }:
+        if found := faq.candidate(data, req):
+            return found, Frame("policy", req.operation)
+    if req.has("who|whose") and req.operation != "author":
+        raise Missing()
     if allowances.supports(data):
         return allowances.allowance(data, req)
-    if hire.supports(data):
+    if (hire.supports(data) and req.operation not in {"stock", "hours", "phone", "capacity"}) or (
+        hire.supports(data) and req.has("hour|rate|rent|per day|per night")
+    ):
         return hire.hire(data, req)
     search = Search.bind(data, req)
     op = search.frame.operation
@@ -41,7 +61,13 @@ async def answer(conn, cat, req: Request) -> tuple[Reply, Frame]:
         return policy.priced_policy(search), search.frame
     if op == "warranty" and search.subjects:
         return policy.warranty_list(search), search.frame
-    if not search.subjects:
+    if special := await capacity.details(conn, search):
+        return special, search.frame
+    if not search.subjects and (
+        search.hits
+        or not search.offers
+        or (not search.limit and op not in {"minimum", "maximum", "count"})
+    ):
         if op in {"warranty", "emi", "delivery_fee", "assembly"}:
             return policy.general(data, req), Frame("policy", op)
         return search.locations(), search.frame

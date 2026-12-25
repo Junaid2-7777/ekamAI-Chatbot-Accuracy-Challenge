@@ -104,7 +104,6 @@ def add_sites(index: Index, sites: list[Row]):
 
 
 def add_offers(index: Index, offers: list[Offer]):
-    seen = set()
     for i, o in enumerate(offers):
         for r in o.rows:
             for role in ("name", "code", "category", "brand", "size", "colour", "material"):
@@ -112,6 +111,7 @@ def add_offers(index: Index, offers: list[Offer]):
                 if v is not None:
                     index.add(i, "subject" if role == "name" else role, v)
             for key in (
+                "language",
                 "flavour",
                 "flavor",
                 "style_name",
@@ -122,7 +122,6 @@ def add_offers(index: Index, offers: list[Offer]):
             ):
                 if key in r.fields:
                     index.add(i, "extra", r.fields[key])
-            seen.add(r)
 
 
 @dataclass(slots=True)
@@ -228,7 +227,15 @@ class Search:
         return value
 
     def catalog(self):
-        require(self.subjects)
+        require(
+            self.subjects
+            or (
+                self.req.has(
+                    r"courses?|products?|classes|items?|plans?|packages?|services?|options?|choices?|everything"
+                )
+                and (self.limit or self.frame.operation in {"minimum", "maximum", "list", "count"})
+            )
+        )
         all_matches = self.select(eligible=False)
         eligible = self.select()
         if all_matches and not eligible:

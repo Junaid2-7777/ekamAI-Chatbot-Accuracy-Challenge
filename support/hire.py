@@ -92,11 +92,25 @@ def hire(data: Data, req: Request):
         for name in (_name(r), r.pick("local_name", "hindi_name", "name_local"), r.get("code")):
             if name:
                 aliases.setdefault(normalize(name), []).append(r)
+    query = normalize(req.q)
+    if req.has("who|whose|customer|rented|borrowed"):
+        raise Missing()
+    categories = {normalize(r.get("category")) for r in items if r.get("category")}
+    matching_categories = [
+        c for c in categories if re.search(r"(?<!\S)" + re.escape(c) + r"(?!\S)", query)
+    ]
     hits = [
         (match.start(), match[0])
         for k in aliases
-        if (match := re.search(r"(?<!\S)" + re.escape(k) + r"(?!\S)", req.q))
+        if (match := re.search(r"(?<!\S)" + re.escape(k) + r"(?!\S)", query))
     ]
+    require(
+        req.has(
+            r"rent\w*|cost\w*|price\w*|fees?|deposit|due|charges?|per (?:day|hour|night)|cheapest|rate|daily|hourly|total|pay|kiraya|kitna|how much"
+        )
+        or ((hits or req.prior.topic == "hire") and _amount(req.q, r"hour|min|day|night|nights"))
+        or (req.prior.topic == "hire" and req.short)
+    )
     if hits:
         require(len(hits) == 1)
         frame = frame.edit(item=hits[0][1])
@@ -138,6 +152,11 @@ def hire(data: Data, req: Request):
             if not frame.get("room")
             or parts(label(r.shape.relation.name)) & {"room", "studio", "hall", "venue", "space"}
         ]
+    if matching_categories:
+        category = one(matching_categories)
+        candidates = [r for r in candidates if normalize(r.get("category")) == category]
+    if lim := boundary(req.q):
+        candidates = [r for r in candidates if lim.accepts(_rate(r)[0])]
     if people := frame.get("people"):
         candidates = [r for r in candidates if number(r.get("capacity")) >= number(people)]
     require(candidates)
@@ -177,6 +196,11 @@ def hire(data: Data, req: Request):
                 if n:
                     require(n == int(n))
                     frame = frame.edit(quantity=n)
+        if m := re.search(r"\b(?:take|need|want|hire|rent|get) (\w+) (?:of them |units? )?for\b", req.q):
+            n = as_number(m[1])
+            if n:
+                require(n == int(n))
+                frame = frame.edit(quantity=n)
         if n := _amount(req.q, r"units?|pieces?|items?"):
             frame = frame.edit(quantity=n)
     results = []

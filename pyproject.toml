@@ -13,6 +13,7 @@ dependencies = [
   "rapidfuzz>=3.14,<4",
   "tzdata>=2025.2",
   "regex>=2025.11",
+  "certifi>=2025.11",
 ]
 
 [dependency-groups]

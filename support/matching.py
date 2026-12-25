@@ -73,7 +73,7 @@ class Index:
                 if (
                     len(phrase) == 1
                     and phrase[0] in _GRAMMAR
-                    and role not in {"size", "code", "feature", "category"}
+                    and role not in {"size", "code", "feature", "category", "place"}
                 ):
                     continue
                 self.terms[phrase][role, whole].add(i)
@@ -117,6 +117,31 @@ class Index:
                 matched = self._lookup(phrase)
                 if matched:
                     quality, priority, role, ids = matched
+                    if (
+                        role == "place"
+                        and len(phrase) == 1
+                        and len(phrase[0]) == 1
+                        and not (
+                            a
+                            and words[a - 1]
+                            in {
+                                "lab",
+                                "site",
+                                "centre",
+                                "center",
+                                "branch",
+                                "station",
+                                "at",
+                                "in",
+                                "location",
+                                "depot",
+                                "store",
+                                "outlet",
+                                "counter",
+                            }
+                        )
+                    ):
+                        continue
                     positions = frozenset(range(a, b))
                     hit = Hit(role, " ".join(raw[a:b]), frozenset(ids), positions)
                     candidates.append((b - a, quality, priority, hit))

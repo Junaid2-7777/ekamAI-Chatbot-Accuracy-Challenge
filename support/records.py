@@ -29,7 +29,8 @@ def references(req: Request) -> tuple[str, ...]:
         req.operation in _RECORDOPS
         or req.has(_NOUN)
         or req.prior.topic in {"record", "policy"}
-        or req.has(r"my|mera|meri|detail\w*|last paid|how many seat")
+        or req.operation in {"due", "dispatch", "origin", "destination"}
+        or req.has(r"my|mera|meri|detail\w*|last paid|how many seat|postage")
     ):
         return refs
     if (
@@ -130,6 +131,10 @@ class Purchase:
             parts.append(f"The promised delivery date was {_render_date(self.data, promised)}")
         if not delivered and promised and header.field("delivered"):
             parts.append("No delivery is recorded")
+        if delivered and promised and self.req.has("on time|early|late|delay"):
+            actual = policy.local_date(self.data, delivered)
+            target = policy.local_date(self.data, promised)
+            parts.append("It was late" if actual > target else "It arrived on time")
         if self.req.has("when|date|kab|eta"):
             require(delivered or promised or shipped)
         return reply(". ".join(parts))
@@ -231,6 +236,32 @@ class Purchase:
 
     async def resolve(self, conn):
         op = self.frame.operation
+        if self.req.has("who|phone|address|agent|driver|redirect|recipient|sender|contact|whose|owner"):
+            raise Missing()
+        if op == "due":
+            return reply(f"{self.title} is due on {_render_date(self.data, self.header.get('due'))}.")
+        if op == "dispatch":
+            return reply(
+                f"{self.title} was dispatched on {_render_date(self.data, self.header.get('shipped'))}."
+            )
+        if op in {"origin", "destination"}:
+            place = text(self.header.get(op))
+            return reply(f"The {op} for {self.title} is {place}.")
+        if op == "return" and self.header.has("returned_on", "returned_at", "actual_return"):
+            v = self.header.pick("returned_on", "returned_at", "actual_return")
+            return (
+                reply(f"Yes. {self.title} was returned on {_render_date(self.data, v)}.")
+                if v
+                else reply(f"There is no recorded return for {self.title}.")
+            )
+        if op == "contents" and self.header.has("copy_no", "copy_id", "edition_id", "book_id"):
+            linked = self.line_offer(self.header)
+            language = linked.pick("language")
+            info = f" ({text(language)})" if language else ""
+            return reply(f"{self.title} is for {linked.describe()}{info}.")
+        if op == "price" and self.req.has("postage|fee|charge|cost") and self.header.field("price"):
+            unit = self.data.currency(self.header)
+            return reply(f"The fee on {self.title} is {money(self.header.amount(), unit)}.")
         if op == "refund":
             return policy.full_refund(self.data, self.req, self.header)
         if self.req.has("rule|badal|switch|seat change"):

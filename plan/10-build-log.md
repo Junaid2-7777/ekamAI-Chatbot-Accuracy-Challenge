@@ -12,3 +12,9 @@ The earlier documents record the design and targets. Use this log for changes ma
 - The organizer's date for the practice snapshot exists only in the separate workbook instructions. Use the source's own explicit clock when provided. Otherwise make the date basis of time-sensitive conclusions visible, using expiry dates and conditional language when appropriate. Keep any clock-assisted comparison separate.
 
 See [evaluation](06-evaluation.md), [operations](07-operations.md) and [the release record](09-release-record.md).
+
+## Development checkpoints
+
+- Private fixture manifest v2 SHA-256 `4b98a21afb4d988406066fe89103b17f0fc59d60307dd06287b02d5c9118fd5e`. The two groups stay separate and unexamined while tuning on P, L, X and D.
+- All 30 P turns passed two local replays against the private assertions and review, including 5 referrals. All 61 determinate L turns passed and all 29 complete pairs agreed. Treat both as development results. The first D run scored 18/108. After adding inventory, capacity, historical payments, library copies, shipment dates and procedure handling, D passed both interleavings (48 facts, 12 referrals, 108/108). The venue follow-up regression in L from interpreting “hour” as opening hours was caught by replay and corrected.
+- X tests exercise changed seats and last paid events under composite keys, the first and last local minute and tied fares, missing currency and time basis, zero vs null vs missing cells, undeclared edges, mixed-case labels and prices with a missing competitor. Additional negative controls change stored events, fees, deposits, and checkout status. These are separate from chat points.
