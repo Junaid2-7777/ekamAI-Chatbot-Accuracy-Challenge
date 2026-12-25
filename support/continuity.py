@@ -32,15 +32,25 @@ def _decoded(s: str):
 class RegionalCache:
     """Use only the regional runtime cache. Never place application state in the HTTP cache."""
 
-    async def get(self, key):
-        from vercel.cache.runtime_cache import resolve_cache
+    @staticmethod
+    def _client():
+        # Use the injected client when provided. The SDK's fallback async client
+        # prints error objects. Do not give that callback access to connection errors.
+        from vercel.cache.cache_build import AsyncBuildCache
+        from vercel.cache.context import get_context
 
-        return await resolve_cache(sync=False, strict=True).get(key)
+        if (cache := get_context().async_cache) is not None:
+            return cache
+        return AsyncBuildCache(
+            endpoint=os.environ["RUNTIME_CACHE_ENDPOINT"],
+            headers=json.loads(os.environ["RUNTIME_CACHE_HEADERS"]),
+        )
+
+    async def get(self, key):
+        return await self._client().get(key)
 
     async def set(self, key, value, ttl):
-        from vercel.cache.runtime_cache import resolve_cache
-
-        await resolve_cache(sync=False, strict=True).set(key, value, {"ttl": ttl})
+        await self._client().set(key, value, {"ttl": ttl})
 
 
 class Continuity:
@@ -91,8 +101,12 @@ class Continuity:
         purpose = self.session(handle, session)
         key = hashlib.sha256(purpose).hexdigest()
         try:
-            async with asyncio.timeout(1.0):
+            async with asyncio.timeout(1.6):
                 value = await self.cache.get(key)
+                if value is None and local is None:
+                    # Ordered messages may land on different workers before propagation.
+                    await asyncio.sleep(0.045)
+                    value = await self.cache.get(key)
             if value is None:
                 return local
             topic, operation, pairs = self.open(purpose, value)
@@ -112,9 +126,15 @@ class Continuity:
             value = self.seal(purpose, astuple(frame or Frame()))
             if len(value) > 32000:
                 return False
-            async with asyncio.timeout(1.0):
-                await self.cache.set(key, value, ttl)
-            return True
+            # The SDK can return normally after a failed write. Check the exact
+            # ciphertext before the next ordered request can reach a cold worker.
+            async with asyncio.timeout(2.4):
+                for delay in (0.025, 0.085):
+                    await self.cache.set(key, value, ttl)
+                    await asyncio.sleep(delay)
+                    if await self.cache.get(key) == value:
+                        return True
+            return False
         except Exception:
             return False
 

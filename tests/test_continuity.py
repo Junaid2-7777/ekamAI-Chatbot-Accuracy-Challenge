@@ -131,3 +131,58 @@ def test_registered_once_across_workers(pg):
             assert "27 in stock" in (await ask(c, h, "Copper mug stock?"))["answer"]
 
     asyncio.run(check(), loop_factory=asyncio.SelectorEventLoop)
+
+
+async def test_write_acknowledgement_and_briefly_missing_session():
+    class SlowVisibility(Temporary):
+        writes = reads = 0
+
+        async def set(self, k, v, ttl):
+            self.writes += 1
+            if self.writes != 1:
+                await super().set(k, v, ttl)
+
+        async def get(self, k):
+            self.reads += 1
+            if self.reads == 3:
+                return None
+            return await super().get(k)
+
+    cache = SlowVisibility()
+    session = instance(cache=cache)
+    frame = Frame("record", "status").edit(ref="fake")
+    assert await session.write("handle", "s", frame)
+    assert cache.writes == 2
+    assert await session.read("handle", "s", None) == frame
+    assert cache.reads == 4
+    assert await session.write("handle", "s", None)
+    assert await session.read("handle", "s", frame) is None
+
+
+async def test_async_cache_no_acknowledgement_is_a_failure():
+    class SoftFailure(Temporary):
+        async def set(self, k, v, ttl):
+            return
+
+    session = instance(cache=SoftFailure())
+    assert not await session.write("handle", "s", Frame("test", "price"))
+
+
+async def test_regional_library_client_can_run_without_printing(capsys, monkeypatch):
+    from vercel.cache.cache_build import AsyncBuildCache
+
+    from support.continuity import RegionalCache
+
+    monkeypatch.setenv("RUNTIME_CACHE_HEADERS", '{"authorization":"SECRET_CANARY"}')
+    monkeypatch.setenv("RUNTIME_CACHE_ENDPOINT", "https://synthetic.invalid")
+
+    async def fail(*a, **kw):
+        raise ConnectionError("SECRET_CANARY")
+
+    monkeypatch.setattr("httpx2.AsyncClient.get", fail)
+    monkeypatch.setattr("httpx2.AsyncClient.post", fail)
+    cache = RegionalCache()
+    assert isinstance(cache._client(), AsyncBuildCache)
+    assert await cache.get("key") is None
+    await cache.set("key", "value", 1000)
+    assert capsys.readouterr() == ("", "")
