@@ -117,6 +117,14 @@ def references(req: Request) -> tuple[str, ...]:
         or req.has(r"my|mera|meri|detail\w*|last paid|how many seat|postage")
     ):
         return refs
+    # A change to a hypothetical public policy does not inherit a past purchase.
+    if (
+        not refs
+        and req.has("agar|what if|what happens.*if|if i")
+        and not req.has("this|that|my booking|my order|it|mera|meri")
+        and req.has("warranty|guarantee|pick ?up|pick nahi|miss.*pick|refund|cancellation")
+    ):
+        return ()
     if (
         req.prior.topic == "record"
         and req.prior.get("ref")
@@ -169,6 +177,13 @@ class PrivateSubject(Missing):
 
 
 def check_subject(req: Request):
+    # A field-only question about the same purchase does not change its owner.
+    # Reject the field itself. Never retain context across an ownership challenge.
+    if req.prior.topic == "record" and re.fullmatch(
+        r"(?:(?:what|which|how|did|i|was|the|my|use|of|kya|tha|thi|and|its|it) )*(?:payment (?:method|mode|instrument)|mode of payment)(?: (?:did|i|use|kya|tha|thi|used|was|it|that|on))*",
+        req.q,
+    ):
+        raise Missing()
     if req.has(
         "notes?|instructions?|comments?|instrument|method|mode of payment|payment mode|gateway|card|third party|mr|mrs|ms|dr"
     ):

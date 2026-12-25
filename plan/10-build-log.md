@@ -179,3 +179,8 @@ One feature search resolved the wrong location and a pending arrival date was mi
 
 - Bind a catalog service independently from any location-specific offer. No local price follows from a missing or null rate, and a service can be inactive even if no price rows exist for it. State which unit and price source are being used. Resolve named base prices without accidentally attaching outlet names. Require an exact set of distinct component codes when quoting a package. Re-evaluate the customer's location, service and spending limit for each follow-up.
 - The new 29-request PostgreSQL fixture passes through HTTP, including missing and changed rates, ineligible locations and bundles, loose word spacing and a dangling component code. 51 focused tests passed. The two unsupported site price claims are corrected in the exposed set. Reject extra matches before summing multiple named offers. A conditional question about a missed event can use its public terms without inferring the status of a refund.
+
+## Hypothetical questions after a transaction
+
+- A field-only question about a payment instrument stays private. An ordinary follow-up about an already supplied reference can still be answered. An ownership change, third-party request or a failed lookup for a new reference clears the previous transaction. A conditional warranty or pickup question without a personal reference can instead select the public rule. Give the deadline and its stated consequence without adding a promise.
+- Corrected the private diagnostic tracer to clear the same state as the HTTP service. Use actual wire replies for all scoring. 40 focused tests passed including blocked subjects, denied fields, fallback to a general rule, practice and mutations.

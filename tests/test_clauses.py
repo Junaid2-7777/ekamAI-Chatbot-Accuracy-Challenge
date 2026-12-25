@@ -71,6 +71,7 @@ def test_general_policy_does_not_confirm_refund_state(pg, client):
         avoid=["completed"],
     )
     d.ask("What happens about a refund for a show that's over?", "no refund", "completed")
+    d.ask("What happens to my refund if the show is already over?", "no refund", "completed")
     d.deny("Has my refund been approved?")
     d.deny("How much time is left for a refund if it starts at 4 pm?")
     d.deny("Issue a refund for my show")

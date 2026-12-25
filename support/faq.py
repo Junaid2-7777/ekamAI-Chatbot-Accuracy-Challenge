@@ -239,6 +239,8 @@ def _threshold(req: Request, clause: str):
 
 
 def prioritized(req: Request):
+    if req.has("agar|what if|what happens") and req.has("pick nahi|miss.*pick|pick.*late|late.*pick"):
+        return True
     if req.has("add ons?|addons?") and req.has("premium|prices?|under|cost|below|above|cheapest"):
         return False
     if req.has(r"cod|cash on delivery") and req.has(

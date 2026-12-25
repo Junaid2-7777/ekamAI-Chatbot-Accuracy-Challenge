@@ -108,3 +108,35 @@ def test_refund_evidence(pg, client):
     d.deny("What is the refund amount on booking BKG-24031 with payment method?")
     d.deny("Refund amount on booking BKG-24039?")
     d.deny("And any refunds?", same=True)
+
+
+def test_subject_after_a_denied_or_hypothetical_question(pg, client):
+    d = Desk(
+        pg,
+        client,
+        _DDL
+        + """
+        alter table service_categories add warranty_months int default 9;
+        insert into policies values
+           ('Warranty','Warranty excludes all external damage.',true),
+           ('Pickup window','Orders expire 45 minutes after pickup time.',true);
+        """,
+    )
+    d.ask("Booking BKG-24031 ka status kya hai?", "completed")
+    d.deny("Payment mode kya tha?", same=True)
+    d.ask("When was my advance paid?", "4 Jun 2025", same=True)
+    d.deny("Which instrument did that person pay with?", same=True)
+    d.deny("When did I book it?", same=True)
+    d.ask("Actual cost for booking BKG-24031?", "1970")
+    d.ask(
+        "Agar seat upgrade ke baad problem aaye toh warranty milegi kya?",
+        "Seat Upgrade",
+        "9 months",
+        "external damage",
+        same=True,
+        avoid=["1970"],
+    )
+    d.ask("Booking BKG-24031 ka status?", "completed")
+    d.ask(
+        "Agar order time pe pick nahi kiya toh kya hoga?", "expire", "45", same=True, avoid=["completed"]
+    )
