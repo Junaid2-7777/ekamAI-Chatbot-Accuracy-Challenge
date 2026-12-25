@@ -28,7 +28,7 @@ def references(req: Request) -> tuple[str, ...]:
     if refs and (
         req.operation in _RECORDOPS
         or req.has(_NOUN)
-        or req.prior.topic == "record"
+        or req.prior.topic in {"record", "policy"}
         or req.has(r"my|mera|meri|detail\w*|last paid|how many seat")
     ):
         return refs
@@ -73,7 +73,7 @@ class Purchase:
         await data.records(conn, refs)
         choices = data.rows("order")
         require(choices)
-        frame = req.frame("record", "status")
+        frame = req.frame("record", req.prior.operation if req.prior.topic == "policy" else "status")
         if req.prior.get("ref") and ref != req.prior.get("ref"):
             frame = Frame("record", req.operation or req.prior.operation or "status")
         frame = frame.edit(ref=ref)
@@ -231,6 +231,15 @@ class Purchase:
 
     async def resolve(self, conn):
         op = self.frame.operation
+        if op == "refund":
+            return policy.full_refund(self.data, self.req, self.header)
+        if self.req.has("rule|badal|switch|seat change"):
+            raise Missing()
+        if op == "status" and not self.header.get("state") and self.header.has("ticket_type"):
+            ticket = text(self.header.pick("ticket_type"))
+            used = self.header.pick("used", "is_used")
+            require(isinstance(used, bool))
+            return reply(f"{self.title} is a {ticket} ticket. It is {'used' if used else 'unused'}.")
         if self.req.has("seats?|places") and self.header.field("capacity"):
             return reply(f"{self.title} has {qty(self.header.get('capacity'))} seats.")
         if op in {"contents", "warranty", "return", "assembly"}:

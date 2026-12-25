@@ -11,7 +11,7 @@ from zoneinfo import ZoneInfo
 
 from dateutil.relativedelta import relativedelta
 
-from support.evidence import Missing, date_label, day, money, number, one, reply, require, text
+from support.evidence import Missing, date_label, day, money, number, one, qty, reply, require, text
 from support.language import Request, as_number, noun, tokens
 from support.market import Offer, Search
 from support.reader import Data, Row
@@ -352,3 +352,61 @@ def returns(data: Data, record: Row, offer: Offer, title: str):
     return reply(
         f"Yes, as of {date_label(today)}. The {duration}-day return window runs until {date_label(expires)}."
     )
+
+
+def _refund_clause(data: Data, processing: bool, context=()) -> str:
+    parts = rules(data, "refund", context=context)
+    selected = []
+    for body in parts:
+        is_process = bool(
+            re.search(r"(?:after|following) approval|processing (?:time|takes)|working days", body, re.I)
+        )
+        if is_process == processing or (
+            is_process and not processing and re.search(r"\b(?:eligible|unused)\b", body, re.I)
+        ):
+            selected.append(body)
+    return one(selected)
+
+
+def full_refund(data: Data, req: Request, record: Row | None = None):
+    require(not req.has("approved?|approval status|already|receive\\w*|pending|when.*my refund"))
+    process = req.has("kitna day|how long|how many day|working day|process\\w*|duration|time for refund")
+    clause = _refund_clause(data, process, (record,) if record else ())
+    if not record or process:
+        return reply(clause)
+    cutoff = re.search(
+        rf"(at least|more than|over|no less than)\s+{_NUM}\s+hours?\s+before", clause, re.I
+    )
+    require(cutoff and re.search(r"full refund", clause, re.I))
+    interval = as_number(cutoff[2].casefold())
+    require(interval and interval > 0)
+    strict = cutoff[1].casefold() in {"more than", "over"}
+    timing = f"{'more than' if strict else 'at least'} {qty(interval)} hours before the start"
+    require(
+        not re.search(
+            r"\b(?:unless|override|emergency|closure|special|except|however|waive\w*)\b", clause, re.I
+        )
+    )
+    kind = record.pick("ticket_type", "ticket_class", "category", "fare_type", "ticket_kind")
+    if re.search(
+        r"promo\w+ (?:tickets? )?(?:are )?(?:excluded|ineligible|non.refundable)", clause, re.I
+    ):
+        require(kind)
+        if re.match("promo", str(kind), re.I):
+            return reply("No. Promotional tickets are excluded from full refunds.")
+    if "regular" in clause.casefold():
+        require(kind and str(kind).casefold() == "regular")
+    if "unused" in clause.casefold():
+        used = record.pick("used", "is_used", "redeemed", "checked_in")
+        if used is True:
+            return reply("No. A full refund requires an unused ticket.")
+        require(used is False)
+    now = reference(data)
+    require(isinstance(now, datetime) and record.get("start"))
+    event = datetime.fromisoformat(str(record.get("start")))
+    require(bool(now.tzinfo) == bool(event.tzinfo))
+    remaining = event - now
+    threshold = timedelta(seconds=int(interval * 3600))
+    if remaining < threshold or (strict and remaining == threshold):
+        return reply(f"No. A full refund requires a request {timing}. That cutoff has passed.")
+    return reply(f"Yes, this ticket qualifies for a full refund. The cutoff is {timing}.")

@@ -1,6 +1,6 @@
 """Turn coordinator. Only validated facts or explicit user constraints can affect follow-ups."""
 
-from support import policy
+from support import allowances, hire, policy, timetable
 from support.contracts import REFER, Reply
 from support.dialogue import EMPTY, Frame
 from support.evidence import Missing
@@ -23,9 +23,18 @@ async def answer(conn, cat, req: Request) -> tuple[Reply, Frame]:
         return await order.resolve(conn), order.frame
     if req.operation in {"custom", "launch", "delivery_time", "return", "refund", "cancel"}:
         await data.public(conn, offers=False)
+        if req.operation == "refund":
+            return policy.full_refund(data, req), Frame("policy", req.operation)
         return policy.general(data, req), Frame("policy", req.operation)
+    if any(s.kind == "trip" for s in data.shapes.values()) and req.operation not in {"hours", "phone"}:
+        await data.public(conn, offers=False, trip=True)
+        return timetable.journey(data, req)
     stock = req.operation == "stock" or req.prior.operation == "stock"
     await data.public(conn, stock=stock)
+    if allowances.supports(data):
+        return allowances.allowance(data, req)
+    if hire.supports(data):
+        return hire.hire(data, req)
     search = Search.bind(data, req)
     op = search.frame.operation
     if op in {"delivery_fee", "emi", "assembly"} and search.subjects:
