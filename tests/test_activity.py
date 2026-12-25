@@ -130,3 +130,14 @@ def test_addon_lines_vs_current_and_base_prices(pg, client):
     desk.deny("Calculate the total of VT3 and VT2 for G301")
     desk.change("UPDATE order_items SET unit_price_inr=9 WHERE sku='VT2'")
     desk.ask("Calculate the total for VT1 and VT2 on G301", "29", avoid=["differs"])
+    desk.change("""
+        insert into orders values ('VE-005301',37,66,'confirmed'),('VE-005302',87,93,'confirmed');
+        insert into order_items values ('VE-005301','VT1',10,2,20),('VE-005301','VT2',14,1,9),
+            ('VE-005302','VT2',6,1,6)
+    """)
+    desk.ask("Total cost of VT1 and VT2 for VE-005301?", "29", "differs", avoid=["93", "95"])
+    desk.ask("Base charge for that same order?", "37", same=True)
+    desk.ask("Total charge?", "66", same=True)
+    desk.deny("Total cost of VT1 and VT2 for VE-005302?")
+    desk.deny("Total cost of VT2 and VT4 for VE-005301?")
+    desk.ask("Combined total charge for VE-005301 and VE-005302?", "159", "66", "93")

@@ -30,7 +30,7 @@ from support.evidence import Missing
 from support.language import Request, blocked, parse
 from support.market import Search
 from support.reader import Data, Projection
-from support.records import Purchase, check_subject, references
+from support.records import Purchase, check_subject, line_scope, references
 from support.sources import Registry, Session, Source
 from support.stock import availability, shop_offers
 
@@ -42,24 +42,16 @@ async def answer(conn, cat, req: Request) -> tuple[Reply, Frame]:
         await data.load(conn, [Projection(s) for s in data.shapes.values() if s.kind == "setting"])
         if found := terms.answer(data, roles):
             return found
+    if any(s.kind == "line" for s in data.shapes.values()) and (scope := line_scope(req, refs)):
+        check_subject(req)
+        await data.records(conn, (scope,))
+        if data.rows("order"):
+            refs = (scope,)
     if any(s.kind in {"order", "event"} for s in data.shapes.values()) and (
         expr := comparison.expression(req, refs)
     ):
         check_subject(req)
         return await comparison.compare(conn, data, req, expr)
-    if (
-        not refs
-        and len(req.codes) >= 2
-        and req.has("total|sum|cost|amount|combined")
-        and any(s.kind == "line" for s in data.shapes.values())
-    ):
-        import re
-
-        if re.search(r"\b(?:for|on|in)\s+" + re.escape(req.codes[-1]) + r"\b", req.raw, re.I):
-            check_subject(req)
-            await data.records(conn, (req.codes[-1],))
-            if data.rows("order"):
-                refs = (req.codes[-1],)
     if refs and any(s.kind in {"order", "event"} for s in data.shapes.values()):
         check_subject(req)
         order = await Purchase.bind(conn, data, req, refs)

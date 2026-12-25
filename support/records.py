@@ -122,6 +122,28 @@ def references(req: Request) -> tuple[str, ...]:
     return ()
 
 
+def line_scope(req: Request, refs: tuple[str, ...]) -> str | None:
+    """In 'X and Y on Z', Z scopes the purchased lines, regardless of code length."""
+    if len(req.codes) < 2 or not req.has("total|sum|cost|amount|combined|subtotal"):
+        return None
+    *items, scope = req.codes
+    if refs == (scope,) or not all(any(c.isalpha() for c in i) for i in items):
+        return None
+    raw = digits(req.raw)
+    if req.has("compare|difference|subtract|minus|versus|between") or any(
+        m[1] != scope for m in _CODE.finditer(raw)
+    ):
+        return None
+    anchor = re.search(
+        rf"\b(?:for|on|in)\s+(?:(?:my|the)\s+)?(?:{_NOUN}\s+)?#?{re.escape(scope)}\b",
+        raw,
+        re.I,
+    )
+    if anchor and not (set(refs) - set(req.codes)):
+        return scope
+    return None
+
+
 def _record_name(record: Row):
     names = list(reversed(label(record.shape.relation.name).split("_")))
     for name in names:
