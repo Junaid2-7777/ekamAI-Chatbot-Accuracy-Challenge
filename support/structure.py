@@ -111,7 +111,7 @@ ALIASES = {
         "airport_name showroom_name venue_name studio_name"
     ),
     "city": (
-        "city town municipality locality city_name service_city area_name service_area location_city"
+        "city town municipality city_name locality service_city area_name service_area location_city"
     ),
     "region": "region zone state province district area",
     "open": (
@@ -381,6 +381,8 @@ def family(table: Relation) -> str:
             n,
         )
     }
+    if "subscription" in words:
+        order_keys.update(names & {"sub_id", "sub_ref"})
     public_facts = names & {
         "status",
         "state",
@@ -551,6 +553,15 @@ def family(table: Relation) -> str:
         and not names & {"quantity", "qty", "unit_price", "line_total"}
     ):
         return "order"
+    if (
+        "zone" in words
+        and not order_keys
+        and names & {"city", "city_name"}
+        and names & {"locality", "zone_name"}
+        and words & {"coverage", "serviceable", "service"}
+        and not names & {"base_fee", "price", "rate"}
+    ):
+        return "site"
     if "zone" in words and not order_keys and names & {"zone_name", "area_name", "locality"}:
         return "offer"
     if words & {"payment", "bill", "invoice", "billing", "refund", "return", "receipt"} and words & {
@@ -1015,7 +1026,7 @@ def describe(table: Relation) -> Shape:
         "enabled": "is_functional is_operational functional operational is_enforced",
         "quantity": "units_count no_of_units ticket_qty",
         "heading": "topic_name",
-        "reference": "inv_id session_id session_ref request_code payment_code awb_no bill_id registration_id return_id invoice_id",
+        "reference": "sub_id sub_ref inv_id session_id session_ref request_code payment_code awb_no bill_id registration_id return_id invoice_id",
         "price": "base_charge base_price base_monthly_fee add_cost menu_price pass_fee monthly_cost selling_fee base_tariff ticket_cost entry_price charge_per_unit price_each list_price",
     }
     for role, spec in ALIASES.items():

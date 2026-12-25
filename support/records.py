@@ -3,7 +3,7 @@
 import re
 from dataclasses import dataclass
 
-from support import activity, assets, ledger, policy, receipt
+from support import activity, assets, ledger, policy, receipt, subscriptions
 from support.dialogue import Frame
 from support.evidence import Missing, money, number, one, qty, reply, require, text
 from support.language import Request, digits, tokens
@@ -67,6 +67,15 @@ def references(req: Request) -> tuple[str, ...]:
         code
         for code in req.codes
         if (any(c.isalpha() for c in code) or len(code) >= 4)
+        and not (
+            re.fullmatch(r"(?:19|20)\d{2}", code)
+            and re.search(
+                r"\b(?:jan(?:uary)?|feb(?:ruary)?|mar(?:ch)?|apr(?:il)?|may|june?|july?|aug(?:ust)?|sep(?:tember)?|oct(?:ober)?|nov(?:ember)?|dec(?:ember)?)(?: \d\d?(?:st|nd|rd|th)?)? "
+                + code
+                + r"\b",
+                req.q,
+            )
+        )
         and not re.fullmatch(r"\d{4}-\d\d-\d\d|\d{1,2}/\d{1,2}/\d{4}", code)
     )
     if (
@@ -360,6 +369,8 @@ class Purchase:
     async def resolve(self, conn):
         op = self.frame.operation
         if result := await self.referenced_lines(conn):
+            return result
+        if result := await subscriptions.report(conn, self):
             return result
         if result := await assets.report(conn, self):
             return result

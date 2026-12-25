@@ -161,7 +161,7 @@ def digits(s: str) -> str:
 def tokens(value: str, *, language=False) -> tuple[str, ...]:
     value = digits(str(value)).casefold().replace("×", "x")
     value = re.sub(r"(?<=\d)\s*x\s*(?=\d)", "x", value)
-    value = re.sub(r"(\d)(gb|mb|kg|cm|ml|seater|hr|mins?|days?|hours?)\b", r"\1 \2", value)
+    value = re.sub(r"(\d)(gb|mbps|mb|kg|cm|ml|seater|hr|mins?|days?|hours?)\b", r"\1 \2", value)
     result = _TOKEN.findall(value)
     if language:
         result = [_WORDS.get(t, t) for t in result]
@@ -171,7 +171,7 @@ def tokens(value: str, *, language=False) -> tuple[str, ...]:
 def noun(value: str) -> str:
     if value in {"movies", "cookies", "ties", "brownies", "smoothies", "pies", "booties"}:
         return value[:-1]
-    if value in {"series", "species"}:
+    if value in {"series", "species", "mbps", "gbps", "kbps"}:
         return value
     if value.endswith("ies") and len(value) > 4:
         return value[:-3] + "y"

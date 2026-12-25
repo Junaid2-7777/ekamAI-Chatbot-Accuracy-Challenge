@@ -18,6 +18,7 @@ from support import (
     relevance,
     showings,
     stockcells,
+    subscriptions,
     terms,
     timetable,
     units,
@@ -100,6 +101,8 @@ async def answer(conn, cat, req: Request) -> tuple[Reply, Frame]:
         or req.has("stock|inventory|remaining quantity")
     )
     await data.public(conn, stock=stock or stockcells.supports(data))
+    if plans := subscriptions.plans(data, req):
+        return plans
     if quote := extras.quote(data, req):
         return quote
     if showing := showings.resolve(data, req):
