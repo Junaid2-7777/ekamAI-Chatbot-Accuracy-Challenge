@@ -66,6 +66,13 @@ class Index:
         if not 0 < len(raw) <= 128:
             return
         original = tokens(raw)
+        if role == "subject" and set(original) & {"colour", "colours"}:
+            self.add(
+                i,
+                role,
+                " ".join("color" if t in {"colour", "colours"} else t for t in original),
+                exact=exact,
+            )
         parts = tuple(noun(t) for t in original)
         if not 1 <= len(parts) <= 12:
             return
@@ -98,6 +105,11 @@ class Index:
                     and phrase[0].isalpha()
                 ):
                     self.by_initial[phrase[0][:1]].add(phrase[0])
+
+    def exclude_place_fragments(self, words):
+        """A shared product noun cannot select one shop by a fragment of its name."""
+        for word in words:
+            self.terms.get((noun(word),), {}).pop(("place", False), None)
 
     def _lookup(self, phrase: tuple[str, ...], role: str | None = None):
         if phrase == ("meeting",) and phrase not in self.terms and ("conference",) in self.terms:

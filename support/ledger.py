@@ -68,7 +68,7 @@ _MONETARY = {
     "tax": "tax_amount tax tax_total total_tax taxes tax_paid taxes_paid gst_amount gst gst_paid tax_charged vat vat_amount sales_tax",
     "base": "base_amount base_charge base_price base_fee subtotal_amount base_cost subtotal sub_total base_fare amount_before_tax pre_tax_amount base_cost basic_charge principal_amount",
     "total": "grand_total order_total total_billed billed_amount amount_billed fee_charged total_amount total_charge invoice_total total_due total_payable final_cost total_fare total_price bill_amount final_amount total_cost charge_amount total_charged total_paid total",
-    "discount": "discount_amount discount_applied discount total_discount discount_value discount_given discount_received rebate_amount rebate coupon_discount",
+    "discount": "discount_amount discount_applied discount total_discount discount_total discount_value discount_given discount_received rebate_amount rebate coupon_discount",
     "paid": "amount_paid paid_amount paid_total total_paid collected_amount amount_received actual_paid paid received_amount payment_amount",
     "value": "declared_value value_declared insured_value declared_amount",
     "refund": "approved_amount approved_refund refund_approved refund_amount amount_refunded refunded_amount refund_total total_refunded",

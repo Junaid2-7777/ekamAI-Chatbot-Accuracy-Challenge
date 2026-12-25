@@ -292,6 +292,13 @@ def locate(data, req):
 def location(search: Search):
     req = search.req
     places = search.places()
+    # An unresolved pronoun cannot establish availability at every known shop.
+    require(
+        not req.has(
+            "have it|has it|stock it|sell it|carry it|have those|have them|the ones|of them|among those|among these"
+        )
+        or search.subjects
+    )
     require(
         places
         and (
@@ -518,6 +525,16 @@ def location(search: Search):
             metric_lines.append(line)
         return reply(". ".join(sorted(metric_lines)))
     if op == "hours":
+        # An active location without any trading hours cannot prove it is open now.
+        if (
+            not req.operation
+            and req.has("what about|and in|aur|instead|and at")
+            and len(places) == 1
+            and not one(places).field("open")
+            and not search.db.rows("hours")
+            and one(places).field("enabled", "disabled")
+        ):
+            return reply(f"{site_label(one(places))} is an active location. No opening times are listed")
         return opening.hours(search, places)
     if op == "phone":
         r = one(places)

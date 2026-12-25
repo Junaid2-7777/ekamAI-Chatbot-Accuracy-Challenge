@@ -203,7 +203,7 @@ def check_subject(req: Request):
     # A field-only question about the same purchase does not change its owner.
     # Reject the field itself. Never retain context across an ownership challenge.
     if req.prior.topic == "record" and re.fullmatch(
-        r"(?:(?:what|which|how|did|i|was|the|my|use|of|kya|tha|thi|and|its|it) )*(?:payment (?:method|mode|instrument)|mode of payment)(?: (?:did|i|use|kya|tha|thi|used|was|it|that|on))*",
+        r"(?:(?:what|which|how|did|i|was|the|my|use|of|kya|tha|thi|and|its|it|uska|iska|uski|iski|usme) )*(?:payment (?:method|mode|instrument)|mode of payment)(?: (?:did|i|use|kya|tha|thi|used|was|it|that|on))*",
         req.q,
     ):
         raise Missing()

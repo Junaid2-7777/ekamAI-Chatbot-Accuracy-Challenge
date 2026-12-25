@@ -353,7 +353,7 @@ class Data:
         if trip:
             kinds.update(("trip", "run", "fleet"))
         if offers:
-            kinds.update(("offer", "tariff", "component", "adjustment"))
+            kinds.update(("offer", "tariff", "component", "adjustment", "local_price", "calendar"))
         await self.load(
             conn,
             [

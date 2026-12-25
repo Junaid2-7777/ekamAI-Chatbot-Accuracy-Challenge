@@ -125,6 +125,8 @@ def test_subject_after_a_denied_or_hypothetical_question(pg, client):
     d.ask("Booking BKG-24031 ka status kya hai?", "completed")
     d.deny("Payment mode kya tha?", same=True)
     d.ask("When was my advance paid?", "4 Jun 2025", same=True)
+    d.deny("Uska payment mode kya tha?", same=True)
+    d.ask("What is the status?", "completed", same=True)
     d.deny("Which instrument did that person pay with?", same=True)
     d.deny("When did I book it?", same=True)
     d.ask("Actual cost for booking BKG-24031?", "1970")

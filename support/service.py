@@ -17,10 +17,12 @@ from support import (
     hire,
     locations,
     measures,
+    merchandise,
     options,
     outlets,
     policy,
     portions,
+    pricebook,
     qualifiers,
     rates,
     relevance,
@@ -134,7 +136,13 @@ async def answer(conn, cat, req: Request) -> tuple[Reply, Frame]:
         or req.prior.operation == "stock"
         or req.has("stock|inventory|remaining quantity")
     )
-    await data.public(conn, stock=stock or stockcells.supports(data) or retail.supports(data))
+    await data.public(
+        conn,
+        stock=stock
+        or stockcells.supports(data)
+        or retail.supports(data)
+        or pricebook.has_local_rates(data),
+    )
     if (
         (req.operation == "hours" or req.has("opens?|closes?|opening|closing|khulta|band hota"))
         and not data.rows("site")
@@ -147,6 +155,8 @@ async def answer(conn, cat, req: Request) -> tuple[Reply, Frame]:
         return count
     if offer := bulk.public(data, req):
         return offer
+    if result := merchandise.quote(data, req):
+        return result
     if retail_price := retail.answer(data, req):
         return retail_price
     if limit := locations.daily_limit(data, req):

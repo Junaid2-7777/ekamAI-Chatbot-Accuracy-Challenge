@@ -378,6 +378,18 @@ def _brackets(data, req):
 
 def candidate(data: Data, req: Request):
     explicit = prioritized(req)
+    if (
+        req.has("limit|capacity")
+        and req.has(r"\d+ (?:seat|person|people|guest|ticket|spot)s?")
+        and not req.has("rules?|policy|over|exceed|beyond|more than")
+    ):
+        return None
+    if (
+        req.has("when|what time|what date|kab")
+        and req.has("next|upcoming|new|future")
+        and not req.has("rules?|policy|deadline")
+    ):
+        return None
     if req.has(
         r"my order|my booking|can you|can we|should i pay|i received|why|approved?|approval status|got|pending|status|was my|when.*my refund|i was|i want|file a claim|make a claim|where is my|account"
     ) or any(

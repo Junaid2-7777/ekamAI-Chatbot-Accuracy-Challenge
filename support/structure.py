@@ -59,7 +59,7 @@ ALIASES = {
     "brand": "brand manufacturer make maker brand_name",
     "price": (
         "sale_price selling_price effective_price offer_price discounted_price final_price "
-        "current_price special_price price_now price unit_price retail_price unit_cost tariff "
+        "current_price special_price price_now override_price markdown_price price unit_price retail_price unit_cost tariff "
         "rate fare fee amount cost charge rent customer_price offer_amount final_amount "
         "charge_amount service_fee selling_rate sale_rate selling_amount sell_price unit_rate "
         "net_price now_price walk_in_price current_fee fee_amount unit_fee base_fare "
@@ -85,7 +85,7 @@ ALIASES = {
         "units_left stock inventory seats_left remaining_seats seats_available available_seats "
         "slots_left open_slots slots_available free_slots remaining_capacity spots_left "
         "places_left balance_qty slots free_qty spare_seats remaining_slots slots_open "
-        "remaining_units available_count copies_available open_seats vacancies available_slots "
+        "remaining_units units_available available_count copies_available open_seats vacancies available_slots "
         "available_now units_in_stock in_stock_qty on_hand_qty qty_on_hand available_spots "
         "available_places stock_count stock_level available_balance places_available "
         "count_on_hand quantity_on_hand inventory_count amount_available tickets_left "
@@ -133,14 +133,14 @@ ALIASES = {
         "status state stage current_status order_state shipment_status current_state milestone "
         "booking_status delivery_status order_status fulfillment_status job_status "
         "current_stage payment_status ticket_status booking_state status_name last_status "
-        "progress repair_status payment_state reservation_status enrolment_status enrollment_status"
+        "progress repair_status payment_state reservation_status enrolment_status enrollment_status return_status"
     ),
     "enabled": (
         "is_active active is_available available sellable is_sellable sale_enabled enabled "
         "is_enabled bookable is_bookable is_listed listed is_published published in_service "
         "is_live live is_open_for_booking enabled_for_sale for_sale is_current is_offered "
         "current is_enabled_for_sale bookable_online is_visible on_menu is_on_menu on_sale_now "
-        "is_orderable is_purchasable is_rentable is_enforced is_currently_listed"
+        "is_orderable is_purchasable is_rentable is_currently_listed"
     ),
     "disabled": (
         "discontinued is_discontinued cancelled is_cancelled archived is_archived disabled "
@@ -409,8 +409,44 @@ def family(table: Relation) -> str:
             "seat_limit",
         }
     )
+    public_calendar = (
+        "session" in words
+        and bool(words & {"workshop", "course", "activity", "class", "event", "lesson", "training"})
+        and bool(
+            names
+            & {"sku", "product_id", "item_id", "product_code", "product_sku", "offer_id", "item_code"}
+        )
+        and bool(names & {"starts_at", "start_time", "start_at", "event_date", "start_date"})
+        and bool(names & {"seat_capacity", "max_participants", "capacity", "is_confirmed"})
+        and not (order_keys - {"session_id", "session_ref", "session_code"})
+        and not any(
+            parts(k)
+            & (
+                _PRIVATE_FIELD
+                | {
+                    "guest",
+                    "guestlist",
+                    "buyer",
+                    "client",
+                    "person",
+                    "name",
+                    "token",
+                    "password",
+                    "instructor",
+                    "student",
+                    "email",
+                    "user",
+                }
+            )
+            for k in names
+        )
+    )
     excluded = set()
-    if is_class_session or (words & {"charging", "usage", "ride", "parking", "rental"} and order_keys):
+    if (
+        public_calendar
+        or is_class_session
+        or (words & {"charging", "usage", "ride", "parking", "rental"} and order_keys)
+    ):
         excluded.add("session")
     if order_keys and words & (_ORDERS | _EVENTS | {"workflow", "timeline", "activity", "billing"}):
         excluded.add("log")
@@ -441,6 +477,8 @@ def family(table: Relation) -> str:
         or parts(label(table.schema)) & {"private", "internal", "auth", "audit"}
     ):
         return "hidden"
+    if public_calendar:
+        return "calendar"
     if words & {
         "policy",
         "rule",
@@ -513,6 +551,27 @@ def family(table: Relation) -> str:
         and names & {"bulk_rate", "bulk_price", "bulk_unit_price", "volume_rate", "volume_price"}
     ):
         return "offer"
+    if (
+        words & {"override", "markdown", "special"}
+        and words & {"price", "pricing", "rate", "offer"}
+        and names
+        & {
+            "store_id",
+            "branch_id",
+            "shop_id",
+            "location_id",
+            "site_id",
+            "outlet_id",
+            "store_code",
+            "branch_code",
+            "site_code",
+            "shop_code",
+            "location_code",
+            "outlet_code",
+        }
+        and not order_keys
+    ):
+        return "local_price"
     if "deal" in words and {"deal_code", "deal_label"} <= names and not order_keys:
         return "adjustment"
     if words & {"holiday", "closure", "exception", "timing", "hours", "hour"} and names & {
@@ -1097,7 +1156,7 @@ def describe(table: Relation) -> Shape:
         "basis": "unit_type billing_basis pricing_unit charge_unit priced_per",
         "weight": "actual_weight_kg weight_in_grams weight_gm",
         "currency": "base_currency default_currency",
-        "timezone": "default_timezone report_timezone timezone_name local_tz business_tz",
+        "timezone": "default_timezone report_timezone timezone_name local_tz business_tz base_timezone",
         "state": "status_code status_flag case_status batch_state batch_status show_status change_status request_status repair_status service_status delivery_state state_name",
         "total": "total_billed amount_billed fee_charged total_paid total_charge total_billed_amount total_fare total_charged",
         "paid": "total_paid amount net_amount collected_amount actual_amount net_paid charged_amount",

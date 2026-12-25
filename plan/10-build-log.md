@@ -241,3 +241,9 @@ One feature search resolved the wrong location and a pending arrival date was mi
 
 - Filter the course's actual teaching language, mode, remaining seats and price independently from the branch offering it. Use direct availability only when it agrees with the capacity and occupied count. An enforced over-capacity rule is separate from the number of seats. A past opening date is distinct from the first date of a class.
 - All 25 turns on the exposed education business were correct after review. 32 tests passed after adding a second, identically named batch with a different mode between a filtered recommendation and a start-date question. The follow-up must retain the user's original mode even when a shorter title is repeated.
+
+## Branch prices and scheduled sessions
+
+- Join a sellable edition or SKU to inventory at an active site, then apply a valid local price if one exists. Keep base and marked prices separate and honor missing, overlapping and future rates. A missing stock row cannot prove zero. Resolve title, format, size words and numbers in a name before parsing purchase quantity. Reapply branch, ranking, budget and the user's requested count to fresh rows on follow-ups.
+- Separate confirmed sessions from product listings and generic rules. Use a source clock to choose an upcoming start, and keep capacity distinct from remaining seats. An active store without published hours cannot prove it is open right now. Deny private payment instruments and retain an established purchase only for field-only refusals.
+- 15 focused PostgreSQL tests passed including the two official practice shuffles, changed dates, missing inventory, duplicate prices, quantity changes and calendar edits. Checking the exposed bookstore conversations also surfaced a partial answer to a combined status and contents request. Resolve this before the next larger replay.
