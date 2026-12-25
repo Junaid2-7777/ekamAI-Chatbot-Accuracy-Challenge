@@ -2,7 +2,6 @@
 
 import re
 from dataclasses import dataclass
-from decimal import Decimal
 from itertools import pairwise
 
 from support import policy, relevance
@@ -10,7 +9,7 @@ from support.evidence import money, number, one, qty, reply, require, text
 from support.language import Limit, noun
 from support.market import Search
 from support.matching import Hit
-from support.ranges import Span, bounds, within
+from support.ranges import Span, bounds, pack, unpack, within
 
 
 @dataclass(frozen=True, slots=True)
@@ -213,7 +212,7 @@ def _resolved(search, scale, spans):
     search.frame = search.frame.edit(quantity=None, budget=None, comparison=None, ranked=None)
     if spans or order:
         search.frame = search.frame.edit(
-            dimension=scale.attribute, values=_pack(spans), cost_limits=_pack(costs), ordering=order
+            dimension=scale.attribute, values=pack(spans), cost_limits=pack(costs), ordering=order
         )
     if not measured:
         require(spans)
@@ -242,14 +241,6 @@ def _resolved(search, scale, spans):
             if any(policy.describes(o, clause) for _, o in measured):
                 lines.append(text(clause, 500).rstrip("."))
     return reply(". ".join(dict.fromkeys(lines)))
-
-
-def _pack(spans):
-    return " ".join(s.limit.op + str(s.limit.amount) for s in spans)
-
-
-def _unpack(spec):
-    return tuple(Span(Limit(token[:2], Decimal(token[2:])), "", 0, 0) for token in spec.split())
 
 
 def _choose(offers, scale, spans, costs, order):
@@ -286,11 +277,11 @@ def _restore(search):
         return
     scale = one(s for s in _SCALES if s.attribute == kind)
     offers = [o for o in search.select(ordered=False) if any(r.has(*scale.keys) for r in o.rows)]
-    costs = _unpack(prior.get("cost_limits"))
+    costs = unpack(prior.get("cost_limits"))
     order = prior.get("ordering")
     if costs or order.startswith("price"):
         one({o.currency(search.db) for o in offers})
-    selected = {o for _, o in _choose(offers, scale, _unpack(prior.get("values")), costs, order)}
+    selected = {o for _, o in _choose(offers, scale, unpack(prior.get("values")), costs, order)}
     require(selected)
     search.hits["qualified"] = Hit(
         "qualified", "", frozenset(i for i, o in enumerate(search.offers) if o in selected)

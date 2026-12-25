@@ -68,3 +68,11 @@ def bounds(q: str, unit: str = "", *, bare=False, equal=False) -> tuple[Span, ..
 
 def within(value: Decimal, spans: tuple[Span, ...]):
     return all(s.limit.accepts(value) for s in spans)
+
+
+def pack(spans):
+    return " ".join(s.limit.op + str(s.limit.amount) for s in spans)
+
+
+def unpack(spec):
+    return tuple(Span(Limit(token[:2], Decimal(token[2:])), "", 0, 0) for token in spec.split())

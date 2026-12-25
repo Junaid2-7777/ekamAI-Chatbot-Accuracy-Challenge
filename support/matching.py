@@ -55,7 +55,7 @@ class Index:
         self.max_words = 0
         self.by_initial = defaultdict(set)
 
-    def add(self, i: int, role: str, value):
+    def add(self, i: int, role: str, value, *, exact=False):
         if value is None or isinstance(value, bool):
             return
         raw = str(value)
@@ -69,7 +69,9 @@ class Index:
             for end in range(start + 1, len(parts) + 1):
                 phrase = parts[start:end]
                 whole = len(phrase) == len(parts)
-                if not whole and (role in {"code", "feature"} or any(t.isdigit() for t in phrase)):
+                if not whole and (
+                    exact or role in {"code", "feature"} or any(t.isdigit() for t in phrase)
+                ):
                     continue
                 if (
                     not whole

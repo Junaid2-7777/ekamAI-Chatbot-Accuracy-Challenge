@@ -53,7 +53,7 @@ def _stay(data, header, req):
     return parts
 
 
-def _times(data, header, events, req):
+def times(data, header, events, req):
     kind = ""
     for event, pattern in [
         ("pickup", r"pick ?up|pick(?:ed)? up|collection|collected"),
@@ -378,7 +378,7 @@ def _tracking(data, events):
 
 def needs_catalog(req: Request):
     return req.has(
-        r"what plan|which (?:plan|branch|location|store|hub|outlet|shop|station|site|center|centre|service|product|batch|class|course|room|tour)|which (?:package|zone|deal)|what (?:package|zone|deal|location|service|branch|course|store|shop|hub|station|batch|class|room|tour|subscription)|plug|plan name|sku|item code|product (?:code|name)|kits?|add ons?|line items?|what did i|contents|which (?:book|items?)"
+        r"kya kya items?|what items?|what products?|what plan|which (?:plan|branch|location|store|hub|outlet|shop|station|site|center|centre|service|product|batch|class|course|room|tour)|which (?:package|zone|deal)|what (?:package|zone|deal|location|service|branch|course|store|shop|hub|station|batch|class|room|tour|subscription)|plug|plan name|sku|item code|product (?:code|name)|kits?|add ons?|line items?|what did i|contents|which (?:book|items?)"
     )
 
 
@@ -505,7 +505,7 @@ async def report(conn, purchase):
     elif req.has(
         "start\\w*|end\\w*|pick ?up|collect\\w*|deliver\\w*|check ?in|check ?out|completion|finish\\w*|drop ?off|arrival"
     ):
-        facts += _times(data, header, events, req)
+        facts += times(data, header, events, req)
     if req.has(
         "latest (?:status|activity|scan|update|event)|last (?:event|scan|update|activity)|most recent (?:event|update)|last tracked"
     ) or (status and not header.get("state") and events):

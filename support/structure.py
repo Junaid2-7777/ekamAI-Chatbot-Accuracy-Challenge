@@ -197,7 +197,7 @@ ALIASES = {
     ),
     "ordered": (
         "order_date ordered_at ordered_on placed_on placed_at booked_at booking_date "
-        "created_at created_on booked_on booked_date order_time order_timestamp placed_date "
+        "created_at created_on booked_on booked_date order_time order_datetime order_timestamp placed_date "
         "checked_out checkout_date checked_out_on issued_on admitted_on submitted_on opened_at "
         "created"
     ),
@@ -925,6 +925,8 @@ def allowed(column: Column, kind: str) -> bool:
             "payment_details",
             "note",
             "instructions",
+            "special_instruction",
+            "special_instructions",
             "metadata",
             "raw",
             "reason",

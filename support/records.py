@@ -73,6 +73,11 @@ def references(req: Request) -> tuple[str, ...]:
         code
         for code in req.codes
         if code in raw
+        and not re.fullmatch(
+            r"\d+[-_]?(?:days?|nights?|hours?|mins?|minutes?|yrs?|years?|months?|weeks?|kgs?|g|gm|ml|km|cm|seater|kg|gb|kwh|pcs|pieces?|pack|person|guests?)",
+            code,
+            re.I,
+        )
         and (any(c.isalpha() for c in code) or len(code) >= 4)
         and not (
             re.fullmatch(r"(?:19|20)\d{2}", code)
@@ -165,7 +170,7 @@ class PrivateSubject(Missing):
 
 def check_subject(req: Request):
     if req.has(
-        "notes?|instrument|method|mode of payment|payment mode|gateway|card|third party|mr|mrs|ms|dr"
+        "notes?|instructions?|comments?|instrument|method|mode of payment|payment mode|gateway|card|third party|mr|mrs|ms|dr"
     ):
         raise PrivateSubject()
     if req.has(
@@ -264,6 +269,21 @@ class Purchase:
         parts = [f"{self.title} is {state.replace('_', ' ')}"]
         if sites := self.data.related(header, "site"):
             parts[0] += f" at {site_label(one(sites))}"
+        if (
+            header.has("pickup_scheduled_for")
+            and header.pick("pickup_scheduled_for")
+            and lower not in {"cancelled", "canceled"}
+        ):
+            parts.append(
+                f"Pickup scheduled for {_render_date(self.data, header.pick('pickup_scheduled_for'))}"
+            )
+            if header.has("pickup_completed_at"):
+                actual = header.pick("pickup_completed_at")
+                parts.append(
+                    f"Picked up on {_render_date(self.data, actual)}"
+                    if actual
+                    else "No actual pickup is recorded"
+                )
         if delivered:
             parts.append(f"Delivered on {_render_date(self.data, delivered)}")
         elif shipped:
@@ -393,8 +413,16 @@ class Purchase:
                     amount /= 100
                 currency = self.data.currency(line, self.header)
                 units.add(currency)
-                parts.append(f"{qty(count)} × {description} at {money(amount, currency)} each")
-                subtotal += count * amount
+                phrase = f"{qty(count)} × {description} at {money(amount, currency)} each"
+                extended = count * amount
+                if recorded := ledger.amount(self.data, line, "line"):
+                    require(currency == recorded.currency)
+                    phrase += f" (line total {recorded})"
+                    if extended != recorded.value:
+                        phrase += f", which differs from {money(extended, currency)} by multiplication"
+                    extended = recorded.value
+                parts.append(phrase)
+                subtotal += extended
             else:
                 require(not self.req.has("price|total|how much|paid|cost"))
                 parts.append(f"{qty(count)} × {description}")
@@ -407,6 +435,14 @@ class Purchase:
             result += f" The recorded total is {money(total, unit)}."
         elif self.req.has(r"total|subtotal"):
             result += f" The item subtotal is {money(subtotal, one(units))}."
+        if self.header.has("subtotal", "sub_total") and units:
+            recorded = number(self.header.pick("subtotal", "sub_total"))
+            if subtotal != recorded:
+                result += f" Lines sum to {money(subtotal, one(units))}, which differs from the recorded subtotal of {money(recorded, one(units))}."
+        if self.req.has(r"pick ?up|collection|collected"):
+            times = activity.times(self.data, self.header, [], self.req)
+            require(times)
+            result += " " + ". ".join(times) + "."
         return reply(result)
 
     async def resolve(self, conn):

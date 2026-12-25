@@ -16,6 +16,7 @@ from support import (
     measures,
     options,
     policy,
+    portions,
     qualifiers,
     rates,
     relevance,
@@ -127,6 +128,8 @@ async def answer(conn, cat, req: Request) -> tuple[Reply, Frame]:
         return hours
     if limit := locations.daily_limit(data, req):
         return limit
+    if quoted := portions.quote(data, req):
+        return quoted
     if plans := subscriptions.plans(data, req):
         return plans
     if quote := extras.quote(data, req):

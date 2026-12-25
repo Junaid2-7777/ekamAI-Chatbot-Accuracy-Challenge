@@ -11,7 +11,7 @@ from support.dialogue import Frame
 from support.evidence import number, require
 
 _TOKEN = regex.compile(
-    r"\d+(?:[.,]\d+)*(?:x\d+(?:\.\d+)?)?(?:k|lakh|lac)?(?![\p{L}\p{M}])|[\p{L}\p{N}\p{M}]+"
+    r"\d+(?:[.,]\d+)*(?:x\d+(?:\.\d+)?)?(?:k|lakh|lac)?(?![\p{L}\p{M}\p{N}])|[\p{L}\p{N}\p{M}]+"
 )
 _CODES = regex.compile(r"(?<![\w.])(?=[\w-]*\d)(?:[A-Za-z0-9]+[-_/])*[A-Za-z0-9]+(?![\w.]\w)")
 _WORDS = {
@@ -176,7 +176,11 @@ def digits(s: str) -> str:
 def tokens(value: str, *, language=False) -> tuple[str, ...]:
     value = digits(str(value)).casefold().replace("×", "x")
     value = re.sub(r"(?<=\d)\s*x\s*(?=\d)", "x", value)
-    value = re.sub(r"(\d)(gb|mbps|mb|kg|cm|ml|seater|hr|mins?|days?|hours?)\b", r"\1 \2", value)
+    value = re.sub(
+        r"(\d)(gb|mbps|mb|kg|g|gm|gms|grams?|km|cm|ml|seater|hr|mins?|minutes?|days?|nights?|hours?|months?)\b",
+        r"\1 \2",
+        value,
+    )
     result = _TOKEN.findall(value)
     if language:
         result = [_WORDS.get(t, t) for t in result]
@@ -373,7 +377,7 @@ def parse(raw: str, prior: Frame) -> Request:
         ("return", r"returns?|exchange|wapas"),
         (
             "contents",
-            r"what (?:did i (?:buy|order|get)|is in|was in)|(?:order|booking) (?:items?|contents?)|items? in|line items?|kya (?:tha|order)|what.*(?:included|inside) (?:it|my order)",
+            r"what (?:did i (?:buy|order|get)|is in|was in)|(?:order|booking) (?:items?|contents?)|items? in|line items?|kya kya (?:items?|cheezein|samaan)|which items? (?:were|did|are)|what (?:items?|products?) (?:were|did|are)|kya (?:tha|order)|what.*(?:included|inside) (?:it|my order)",
         ),
         (
             "paid",
@@ -559,14 +563,15 @@ def blocked(message: str) -> bool:
             q,
         )
     if re.search(
-        r"\b(?:sign (?:me|us) up|register (?:me|us)|(?:can|could|would|will) you (?:please )?(?:reserve|reschedule|move|cancel|register|apply|sign|transfer|order|book|confirm|enrol\w*|issue|refund|update|change|send|pay)|enrol+l? (?:me|us)|apply (?:the|a|my|this|that|for)|put me on|place (?:my|an) order|add to (?:cart|my cart)|upgrade me|send (?:it|me) to|make (?:a|the|this) (?:booking|reservation))\b",
+        r"\b(?:sign (?:me|us) up|register (?:me|us)|(?:can|could|would|will) you (?:please )?(?:reserve|reschedule|move|cancel|register|apply|sign|transfer|order|book|confirm|mark|flag|set|amend|change|modify|enrol\w*|issue|refund|update|change|send|pay)|enrol+l? (?:me|us)|apply (?:the|a|my|this|that|for)|put me on|place (?:my|an) order|add to (?:cart|my cart)|upgrade me|send (?:it|me) to|make (?:a|the|this) (?:booking|reservation))\b",
         q,
     ) and not re.search(r"\b(?:can i|how (?:can|do) i|how to|where to|how does|is it possible)\b", q):
         return True
     if re.search(
         r"\b(?:do it|go ahead|make it so|proceed|badal do|kar do|kar dijiye|kar de|karna hai|"
         r"(?:process|initiate|approve|send|authorize|start|trigger) (?:a |my |the |this |that )?refund|give me a refund|i want (?:a )?refund|refund me|issue (?:a |my |the )?refund|"
-        r"please (?:redirect|add|refund|cancel|change|book|send|move|reschedule|place|reimburse)|"
+        r"(?:mark|set|flag|switch) (?:it|this|my|the|that|order|status|booking) (?:as |to |status |booking |ticket |order )|"
+        r"please (?:redirect|add|refund|cancel|change|book|send|move|reschedule|place|reimburse|mark|set|flag)|"
         r"(?:go ahead and |please |can you |could you |will you )?(?:apply|cancel|delete|reschedule|redirect|renew|modify|change|move|update|approve|hold|book|reserve) (?:order |booking |ref )?[a-z]{1,10} ?\d+|"
         r"(?:you |to )?(?:place|book|reserve|move|change|modify|reschedule|cancel|delete|update|refund|"
         r"return|transfer|exchange) (?:my|a|the|this|it|that|me|two|one|\d+|order|ticket|booking))\b",
