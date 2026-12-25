@@ -65,7 +65,7 @@ _UNITS = ("", "_inr", "_usd", "_paise", "_paisa", "_cents", "_eur", "_gbp", "_rs
 _MONETARY = {
     "tax": "tax_amount tax tax_total total_tax taxes tax_paid taxes_paid gst_amount gst gst_paid tax_charged vat vat_amount sales_tax",
     "base": "base_amount base_charge base_price base_fee subtotal_amount base_cost subtotal sub_total base_fare amount_before_tax pre_tax_amount base_cost basic_charge principal_amount",
-    "total": "grand_total order_total total_billed billed_amount total_amount total_charge invoice_total total_due total_payable final_cost total_fare total_price bill_amount final_amount total_cost charge_amount total_charged total_paid total",
+    "total": "grand_total order_total total_billed billed_amount amount_billed fee_charged total_amount total_charge invoice_total total_due total_payable final_cost total_fare total_price bill_amount final_amount total_cost charge_amount total_charged total_paid total",
     "discount": "discount_amount discount_applied discount total_discount discount_value discount_given discount_received rebate_amount rebate coupon_discount",
     "paid": "amount_paid paid_amount paid_total total_paid collected_amount amount_received actual_paid paid received_amount payment_amount",
     "value": "declared_value value_declared insured_value declared_amount",
@@ -75,7 +75,7 @@ _MONETARY = {
     "fee": "change_fee reschedule_fee amendment_fee modification_fee",
     "deposit": "deposit_paid deposit_amount security_deposit advance_paid deposit",
     "balance": "balance_due outstanding_amount outstanding_balance remaining_balance remaining_due balance_amount unpaid_amount amount_outstanding amount_due balance",
-    "unit": "unit_price unit_rate price_per_unit rate_per_unit unit_charge billed_rate",
+    "unit": "unit_price unit_price_charged unit_rate price_per_unit rate_per_unit unit_charge billed_rate",
     "line": "line_total item_total extended_price total_price total_amount subtotal",
 }
 LABELS = {
@@ -377,7 +377,7 @@ def metrics(req: Request):
                 ):
                     found.append("paid")
     if not found and req.has(
-        "total|billed amount|bill amount|amount due|cost in total|how much (?:did|does|was|is|will) .*cost"
+        "total|billed amount|was billed|how much.*billed|fee charged|bill amount|amount due|cost in total|how much (?:did|does|was|is|will) .*cost"
     ):
         found.append("total")
     if not found and req.has("how much.*charged|amount charged|gross (?:amount|charge)"):

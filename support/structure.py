@@ -532,6 +532,25 @@ def family(table: Relation) -> str:
         return "hours"
     if words & {"session"} and "session" in excluded and not is_class_session:
         return "order"
+    if (
+        order_keys
+        and words & {"booking", "appointment", "rental", "order", "reservation"}
+        and words & {"service", "repair", "item", "work"}
+        and not words & {"detail", "line", "part", "product", "component", "charge", "extra"}
+        and names
+        & {
+            "status_code",
+            "current_status",
+            "booking_status",
+            "status",
+            "total_billed",
+            "scheduled_start",
+        }
+        and not names & {"quantity", "qty", "unit_price", "line_total"}
+    ):
+        return "order"
+    if "zone" in words and not order_keys and names & {"zone_name", "area_name", "locality"}:
+        return "offer"
     if words & {"payment", "bill", "invoice", "billing", "refund", "return", "receipt"} and words & {
         "item",
         "line",
@@ -829,6 +848,9 @@ def allowed(column: Column, kind: str) -> bool:
     if kind == "hidden" or not name or not re.fullmatch(r"[a-z0-9_]+", name):
         return False
     if name in {
+        "team_lead",
+        "staff_lead",
+        "shift_lead",
         "full_name",
         "first_name",
         "last_name",
@@ -959,10 +981,10 @@ def describe(table: Relation) -> Shape:
         "weight": "actual_weight_kg weight_in_grams weight_gm",
         "currency": "base_currency default_currency",
         "timezone": "default_timezone report_timezone timezone_name local_tz business_tz",
-        "state": "batch_status show_status change_status request_status repair_status service_status delivery_state state_name",
-        "total": "total_billed total_paid total_charge total_billed_amount total_fare total_charged",
+        "state": "status_code batch_status show_status change_status request_status repair_status service_status delivery_state state_name",
+        "total": "total_billed amount_billed fee_charged total_paid total_charge total_billed_amount total_fare total_charged",
         "paid": "total_paid amount net_amount collected_amount actual_amount net_paid charged_amount",
-        "ordered": "booking_datetime order_datetime booked_on registration_date registered_on created_date",
+        "ordered": "booking_timestamp booking_datetime order_datetime booked_on registration_date registered_on created_date",
         "promised": "planned_delivery planned_delivery_date promised_delivery_time expected_delivery_at",
         "delivered": "actual_delivery actual_delivery_time",
         "capacity": "seats_total max_visitors pax_limit attendee_limit class_capacity",
@@ -1055,6 +1077,8 @@ def describe(table: Relation) -> Shape:
                     if not n.startswith(
                         (
                             "asset_",
+                            "outlet_",
+                            "status_",
                             "site_",
                             "product_",
                             "item_",

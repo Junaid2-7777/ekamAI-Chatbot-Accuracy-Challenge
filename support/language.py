@@ -425,6 +425,11 @@ def blocked(message: str) -> bool:
         or re.search(r"\b(?:customer|employee|staff|manager|driver|owner|patron|member)\b", q)
     ):
         return True
+    # An order reference such as BOOK-012 is a single token, not an instruction
+    # to book twelve places. Apply this only to tightly delimited reference forms.
+    if re.search(r"\b(?:status|amount|billed|paid|when|total|date|time|what|which|how)\b", q):
+        raw_action = re.sub(r"(?<!\w)(?:book|order|return)[-_]\d{3,12}(?!\w)", "recordcode", raw)
+        q = " ".join(tokens(raw_action, language=True))
     if re.search(
         r"\b(?:sign (?:me|us) up|register (?:me|us)|(?:can|could|would|will) you (?:please )?(?:reserve|reschedule|move|cancel|register|apply|sign|transfer|order|book|confirm|enrol\w*|issue|refund|update|change|send|pay)|enrol+l? (?:me|us)|apply (?:the|a|my|this|that|for)|put me on|place (?:my|an) order|add to (?:cart|my cart)|upgrade me|send (?:it|me) to|make (?:a|the|this) (?:booking|reservation))\b",
         q,

@@ -3,7 +3,7 @@
 import json
 import re
 
-from support import ledger
+from support import ledger, receipt
 from support.dialogue import Frame
 from support.evidence import money, one, reply, require, text
 from support.language import Request
@@ -32,6 +32,10 @@ def expression(req, refs):
     if not previous:
         return []
     if not separate and len(previous) > 1 and req.has("those|these|them|both|together|each"):
+        if req.has("kits?") and req.has("add|plus|include|including"):
+            require(all(r == "total" and sign == 1 for _, r, sign in previous))
+            return [(k, "total+kit", 1) for k, _, _ in previous]
+        require(current or req.has("sum|how much|together|altogether|combined"))
         role = one(current) if current else one({e[1] for e in previous})
         return [(k, role, 1) for k, _, _ in previous]
     if not separate:
@@ -56,12 +60,22 @@ def expression(req, refs):
 async def compare(conn, data: Data, req: Request, expr):
     require(2 <= len(expr) <= 3 and not req.prior.get("place"))
     refs = tuple(k for k, _, _ in expr)
-    require(len(set(refs)) == len(refs) and all(re.fullmatch(r"[\w/-]{1,70}", k) for k in refs))
+    require(all(re.fullmatch(r"[\w/-]{1,70}", k) for k in refs))
+    if len(set(refs)) != len(refs):
+        # The user may explicitly subtract a component already in a combined expression.
+        ref, role, sign = expr[-1]
+        require(
+            sign == -1
+            and req.has("minus|subtract|deduct")
+            and any(k == ref and role in r.split("+") and earlier == 1 for k, r, earlier in expr[:-1])
+        )
     require(not req.has("method|gateway|what card|all|list my|email|send|owner|other|every|anyone"))
     await data.records(conn, refs)
     orders = data.rows("order")
     unmatched = [k for k in refs if not any(data.identifies(r, k) for r in orders)]
     await data.children(conn, orders, "event", also=tuple(unmatched))
+    if any("kit" in r.split("+") for _, r, _ in expr):
+        await data.children(conn, orders, "line")
     await data.public(conn, offers=False)
     totals = []
     labels = []
@@ -70,12 +84,19 @@ async def compare(conn, data: Data, req: Request, expr):
         require(sign in {-1, 1})
         candidates = data.rows("event") if k in unmatched else orders
         record = one(r for r in candidates if data.identifies(r, k))
-        require(len(record.shape.relation.pk) <= 1 and record not in seen)
+        require(len(record.shape.relation.pk) <= 1 and (record not in seen or sign == -1))
         seen.add(record)
         events = data.related(record, "event", parents=False) if record.kind == "order" else []
-        a, _ = ledger.measure(data, record, events, req, metric)
+        parts = metric.split("+")
+        a, _ = ledger.measure(data, record, events, req, parts[0])
+        label = f"{text(k)} ({a})"
+        if len(parts) > 1:
+            require(parts == ["total", "kit"] and record.kind == "order")
+            kits = receipt.supplement_amount(data, record)
+            label = f"{text(k)} ({a} plus {kits} for kits)"
+            a = a.add(kits)
         totals.append(a)
-        labels.append(f"{text(k)} ({a})")
+        labels.append(label)
     unit = one({v.currency for v in totals})
     value = sum(v.value * e[2] for e, v in zip(expr, totals, strict=True))
     if req.has("difference|more|less|than|cheaper|larger|smaller|compare") and not req.has(

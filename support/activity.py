@@ -139,6 +139,10 @@ def _times(data, header, events, req):
 
 def _details(data, header, req):
     parts = []
+    if req.has("quoted") and req.has("day"):
+        days = number(header.pick("quoted_days", "rental_days_quoted", "days_quoted"))
+        require(days > 0 and days == int(days))
+        parts.append(f"The quote was for {qty(days)} day{'s' if days != 1 else ''}")
     if req.has("energy|kwh|kilowatt hour"):
         energy = number(
             header.pick(
@@ -216,6 +220,9 @@ def _linked(data, header, req):
         ("plug", "plug code|plug standard"),
         ("course", "which course|what course"),
         ("service", "which service|what service"),
+        ("package", "which package|what package"),
+        ("zone", "which zone|what zone"),
+        ("deal", "which deal|what deal"),
         ("batch", "which batch|what batch"),
         ("tour", "which tour|what tour"),
         ("room", "which room|what room"),
@@ -224,8 +231,11 @@ def _linked(data, header, req):
         if req.has(pattern):
             rows = list(_public_ancestors(data, header))
             choices = [r for r in rows if token in names(r)]
+            if not choices and token == "package":
+                choices = [r for r in rows if r.has("package_name", "package_title")]
             if not choices and token == "product":
                 choices = [r for r in rows if r.has("sku", "product_code", "item_code")]
+            require(choices or token not in {"deal", "zone", "package"})
             r = one(choices or rows)
             value = r.get("name")
             if req.has("code|sku"):
@@ -315,7 +325,7 @@ def _tracking(data, events):
 
 def needs_catalog(req: Request):
     return req.has(
-        r"what plan|which (?:plan|branch|location|store|hub|outlet|shop|station|site|center|centre|service|product|batch|class|course|room|tour)|what (?:location|service|branch|course|store|shop|hub|station|batch|class|room|tour|subscription)|plug|plan name|sku|item code|product (?:code|name)|add ons?|line items?|what did i|contents|which (?:book|items?)"
+        r"what plan|which (?:plan|branch|location|store|hub|outlet|shop|station|site|center|centre|service|product|batch|class|course|room|tour)|which (?:package|zone|deal)|what (?:package|zone|deal|location|service|branch|course|store|shop|hub|station|batch|class|room|tour|subscription)|plug|plan name|sku|item code|product (?:code|name)|kits?|add ons?|line items?|what did i|contents|which (?:book|items?)"
     )
 
 

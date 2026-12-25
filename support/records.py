@@ -3,7 +3,7 @@
 import re
 from dataclasses import dataclass
 
-from support import activity, ledger, policy
+from support import activity, ledger, policy, receipt
 from support.dialogue import Frame
 from support.evidence import Missing, money, number, one, qty, reply, require, text
 from support.language import Request, digits, tokens
@@ -85,6 +85,12 @@ def references(req: Request) -> tuple[str, ...]:
         or req.has(
             "amount paid|total charge|total billed|amount charged|payment status|declared value|actual (?:start|end)"
         )
+        or (
+            req.has(
+                "kitna tha|kitna thi|billed|charged|quoted|inspection|outage|total fee|total cost|paid|paid for|my loan|unpaid|kit details|kitna items|loan ref|bill|tax amount|charge for|billed on"
+            )
+            and any(len(k) >= 6 and any(c.isalpha() for c in k) for k in refs)
+        )
         or req.prior.topic in {"record", "policy"}
         or req.operation in {"due", "dispatch", "origin", "destination"}
         or req.has(r"my|mera|meri|detail\w*|last paid|how many seat|postage")
@@ -117,11 +123,15 @@ def _record_name(record: Row):
 
 def check_subject(req: Request):
     if req.has(
-        r"who|customer|phone|address|agent|driver|redirect|recipient|sender|contact|whose|owner|student|employee|borrower|my friend|guest name|client|requester|contact|learner|why"
+        r"that person|another person|someone|their|belongs to|on behalf|person who|someone else|third party|not mine|not my|who|customer|phone|address|agent|driver|redirect|recipient|sender|contact|whose|owner|student|employee|borrower|my friend|guest name|client|requester|contact|learner|why"
     ) or (req.has("name") and not req.has("product name|plan name|site name|course name")):
         raise Missing()
     if (
         req.has("details of|attendee|patient|account|by whom|belongs to")
+        or re.search(
+            r"\b(?:order|booking|membership|subscription|invoice|ticket|registration|reservation)\s+(?=[\w/-]*\d)[\w/-]+\s+(?:for|by|under|of)\s+(?!(?:the |a |my |me |those |this |that |an |two |both |each |all |these |last |next |today |order |booking |which ))[a-z]{2,}\s+[a-z]{2,}\b",
+            req.raw.casefold(),
+        )
         or re.search(r"\b(?:for|by|of|under|to)\s+[A-Z][a-z]{1,20}\s+[A-Z][a-z]{1,20}\b", req.raw)
         or re.search(
             r"\b[A-Z][a-z]{1,20}\s+[A-Z][a-z]{1,20}\s+(?:book|booked|order|ordered|purchased?|buy|pay|paid|received?|hired?|returned)\b",
@@ -351,6 +361,8 @@ class Purchase:
         op = self.frame.operation
         if result := await self.referenced_lines(conn):
             return result
+        if result := await receipt.details(conn, self):
+            return result
         if result := await activity.report(conn, self):
             return result
         if op in {"expired", "promised", "voided", "ordered"}:
@@ -447,12 +459,17 @@ class Purchase:
                 f"The renewal date for {self.title} is {_render_date(self.data, self.header.get('renewal'))}."
             )
         if op in {"price", "total"}:
+            require(
+                not self.req.has(
+                    "number|qty|quantity|items?|kits?|seats?|credits?|count|eligible|per|quoted|units?|rate|tax|discount|damage|penalty|inspection|service charge|price of|deposit|trip|late"
+                )
+            )
             unit = self.data.currency(self.header, role="total")
             return reply(f"The total for {self.title} is {money(self.header.amount('total'), unit)}.")
         if op == "status":
             require(
                 not self.req.has(
-                    "time|reason|charged|bill|fee|invoice|pickup|payment|amount|discount|planned|how much|was used|which|what about|procedure|value|price|unit|door|cost|pay|collect|warranty|distance|eligible|approved|kwh|kilometre|wear|rate|type|age|number of|duration|hours spent|can i|how many|can you change|allowed"
+                    "seat|kit|details|outage|inspection|credits|deposit|refund|damage|quoted|trip|when|which|where was|what did|time|reason|charged|bill|fee|invoice|pickup|payment|amount|discount|planned|how much|was used|which|what about|procedure|value|price|unit|door|cost|pay|collect|warranty|distance|eligible|approved|kwh|kilometre|wear|rate|type|age|number of|duration|hours spent|can i|how many|can you change|allowed"
                 )
                 or self.req.has(
                     "delivered|delivery date|on time|arrive|late|early|dispatched|shipped|status of (?:my |the )?bill|booking status|invoice status"
