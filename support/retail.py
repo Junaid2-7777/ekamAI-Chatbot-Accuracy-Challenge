@@ -23,6 +23,12 @@ _PACK = (
     "pack_weight_g",
     "unit_weight_grams",
 )
+_FACETS = {
+    "variety": ("bean_type", "bean_variety", "leaf_type", "cocoa_variety", "variety_name"),
+    "roast": ("roast_level", "roast_type", "roast", "roast_profile"),
+    "grind": ("grind_type", "grind_size", "grind", "grind_style"),
+    "processing": ("preparation_style", "processing_type", "preparation_type"),
+}
 _TASTE = ("flavour", "flavor", "flavour_note", "flavor_note", "flavour_name", "flavor_name")
 _ENERGY = ("energy_rating", "energy_label", "energy_class", "energy_efficiency_rating")
 _LIMITED = ("is_limited_edition", "limited_edition")
@@ -118,7 +124,14 @@ def _size(row):
 
 
 def describe(row):
-    title = text(row.get("name") or row.get("category") or row.get("code"))
+    title = text(row.pick("full_name") or row.get("name") or row.get("category") or row.get("code"))
+    for role, columns in _FACETS.items():
+        if value := row.pick(*columns):
+            phrase = text(value)
+            if role == "roast" and "roast" not in phrase.casefold():
+                phrase += " roast"
+            if phrase.casefold() not in title.casefold():
+                title += ", " + phrase
     if row.has(*_PACK) and _size(row):
         _, n = _size(row)
         require(n > 0 and n == int(n))
@@ -162,10 +175,21 @@ def _register(index, i, row):
             name = re.sub(r"\b" + re.escape(flavour) + r"\b", " ", str(name), flags=re.I)
     if name:
         index.add(i, "subject", name)
+    for k in ("full_name", "item_title", "short_name", "short_label", "product_title", "alias"):
+        if title := row.pick(k):
+            if flavour:
+                title = re.sub(r"\b" + re.escape(flavour) + r"\b", " ", str(title), flags=re.I)
+            index.add(i, "subject", title)
+    for role, columns in _FACETS.items():
+        if value := row.pick(*columns):
+            index.add(i, role, value, exact=True)
+            if role == "roast" and "roast" not in str(value).casefold():
+                index.add(i, role, str(value) + " roast", exact=True)
     kind = row.get("category") or row.pick("pet_category", "food_category")
     index.add(i, "category", kind)
     code = row.get("code")
     index.add(i, "code", code)
+    index.add(i, "code", row.pick("sku_id"))
     if row.has(*_ENERGY):
         topic = str(kind).casefold()
         for synonym in _NAMES.get(topic, ()):
@@ -376,6 +400,19 @@ def _availability(shelf, req, hits, items):
     if listing:
         require(all(s.active() and shelf.db.related(s, "stock", parents=False) for s in selected))
     for row in items:
+        if (
+            not specific
+            and not row.field("stock")
+            and not row.has(*_GLOBAL)
+            and not any(s.kind == "stock" for s in shelf.db.shapes.values())
+            and row.pick("is_available", "available", "in_stock", "is_in_stock") is True
+        ):
+            require(not req.has("how many|number|units|quantity|remaining|qty|left"))
+            phrase = (
+                f"{describe(row)} is marked available at {money(row.amount(), shelf.db.currency(row))}"
+            )
+            result.append(phrase)
+            continue
         if row.field("stock") and not specific:
             cells = [(None, number(row.get("stock")))]
         else:
@@ -464,13 +501,21 @@ def answer(data, request):
     items, frame, hits = shelf.resolve(req, old)
     require(items)
     if not any(r.active() for r in items) and len(items) == 1:
-        return reply(f"{describe(one(items))} is not currently listed"), frame
+        row = one(items)
+        if (
+            row.pick("is_available", "available", "in_stock", "is_in_stock") is False
+            and not hits.keys() & _LOCAL
+        ):
+            return reply(f"{describe(row)} is marked unavailable"), frame
+        return reply(f"{describe(row)} is not currently listed"), frame
     if frame.get("rank") and req.has("available|in stock") and not hits.keys() & _LOCAL:
         frame = frame.edit(in_stock=1)
     if req.has("available|in stock") and frame.get("rank") and hits.keys() & _LOCAL:
         require(False)
     items = shelf.choose(items, req, frame)
     op = req.operation or old.operation or "list"
+    if hits.keys() & _FACETS.keys() and req.has("kitna|price|cost|amount"):
+        op = "price"
     if req.has("warranty|guarantee|extended|extension"):
         op = "warranty"
     if req.has("flavou?rs?"):

@@ -5,6 +5,7 @@ import re
 from support.evidence import require
 from support.language import as_number, noun, tokens
 from support.matching import _GRAMMAR
+from support.structure import label
 
 # Function words and explicit supported query operators. Domain values come from
 # the eligible public label index. Never treat arbitrary adjectives as filler.
@@ -49,7 +50,7 @@ def leftover(search, extra=()):
     allowed = set(extra)
     for s in search.db.shapes.values():
         if s.kind in {"offer", "site", "stock"}:
-            allowed.update(noun(x) for x in tokens(s.relation.name))
+            allowed.update(noun(x) for x in tokens(label(s.relation.name)))
     for i, s in enumerate(search.req.parts):
         if i in bound or noun(s) in _FILLER or noun(s) in allowed:
             continue

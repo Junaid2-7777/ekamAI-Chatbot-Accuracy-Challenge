@@ -9,7 +9,10 @@ from support.catalog import Catalog, Column, Relation
 def label(raw: str) -> str:
     snake = re.sub(r"([a-z0-9])([A-Z])", r"\1_\2", raw)
     snake = re.sub(r"([A-Z])([A-Z][a-z])", r"\1_\2", snake)
-    return re.sub(r"[^\w]+|_+", "_", snake.casefold()).strip("_")
+    normalized = re.sub(r"[^\w]+|_+", "_", snake.casefold()).strip("_")
+    # Embedded dimension labels can be written 3D, 4DX, 4Dx or all lower-case.
+    normalized = re.sub(r"(?<=\d)_(?=d(?:x)?(?:_|$))", "", normalized)
+    return re.sub(r"^(is|has|includes|supports)(?=\d+d(?:x)?(?:_|$))", r"\1_", normalized)
 
 
 def stem(word: str) -> str:
@@ -572,6 +575,15 @@ def family(table: Relation) -> str:
         and not order_keys
     ):
         return "local_price"
+    if (
+        words & {"promo", "promotion", "coupon", "voucher", "offer", "discount"}
+        and names
+        & {"promo_id", "coupon_id", "promotion_id", "promo_code", "voucher_code", "coupon_code"}
+        and names & {"discount_percent", "discount_percentage", "discount_pct", "discount_amount"}
+        and names & {"promo_code", "coupon_code", "voucher_code", "promotion_code", "code"}
+        and not order_keys
+    ):
+        return "adjustment"
     if "deal" in words and {"deal_code", "deal_label"} <= names and not order_keys:
         return "adjustment"
     if words & {"holiday", "closure", "exception", "timing", "hours", "hour"} and names & {
@@ -1184,15 +1196,54 @@ def describe(table: Relation) -> Shape:
             for c in table.columns
         )
     )
+    # Accept a long display title only for a demonstrably public packaged
+    # product catalog with no personal or employee columns.
+    names = {label(c.name) for c in table.columns}
+    packaged = (
+        kind == "offer"
+        and parts(label(table.name)) & {"catalog", "catalogue", "merchandise", "product", "sku"}
+        and names & {"sku", "sku_id", "product_sku", "sku_code"}
+        and names & {"pack_size_g", "pack_size_grams", "pack_grams", "pack_size_ml", "pack_weight_grams"}
+        and names & {"unit_price", "listed_price", "selling_price", "effective_price"}
+        and names & {"item_name", "product_name", "short_name", "product_title"}
+        and not any(
+            parts(n)
+            & (
+                _PRIVATE_FIELD
+                | _PRIVATE_TABLE
+                | {
+                    "author",
+                    "artist",
+                    "designer",
+                    "farmer",
+                    "instructor",
+                    "first",
+                    "surname",
+                    "seller",
+                    "barista",
+                    "authorised",
+                    "member",
+                    "operator",
+                    "employeeid",
+                    "vendorname",
+                }
+            )
+            for n in (names - {"full_name"}) | {label(table.name), label(table.schema)}
+        )
+    )
     fields = {}
     for c in table.columns:
-        if allowed(c, kind) or (product and label(c.name) in {"gender", "target_gender"}):
+        if (
+            allowed(c, kind)
+            or (product and label(c.name) in {"gender", "target_gender"})
+            or (packaged and label(c.name) == "full_name")
+        ):
             key = label(c.name)
             if key in fields:
                 # Do not silently bind a second spelling that normalizes to the same role.
                 return Shape(table, "hidden", {}, {})
             fields[key] = c
-    names = tuple(fields)
+    names = tuple(sorted(fields))
     noun = stem(label(table.name).split("_")[-1])
     roles = {}
 
@@ -1268,12 +1319,32 @@ def describe(table: Relation) -> Shape:
             candidates = [
                 n for n in candidates if fields[n].kind in {"text", "varchar", "bpchar", "name", "enum"}
             ]
-            candidates.extend(
+            # Table layout cannot choose a title. Prefer the product or
+            # service over its pack, price-band or aisle label.
+            fallback = [
                 n
                 for n in names
                 if n.endswith(("_name", "_title", "_label"))
                 and n not in {"city_name", "category_name", "colour_name", "color_name"}
-            )
+                and fields[n].kind in {"text", "varchar", "bpchar", "name", "enum"}
+            ]
+
+            def title_rank(n):
+                main = n in {
+                    "product_name",
+                    "item_name",
+                    "service_name",
+                    "offering_name",
+                    "product_title",
+                    "item_title",
+                    "family_title",
+                    "catalog_name",
+                    "sku_name",
+                    "variant_title",
+                }
+                return (not main, n.endswith("_label"), n.startswith(("short_", "display_")), n)
+
+            candidates.extend(sorted(fallback, key=title_rank))
         if role == "name" and "description" in candidates and len(set(candidates)) > 1:
             candidates = [n for n in candidates if n != "description"]
         if role == "code" and kind in {"offer", "site", "adjustment"}:

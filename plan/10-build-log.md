@@ -270,3 +270,24 @@ One feature search resolved the wrong location and a pending arrival date was mi
 - Bind a referenced return or an unambiguous child of the referenced order. Match a named container, use the request and resolution dates in their own roles, and compare elapsed days to the source's clock. A private reason is never a public rule. A field-only request for that reason can be declined without forgetting which return the customer asked about.
 - Only report explicitly stored points for one purchase or an explicitly public unit value. Never infer a reward from the subtotal or expose account balances. An exact first-person introduction binds only to a valid transaction reference, never a name or customer identifier.
 - 20 focused HTTP tests passed including return state changes, duplicate cases, changed point credits, missing rows, cross-customer denials, order totals and both official shuffles.
+
+## Locked run at 352fe24
+
+- Passed 305 tests in 332.33 seconds. P 55/55 twice, language 114/114 and 29/29 pairs, development 108/108. The earlier 120-turn group is exposed. It scored 187/216 again with identical replies (82 full answers, 23 correct referrals, no observed fabrications). The third group of eight development businesses reached a reviewed 264/368 (116 answers and 32 referrals). The fourth reached 166/368 pessimistic and 169/368 literal from 51/368 pessimistic. Its remaining two severe errors include listing unrelated branches for an unresolved pronoun and a misapplied ferry rule. Keep the later groups sealed.
+- Added a private schema perturbation experiment over 32 already exposed fictional databases (248 tables, 1,590 fields and 174 declared links). Compare the same 800 customer replies after each of five changes, checking for extra referrals and reviewing different answers. These are repeated observations and not a new holdout.
+
+| Change | Identical | Newly referred | Other changes |
+| --- | ---: | ---: | ---: |
+| Permute columns, reverse rows | 789 | 6 | 5 |
+| Also quote and change identifier style | 786 | 7 | 7 |
+| Permute, remove foreign keys | 682 | 84 | 34 |
+| Permute, use alternative field names | 768 | 24 | 8 |
+| Permute, add prefixes and distracting columns | 785 | 9 | 6 |
+
+- A direct structure-only comparison on these same public and transaction fixtures recovered 111 of the 171 visible links without foreign keys, with zero extra proposals. Measure both counts when changing inference. Some missing links may need to stay missing. Never turn an arbitrary shared identifier into a connection between unrelated tables.
+
+## Stable product titles and public variants
+
+- Prefer an actual product title over pack and abbreviated labels regardless of column order. Resolve camel case and dimension abbreviations consistently. Reject unresolved plural inventory inquiries. On a packaged product, a long label called full name needs explicit product, price, pack and title evidence and zero personal or staff indicators. Ordinary personal names stay excluded.
+- Read variety, grind, preparation and roast separately. Rebind each line when two quotes are combined. Distinguish a listed availability flag from an inventory count. Quote stored final line prices without inferring the quantity basis, and describe their sum separately from payment. Resolve coupon rules against the exact promotion and distinguish the pickup deadline from the complaint window.
+- 237 direct checks passed and the exposed packaged-goods replay covered 21 factual and 4 referral turns. The stock question that listed unrelated branches now gets a referral. 35 tests passed after polishing the answers, including both practice shuffles, two column orders and an extra staff table check.

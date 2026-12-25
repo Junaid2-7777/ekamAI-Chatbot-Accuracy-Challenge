@@ -24,6 +24,7 @@ from support import (
     policy,
     portions,
     pricebook,
+    promotions,
     qualifiers,
     rates,
     relevance,
@@ -53,6 +54,8 @@ from support.stock import availability, shop_offers
 async def answer(conn, cat, req: Request) -> tuple[Reply, Frame]:
     data = Data(cat)
     refs = references(req)
+    if not refs and (public_promo := await promotions.public(conn, data, req)):
+        return public_promo
     if not refs and benefits.requested(req):
         await data.public(conn, offers=False)
         return benefits.match(data, req), Frame("policy", "discount")
@@ -78,6 +81,7 @@ async def answer(conn, cat, req: Request) -> tuple[Reply, Frame]:
             offers=extras.comparing(req)
             or len(req.codes) > 1
             or activity.needs_catalog(req)
+            or promotions.requested(req)
             or req.has("batch|course|class|plan")
             or bulk.supported(data)
             or aftercare.line_request(data, req)

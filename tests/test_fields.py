@@ -113,3 +113,52 @@ def test_typed_roles(relation):
         )
         shape = describe(table)
         assert {k: next(iter(shape.candidates(k)), None) for k in FIELDS[relation]} == FIELDS[relation]
+
+
+@pytest.mark.parametrize("label", ["product_name", "item_name", "product_title"])
+def test_pack_labels_cannot_replace_product_titles(label):
+    fields = ["product_id", "pack_label", label, "short_label", "unit_price", "other_name"]
+    outputs = []
+    for order in (fields, list(reversed(fields)), sorted(fields)):
+        columns = []
+        for i, n in enumerate(order, 1):
+            kind = "numeric" if n == "unit_price" else "text"
+            columns.append(Column(n, i, kind, kind, True))
+        shape = describe(
+            Relation(100, "public", "products_catalog", "r", tuple(columns), ("product_id",), (), False)
+        )
+        outputs.append(shape.candidates("name"))
+    assert len(set(outputs)) == 1
+    assert outputs[0][0] == label
+
+
+def test_generic_full_name_stays_private():
+    for personal in ([], ["agent_id"], ["customer_id"], ["employee_name"], ["email"], ["seller_phone"]):
+        fields = ["sku_id", "unit_price", "full_name", "short_name", "pack_size_grams", *personal]
+        columns = []
+        for i, n in enumerate(fields, 1):
+            kind = "numeric" if n in {"unit_price", "pack_size_grams"} else "text"
+            columns.append(Column(n, i, kind, kind, True))
+        for relation in (
+            "product_catalog",
+            "store_orders",
+            "contact_list",
+            "customers",
+            "merchandise_agents",
+        ):
+            s = describe(Relation(100, "public", relation, "r", tuple(columns), ("sku_id",), (), False))
+            assert ("full_name" in s.fields) == (not personal and relation == "product_catalog")
+
+
+@pytest.mark.parametrize(
+    "names",
+    [
+        ("is_3d", "Is 3D", "is3D", "Is_3_D", "is_3D"),
+        ("has_4dx", "Has 4Dx", "has4DX", "Has_4DX", "has_4dx"),
+        ("plug_standards", "plugStandards", "Plug Standards", "plug_standards"),
+    ],
+)
+def test_quoted_labels(names):
+    from support.structure import label
+
+    assert {label(n) for n in names} == {names[0]}

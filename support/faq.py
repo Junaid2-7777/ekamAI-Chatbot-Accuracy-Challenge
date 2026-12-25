@@ -266,6 +266,8 @@ def _shipping_scope(req: Request):
 def prioritized(req: Request):
     if _general_freight(req) or _shipping_scope(req):
         return True
+    if req.has("pick ?up|collect") and req.has("how long|how much time|window|within how"):
+        return True
     if extra_seats(req):
         return True
     if req.has("lead time|urgent print|urgent printing|rush charge|rush fee"):
@@ -397,6 +399,32 @@ def _brackets(data, req):
 
 def candidate(data: Data, req: Request):
     explicit = prioritized(req)
+    if (
+        req.has("pick ?up|collect")
+        and req.has("how long|how much time|window|within how")
+        and not req.codes
+        and not req.has(
+            "late|missed|address|refund|when|actual|changed|cancel|return|payment|processed|compensation"
+        )
+    ):
+        clauses = [
+            r
+            for r in data.rows("rule")
+            if r.get("body")
+            and allowed(r)
+            and policy.current_rule(data, r)
+            and re.search(r"\b(?:collect(?:ed|ion)?|pick(?:ed)? ?up)\b", str(r.get("body")), re.I)
+            and re.search(
+                r"\bwithin (?:[\d.]+|\w+) (?:hours?|days?|minutes?)\b", str(r.get("body")), re.I
+            )
+            and not re.search(
+                r"\b(?:refund\w*|credit|mastercard|chargeback|incorrect|compensat\w*|payment|discount|approval|return\w*|replacement|inspection)\b",
+                str(r.get("body")),
+                re.I,
+            )
+        ]
+        if clauses:
+            return reply(Clause(one(clauses), set(), set(), 1).render(req))
     if (
         req.has("limit|capacity")
         and req.has(r"\d+ (?:seat|person|people|guest|ticket|spot)s?")

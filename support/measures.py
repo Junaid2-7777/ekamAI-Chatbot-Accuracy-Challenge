@@ -450,7 +450,7 @@ def scalar(search: Search):
             )
         )
         total = sum(n for n, _ in items.values())
-        detail = " plus ".join(f"{name} ({qty(n)})" for n, name in items.values())
+        detail = " plus ".join(f"{name} ({qty(n)})" for n, name in sorted(items.values()))
         return reply(f"{detail} gives {qty(total)} credits in total")
     lines = set()
     for o in options:

@@ -11,6 +11,7 @@ from support import (
     instalments,
     ledger,
     policy,
+    promotions,
     receipt,
     returns,
     settlements,
@@ -276,6 +277,13 @@ class Purchase:
         # "Which items were on the cancelled order" does not request a cancellation.
         if receipt.contents_requested(req):
             req = replace(req, operation="contents")
+        elif (
+            req.operation == "contents"
+            and req.has("pick ?up|pickup")
+            and req.has("time|kab|planned|actual")
+            and not req.has("items?|buy|what was in|product|kya kya|contents?")
+        ):
+            req = replace(req, operation="status")
         await data.records(conn, refs)
         choices = [r for r in data.rows("order") if data.identifies(r, ref)]
         if not choices and (
@@ -469,7 +477,12 @@ class Purchase:
                 description = text(line.pick("item_name", "product_name", "service_name"))
             else:
                 offer = self.line_offer(line)
-                description = text(offer.pick("full_title") or offer.describe())
+                if offer.pick("full_name"):
+                    from support.retail import describe
+
+                    description = describe(offer.rows[0])
+                else:
+                    description = text(offer.pick("full_title") or offer.describe())
             count = number(line.get("quantity"))
             require(count > 0)
             if line.has(
@@ -550,6 +563,8 @@ class Purchase:
         if result := await aftercare.line_fact(conn, self):
             return result
         if result := await self.referenced_lines(conn):
+            return result
+        if result := await promotions.purchase(conn, self):
             return result
         if result := await returns.report(conn, self):
             return result

@@ -322,7 +322,7 @@ def location(search: Search):
     # An unresolved pronoun cannot establish availability at every known shop.
     require(
         not req.has(
-            "have it|has it|stock it|sell it|carry it|have those|have them|the ones|of them|among those|among these"
+            "have it|has it|stock it|sell it|carry it|have those|have them|has them|has those|stock them|stock those|sell them|carry them|them in stock|the ones|of them|among those|among these"
         )
         or search.subjects
     )

@@ -9,6 +9,7 @@ from support.language import as_number, noun, tokens
 from support.market import Search, add_offers, add_sites, offerings, site_label
 from support.matching import Index
 from support.ranges import bounds, pack, unpack, within
+from support.structure import label
 from support.thresholds import currency_check
 
 _NAMES = (
@@ -55,7 +56,7 @@ def _register(data, offers, sites, measured):
         word
         for shape in data.shapes.values()
         if shape.kind == "offer"
-        for word in tokens(shape.relation.name)
+        for word in tokens(label(shape.relation.name))
     }
     fields.update(t for o in offers for t in tokens(o.get("category") or ""))
     ix.exclude_place_fragments(fields)

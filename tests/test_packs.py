@@ -124,6 +124,7 @@ def test_pack_and_inventory(pg, client):
 
 def test_family_and_store_state(pg, client):
     d = Desk(pg, client, _SHOP)
+    d.deny("Which branch has them in stock?")
     d.ask("Is Iris Wooden Brush still available for sale?", "unavailable", "2025")
     d.ask("Which store in Kochi allows pickup?", "Palace Road", avoid=["Gardens", "Goa"])
     d.ask("Does Alto Sunshine store operate currently?", "inactive", "Mysore")

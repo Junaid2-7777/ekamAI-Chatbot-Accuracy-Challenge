@@ -10,7 +10,7 @@ from support.evidence import money, number, one, qty, reply, require
 from support.language import as_number
 
 _TAX = r"tax|gst|vat"
-_COST = "total|subtotal|price|amount|cost|how much|kitna|combined|together|pay|bill"
+_COST = "total|subtotal|price|amount|cost|how much|kitna|combined|together|pay|bill|milake|mila ke"
 _SAVED = {"size", "dimension", "quantity", "limited", "rank", "budget"}
 
 
@@ -119,6 +119,26 @@ def quote(shelf, req, bindings, describe):
     elif (
         lines
         and new
+        and re.match(
+            r"^(?:aur|and|plus|also) (?:\d+|two|three|four|five|six|do|teen|char) (?:pieces?|packs?|units?|packets?|bags?)\b",
+            req.q,
+        )
+        and not req.has("instead|including|except|rather|only|replace|instead of")
+    ):
+        extra = _operand(shelf, req)
+        lines.append(extra)
+        if not req.has(_COST + "|" + _TAX):
+            frame = _write(prior, lines)
+            row = current(shelf, req, extra)
+            n = number(extra.get("quantity", "1"))
+            require(n > 0)
+            unit = shelf.db.currency(row)
+            return reply(
+                f"{qty(n)} × {describe(row)} at {money(row.amount(), unit)} = {money(row.amount() * n, unit)}"
+            ), frame
+    elif (
+        lines
+        and new
         and req.has("add|also buy|another|plus")
         and req.has("that|total|to it|also|final|pay")
     ):
@@ -128,7 +148,7 @@ def quote(shelf, req, bindings, describe):
         require(
             all(
                 re.fullmatch(
-                    r"and|aur|what|about|how|much|the|it|that|final|total|on|now|current|including|is|s|add|at|plus|before|after|pre|excluding|without|with|price|cost|amount|would|i|pay|will|be|please|then|kitna|hoga|lagega|tax|gst|vat|percent|\d+(?:\.\d+)?",
+                    r"and|aur|dono|both|ke|mila|milake|together|combined|subtotal|what|about|how|much|the|it|that|final|total|on|now|current|including|is|s|add|at|plus|before|after|pre|excluding|without|with|price|cost|amount|would|i|pay|will|be|please|then|kitna|hoga|lagega|tax|gst|vat|percent|\d+(?:\.\d+)?",
                     w,
                 )
                 for w in req.parts

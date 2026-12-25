@@ -49,7 +49,7 @@ VALUES = (
 _BASICS = {
     "currency": ALIASES["currency"] + " base_currency default_currency pricing_currency",
     "timezone": ALIASES["timezone"]
-    + " default_timezone report_timezone timezone_name local_tz business_tz primary_timezone reporting_timezone",
+    + " default_timezone report_timezone timezone_name base_timezone local_tz business_tz primary_timezone reporting_timezone",
     "asof": ALIASES["asof"] + " asof asof_date reference_day snapshot_day",
     "prefix": "order_prefix order_code_prefix order_id_prefix order_number_prefix",
     "name": "business_name organisation_name organization_name public_business_name company_name brand_name chain_name trading_name registered_business_name shop_name store_name",
