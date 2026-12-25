@@ -67,7 +67,7 @@ ALIASES = {
         "per_person_fee per_person_rate rate_per_person fare_per_person price_per_person "
         "rate_per_session price_per_session per_unit_price monthly_fee monthly_price "
         "monthly_charge cost_per_unit cost_per_person retail_rate rate_in_rupees listed_price "
-        "menu_price listed_rate"
+        "menu_price listed_rate outlet_price branch_price local_price store_price site_price bundle_price package_price"
     ),
     "original": (
         "mrp list_price original_price retail_price_before_discount regular_price base_price "
@@ -125,7 +125,7 @@ ALIASES = {
         "open_till service_end business_end"
     ),
     "off": (
-        "weekly_off closed_on weekly_closure closed_day day_off weekly_holiday closure_day "
+        "weekly_off weekly_off_day closed_on weekly_closure closed_day day_off weekly_holiday closure_day "
         "closed_on_day closed_weekday weekly_closed_day closed_days weekly_closed off_day "
         "weekly_closing_day"
     ),
@@ -304,7 +304,7 @@ ALIASES = {
     "duration": (
         "duration_minutes duration_mins duration_min duration_hours duration_days "
         "length_minutes run_time_minutes turnaround_hours turnaround_days hours_required base_duration_minutes base_duration_mins "
-        "service_duration_minutes default_duration_min default_duration_minutes class_duration_minutes class_length_minutes course_duration_hours duration"
+        "service_duration_minutes standard_duration_min standard_duration_minutes default_duration_min default_duration_minutes class_duration_minutes class_length_minutes course_duration_hours duration"
     ),
     "description": "public_description description short_description summary overview",
     "availability": (

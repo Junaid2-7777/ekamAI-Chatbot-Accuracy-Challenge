@@ -31,6 +31,7 @@ _WEEKEND = (
     "weekend_service",
 )
 _FIELDS = {
+    "chairs": ("total_chair_count", "chair_count", "total_chairs", "num_chairs", "number_of_chairs"),
     "bays": ("total_bays", "service_bays", "bay_count", "num_bays", "number_of_bays"),
     "mode": ("mode", "branch_mode", "service_mode", "delivery_mode"),
     "screens": (
@@ -73,7 +74,7 @@ _FIELDS = {
 }
 _SITE_WORDS = r"garages?|salons?|resorts?|depots?|branch(?:es)?|shops?|outlets?|offices?|locations?|stores?|cent(?:er|re)s?|showrooms?|hubs?|studios?|counters?|facilit(?:y|ies)|sites?|cinemas?|stations?|terminals?|depots?|venues?|parks?|campuses?"
 _EXTRA = set(
-    """was were located situated bay garage salon hub outlet since chal raha rahi chalta chali ev printing mode khula khuli present presence closest within locally local has closed weekly off timings daily nearby working timing holiday exception can available accessible wheelchair step free ramp access open close business offered provide include still active inactive enabled disabled current feature amenity city town state region district hub studio station kiosk map cinema building terminal venue branch usual regular time saturday sunday weekend weekday weekend-open opening closing date exact now tomorrow yesterday am pm please when until morning evening school around find outlet shop counter name where located does chain address or pincode pin postal code post postcode zip area reach contact connect phone telephone extension no staff number percent percentage surcharge extra fee zero without non both any require in operation operational minimum maximum charge low high least highest lowest smaller larger most more waale open sundays open on show has do parking count number screen total capacity established year originally first opened location building shop near specific what about instead airport station happen place is closed close willing see which off aaj kab khulta khulti khulne khula band bhai sir kya hai available what time opening city ka kaun closed chalu access day this""".split()
+    """chair wahan was were located situated bay garage salon hub outlet since chal raha rahi chalta chali ev printing mode khula khuli present presence closest within locally local has closed weekly off timings daily nearby working timing holiday exception can available accessible wheelchair step free ramp access open close business offered provide include still active inactive enabled disabled current feature amenity city town state region district hub studio station kiosk map cinema building terminal venue branch usual regular time saturday sunday weekend weekday weekend-open opening closing date exact now tomorrow yesterday am pm please when until morning evening school around find outlet shop counter name where located does chain address or pincode pin postal code post postcode zip area reach contact connect phone telephone extension no staff number percent percentage surcharge extra fee zero without non both any require in operation operational minimum maximum charge low high least highest lowest smaller larger most more waale open sundays open on show has do parking count number screen total capacity established year originally first opened location building shop near specific what about instead airport station happen place is closed close willing see which off aaj kab khulta khulti khulne khula band bhai sir kya hai available what time opening city ka kaun closed chalu access day this""".split()
 ) | set(opening._WEEKDAYS)
 
 
@@ -91,7 +92,7 @@ def _site_field(r, metric):
     raw = r.pick(*_FIELDS[metric])
     if metric == "surcharge":
         return surcharge(r)
-    if metric in {"capacity", "screens", "bays"}:
+    if metric in {"capacity", "screens", "chairs", "bays"}:
         v = number(raw)
         require(v >= 0 and int(v) == v)
         return v
@@ -103,6 +104,7 @@ def _site_field(r, metric):
 def _metric(req, frame):
     for key, pattern in (
         ("bays", r"bays?"),
+        ("chairs", r"chairs?"),
         ("surcharge", r"surcharge\w*|additional (?:fee|percentage)|markup"),
         ("postcode", r"(?:pin|postal|zip|post) ?code|what(?: s| is) (?:the )?pin"),
         ("city", r"(?:which|what) (?:is the )?(?:city|town)|city (?:is|of)"),
@@ -183,7 +185,7 @@ def _pretty(row, metric):
         return f"{name} is in {text(v)}"
     if metric == "established":
         return f"{title} opened {'in' if str(v).isnumeric() else 'on'} {text(v)}"
-    if metric in {"screens", "bays"}:
+    if metric in {"screens", "chairs", "bays"}:
         return f"{title} has {qty(v)} {metric[:-1] if v == 1 else metric}"
     if metric == "mode":
         return f"The mode at {title} is {text(v)}"
@@ -437,7 +439,7 @@ def location(search: Search):
                 return reply(
                     f"No {state} location in this selection has a {qty(amount)}% surcharge. {names}"
                 )
-    if metric in {"screens", "surcharge", "capacity", "bays"} and req.has(
+    if metric in {"screens", "surcharge", "capacity", "chairs", "bays"} and req.has(
         "highest|most|minimum|lowest|maximum|fewest|least|smallest|largest"
     ):
         if places:

@@ -15,6 +15,7 @@ from support import (
     locations,
     measures,
     options,
+    outlets,
     policy,
     portions,
     qualifiers,
@@ -86,7 +87,7 @@ async def answer(conn, cat, req: Request) -> tuple[Reply, Frame]:
         and req.has(
             "and any refunds?|my refund|it refunded|was there|how much was refunded|refund process hua|refund kitna aaya|refund amount|refund status|any refunds? on (?:it|that|this)"
         )
-        and not req.has(r"polic\w*|rules?|conditions?|if i|can i|usually|general")
+        and not req.has(r"polic\w*|rules?|conditions?|if i|can i|usually|general|what happens.*if")
     ):
         raise Missing()
     if (
@@ -135,6 +136,8 @@ async def answer(conn, cat, req: Request) -> tuple[Reply, Frame]:
         return limit
     if stay := stays.answer(data, req):
         return stay
+    if service := outlets.quote(data, req):
+        return service
     if quoted := portions.quote(data, req):
         return quoted
     if plans := subscriptions.plans(data, req):

@@ -22,7 +22,7 @@ _GRAMMAR = set(
 """.split()
 )
 _FRAGMENT = set(
-    """garage spa lodging lodge hotel villa resort apartment room property gym factory showroom resort retreat print restaurant depot terminal salon club point station hub shop center centre city region school hospital restaurant cafe mall supermarket office campus college workshop venue academy hall house institute clinic cinemas cinema market theater theatre service desk plan studio course tour charging pack packet box bag bottle zone package hospital library facility movie film travel ticket registration trip program screen language park plaza center store program batch system road street building tower centre school seat power site weekly daily""".split()
+    """session bundle garage spa lodging lodge hotel villa resort apartment room property gym factory showroom resort retreat print restaurant depot terminal salon club point station hub shop center centre city region school hospital restaurant cafe mall supermarket office campus college workshop venue academy hall house institute clinic cinemas cinema market theater theatre service desk plan studio course tour charging pack packet box bag bottle zone package hospital library facility movie film travel ticket registration trip program screen language park plaza center store program batch system road street building tower centre school seat power site weekly daily""".split()
 )
 _PRIORITY = {
     "code": 12,
@@ -99,6 +99,18 @@ class Index:
         if phrase == ("meeting",) and phrase not in self.terms and ("conference",) in self.terms:
             phrase = ("conference",)
         found = self.terms.get(phrase, {})
+        # Public compound labels can be typed as two words. Do not loosen
+        # reference or location matching. A stored phrase takes this same path.
+        if (
+            not found
+            and len(phrase) == 2
+            and all(len(t) >= 3 and t.isalpha() and t not in _GRAMMAR for t in phrase)
+        ):
+            found = {
+                key: ids
+                for key, ids in self.terms.get(("".join(phrase),), {}).items()
+                if key[0] in {"subject", "category"}
+            }
         fuzzy = False
         word = phrase[0]
         if not found and len(phrase) == 1 and word.isalpha() and len(word) >= 5 and word not in _GRAMMAR:
@@ -125,7 +137,7 @@ class Index:
             words = tuple("conference" if t == "meeting" else t for t in words)
         candidates = []
         for a in range(len(words)):
-            for b in range(a + 1, min(a + self.max_words, len(words)) + 1):
+            for b in range(a + 1, min(a + max(2, self.max_words), len(words)) + 1):
                 phrase = words[a:b]
                 matched = self._lookup(phrase)
                 if matched:

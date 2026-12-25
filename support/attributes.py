@@ -422,9 +422,12 @@ def details(search: Search):
             and not search.limit
             and search.count == 1
         )
+        # A union of names is a list of constraints, not a request for
+        # every pack size or every outlet listing that shares those names.
+        unions = [h for h in search.hits.values() if " | " in h.utterance]
         require(
-            any(" | " in h.utterance for h in search.hits.values())
-            or (req.has("both") and len(choices) == 2)
+            (len(unions) == 1 and len(unions[0].utterance.split(" | ")) == len(choices))
+            or (not unions and req.has("both") and len(choices) == 2)
         )
         unit = one({o.currency(search.db) for o in choices})
         sorted_opts = sorted(choices, key=lambda o: o.price())
