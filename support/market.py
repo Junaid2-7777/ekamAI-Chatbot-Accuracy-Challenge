@@ -1,10 +1,12 @@
 """Public offerings, including normalized and denormalized catalogs."""
 
 from dataclasses import dataclass
+from datetime import date, datetime
 
+from support import period
 from support.dialogue import Frame
 from support.evidence import Missing, money, number, one, qty, reply, require, text
-from support.language import Limit, Request, as_number, boundary
+from support.language import Limit, Request, as_number, boundary, noun
 from support.matching import Hit, Index
 from support.reader import Data, Row
 
@@ -13,7 +15,12 @@ from support.reader import Data, Row
 class Offer:
     rows: tuple[Row, ...]  # leaf first, then the actual parent(s)
 
+    rates: tuple[Row, ...] = ()
+    at: date | datetime | None = None
+
     def for_role(self, role: str) -> Row | None:
+        if role == "price" and self.rates:
+            return period.quote(self.rates, self.at, self.rows)
         return next((row for row in self.rows if row.field(role)), None)
 
     def get(self, role: str):
@@ -24,7 +31,7 @@ class Offer:
         return next((r.pick(*fields) for r in self.rows if r.has(*fields)), None)
 
     def active(self):
-        return all(r.active() for r in self.rows)
+        return all(r.active() and period.window(r, self.at) for r in self.rows)
 
     def names(self) -> list[str]:
         names = []
@@ -51,7 +58,7 @@ class Offer:
         return row.amount("price" if row.field("price") else "original")
 
     def currency(self, data: Data):
-        return data.currency(*self.rows)
+        return data.currency(*self.rows, *([self.for_role("price")] if self.rates else []))
 
 
 def offerings(data: Data) -> list[Offer]:
@@ -145,7 +152,61 @@ class Search:
         expand = req.has(
             r"other (?:store\w*|branches|locations?|places?)|anywhere|where else|all (?:branches|stores)|aur kaha\w*|aur where"
         )
+        previous = frame.get("match_place") or frame.get("match_city")
         hits, frame = index.search(req, frame, {"place", "city"} if expand else ())
+        if (
+            frame.operation == "stock"
+            and previous
+            and (current := hits.get("place") or hits.get("city"))
+            and current.positions
+            and current.utterance != previous
+        ):
+            frame = frame.edit(previous_place=previous)
+        if (
+            req.has("both|those two")
+            and req.has("stock|inventory|quantity|units|pieces|available|total")
+            and frame.get("previous_place")
+            and previous
+        ):
+            groups = []
+            for v in [frame.get("previous_place"), previous]:
+                match = index._lookup(tuple(noun(t) for t in v.split()), "place") or index._lookup(
+                    tuple(noun(t) for t in v.split()), "city"
+                )
+                require(match)
+                groups.append(match[3])
+            require(not (groups[0] & groups[1]))
+            hits.pop("city", None)
+            hits["place"] = Hit(
+                "place", previous + " | " + frame.get("previous_place"), frozenset(groups[0] | groups[1])
+            )
+            frame = frame.switch("catalog", "stock")
+        if req.has(
+            "total stock|total inventory|stock across|combined stock|total quantity|how many.*in stock"
+        ):
+            frame = frame.switch("catalog", "stock")
+        if (
+            req.operation == "stock"
+            and req.has(
+                "their prices|with prices|show prices|and prices|and the price|available .* prices"
+            )
+            and not req.has("how many|units left|how much stock")
+        ):
+            frame = frame.switch("catalog", "price")
+        when = None
+        if any(s.kind == "tariff" for s in data.shapes.values()):
+            from support.timetable import date_expression, requested_date
+
+            if req.has("now|current|currently|normal|today") or (
+                any(h.positions for k, h in hits.items() if k in {"subject", "code", "category"})
+                and not req.has("same|also|and|what about|how about")
+            ):
+                frame = frame.edit(rate_date=None)
+            if expression := date_expression(req):
+                frame = frame.edit(rate_date=expression)
+            if frame.get("rate_date"):
+                when = requested_date(req, Frame().edit(date=frame.get("rate_date")), data)
+        period.attach(data, offers, when)
         limit = boundary(req.q)
         if req.has(
             r"\d+ (?:min|hour|weeks?|day|months?|kg|g|cm|years?|people|seat|passengers?|visitors?)"
@@ -159,6 +220,21 @@ class Search:
         count = 1
         for i, word in enumerate(req.parts):
             if i in positions or limit:
+                continue
+            if i + 1 < len(req.parts) and req.parts[i + 1] in {
+                "kg",
+                "g",
+                "kilo",
+                "kilos",
+                "litre",
+                "litres",
+                "liter",
+                "liters",
+                "meter",
+                "metre",
+                "km",
+                "kwh",
+            }:
                 continue
             value = as_number(word)
             if value is not None and (

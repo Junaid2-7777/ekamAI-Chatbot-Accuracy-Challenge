@@ -9,10 +9,12 @@ from support import (
     faq,
     hire,
     locations,
+    options,
     policy,
     relevance,
     terms,
     timetable,
+    units,
 )
 from support.contracts import REFER, Reply
 from support.dialogue import EMPTY, Frame
@@ -72,7 +74,11 @@ async def answer(conn, cat, req: Request) -> tuple[Reply, Frame]:
     if any(s.kind == "trip" for s in data.shapes.values()) and req.operation not in {"hours", "phone"}:
         await data.public(conn, offers=False, trip=True)
         return timetable.journey(data, req)
-    stock = req.operation == "stock" or req.prior.operation == "stock"
+    stock = (
+        req.operation == "stock"
+        or req.prior.operation == "stock"
+        or req.has("stock|inventory|remaining quantity")
+    )
     await data.public(conn, stock=stock)
     if scoped := locations.locate(data, req):
         return scoped
@@ -104,9 +110,15 @@ async def answer(conn, cat, req: Request) -> tuple[Reply, Frame]:
         r"eligible|eligibility|qualif\w*|register|sign me|apply for|enroll?\w*|authorize|approve|payment failed|card declined"
     ):
         raise Missing()
-    if req.has(
-        r"yesterday|in the past|previously|last (?:week|month|year)|tomorrow|kal|next (?:week|month|year)|was there|used to"
-    ) and req.operation not in {"hours"}:
+    if (
+        req.has(
+            r"yesterday|in the past|previously|last (?:week|month|year)|tomorrow|kal|next (?:week|month|year)|was there|used to"
+        )
+        and req.operation not in {"hours"}
+        and not (
+            req.operation in {"price", "total"} and any(s.kind == "tariff" for s in data.shapes.values())
+        )
+    ):
         raise Missing()
     search = Search.bind(data, req)
     op = search.frame.operation
@@ -114,6 +126,10 @@ async def answer(conn, cat, req: Request) -> tuple[Reply, Frame]:
         return policy.priced_policy(search), search.frame
     if op == "warranty" and search.subjects:
         return policy.warranty_list(search), search.frame
+    if special := units.quote(search):
+        return special, search.frame
+    if special := options.quote(search):
+        return special, search.frame
     if special := attributes.details(search):
         return special, search.frame
     if special := await capacity.details(conn, search):
