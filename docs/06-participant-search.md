@@ -1,6 +1,6 @@
 # Public participant search
 
-**Finding at approximately 22:17 IST on 25 December 2026.** I could not verify another participant's public repository, demo, technical post, dataset or score. This is a first-evening snapshot, about four hours after kickoff. It says little about the difficulty of the field. There may be unindexed, renamed, private or unfinished projects.
+**First pass around 22:17 IST, follow-up at 22:38 IST on 25 December 2026.** No other participant's public repository, demo, technical post, dataset or score was verified. This is a first-evening snapshot. It says little about the difficulty of the field. There may be unindexed, renamed, private or unfinished projects.
 
 ## What counts as evidence
 
@@ -31,6 +31,16 @@ The GitHub connector returned a validation failure, so the successful queries us
 - [Event Radar's 19 December update](https://github.com/jeevanxx/Event-Rader/commit/b05763357a25c564e5be084ca3d4bb94979f46b6) reviews this event in a [calendar project](https://github.com/jeevanxx/Event-Rader). This cannot be counted as a competitor.
 - [E-Kaam AI](https://github.com/prajwal-code22/ekam-AI) describes voice-driven job posting in Nepal. [ekamAi](https://github.com/manoharbhudeti/ekamAi) describes an interview copilot. Name similarity is the only reason to mention these exclusions.
 - [Aspirova](https://www.aspirova.org/opportunity/ekamapps-ekam-ai-build-sprint-chatbot-accuracy-challenge-0a5811b7), [College Dostana](https://collegedostana.com/blog/ekam-ai-build-sprint-registration-2026/) and [NextKnock](https://www.nextknock.in/hackathons/ekam-ai-build-sprint-chatbot-accuracy-challenge-92095b3b) relay event details. Publication does not imply participation.
+
+## Follow-up with exact cutoff and alternate spellings
+
+The public [name, description and README query](https://github.com/search?q=%22ekam%22+in%3Aname%2Cdescription%2Creadme+is%3Apublic+created%3A%3E%3D2026-12-25T12%3A30%3A00Z&type=repositories) was limited to projects created from 12:30 UTC on 25 December. It identified this repository and an installer. The full sprint name in README across all dates now found this repository and Hackathon Radar. Of eight projects with Ekam in their name pushed since kickoff, none of the other seven supplied evidence of a sprint entry. A README with only a starter template or a missing description is inconclusive.
+
+For new projects, the three identifiers `handoff db_url source_id` together returned zero README matches. One hit for `Hinglish Postgres chatbot` was a class 7 maths project. The only post-kickoff Grihasta commit found was our own audit. There were zero commit hits for the exact event title, challenge subtitle and practice-data stem in that time window. Re-indexing can change these results.
+
+An independent search widened the vocabulary to ComWise, Turrant, Grihastha, EkamApps and Ekam-AI where applicable. [Hugging Face](https://huggingface.co/api/spaces?search=comwise) returned no matching named model, dataset or Space for the first three terms. [EKAM Brain](https://huggingface.co/api/spaces/dev7070/ekam-brain) predates kickoff and has no event attribution. The [Kaggle dataset index](https://www.kaggle.com/api/v1/datasets/list?search=ekamapps&sortBy=updated) returned zero for EkamApps, ComWise, Ekam-AI and Grihastha. The notebook endpoint required authentication, so the dataset finding does not extend to all notebooks.
+
+[TensorHack](https://tensorhack.com/hackathons/unstop-1870094-7006a80c) has a generic teammate section with no identified entry. [Jamao](https://jamao.in/e/ekam-ai-build-sprint-chatbot-accuracy-challenge) uses 4 January in its header, although the body distinguishes the earlier submission deadline from the uptime obligation. The [official timeline](01-event.md) controls. Product demonstrations under the company name are catalogued separately in the [video review](research/06-video-transcripts.md).
 
 ## How to update the finding
 

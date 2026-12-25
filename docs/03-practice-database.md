@@ -9,6 +9,8 @@
 3. Apply `practice_schema.sql`. Import stores, products, variants, stock, customers, orders, order_items and policies in dependency order with typed CSV via `COPY FROM STDIN` in one transaction. Fail on dropped rows, key violations or silent coercion. No DDL was changed for the audit.
 4. Reconcile each row count excluding headers. Compare key counts, nulls, date ranges, the tests below and [the 30 cases](04-case-audit.md). Test introspection again with a non-owner granted schema usage and table SELECT only. Destroy the disposable instance afterwards.
 
+**Metadata gap.** The worksheet README is outside the eight database tables. A runtime connection alone does not deliver its currency and snapshot date. Rupee denominations also appear in policy text here. Look for explicit, applicable business or field evidence for a currency. A city, server timezone, largest observed date or knowledge of this exercise cannot establish the correct currency or reference date for the next source.
+
 ## Row grain and key map
 
 | Sheet and used range | Rows | One row describes | Primary key and outgoing foreign keys |
@@ -69,6 +71,7 @@ If no keys are visible, separate a privilege issue from undeclared relationships
 | Orders | 1,260 delivered, 105 returned, 154 processing, 149 shipped, 132 cancelled. 435 missing actual delivery dates. 814 orders have several lines, up to four. 461 lines have quantity above one, maximum five. | Preserve grain and status. An order count, line count and unit count are different. A return can still have an actual delivery date. |
 | Dates | Orders span 1 Jan 2025 to 20 Dec 2026. Actual deliveries extend to 28 Dec 2026, with six after the stated snapshot. 39 promises postdate the snapshot. 136 processing and 133 shipped orders had a promise before the snapshot. | A promise is not an actual delivery. Treat apparent time contradictions explicitly. Never infer a shipment from an elapsed date. |
 | Coincidences | Every line price equals today's corresponding sale price and every purchased variant is currently sellable. All 1,800 order totals equal the sum of their extended lines. | Use historical line prices for purchases even where the sample cannot distinguish them. A held-out mutation must change a current price without changing the invoice. |
+| Uniform categories and stock | Every one of 13 categories has just one distinct warranty duration and one assembly setting within that category. All 189 sellable variants have some positive stock somewhere. | Introduce two different terms within a category, mixed paid and included assembly on one order, and an eligible variant with zero units everywhere. A category default or unconditional alternative will fail. |
 
 ### Arithmetic failure reproduced on the same records
 

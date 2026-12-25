@@ -25,21 +25,21 @@ There are **26 sessions**, 23 with a single turn, two with two turns and one wit
 | 10 · s09.1 | State of an identified order | 51790 remains processing at Sector 29 with a 20 Dec 2026 promise and no recorded delivery. Do not turn an elapsed promise into actual arrival. |
 | 11 · s09.2 | Contents of that order | One 120 cm frosty-white Frame TV unit at ₹21,509 plus one gold three-tier Pustak bookshelf at ₹4,849 equals ₹26,358. Use actual purchase lines. |
 | 12 · s09.3 | Whether cancellation is still possible | The processing state precedes shipment, so the applicable charge is zero. This is an information request. It does not authorize cancellation. The antecedent survives the change in topic to line items. |
-| 13 · s10.1 | Wardrobe warranty plus next steps | 50007 links to a four-door Kosh delivered 8 Nov 2026, a 60-month term and the claims procedure. Request issue photos with the order reference. A visit is described within five working days. No repair has been approved. |
+| 13 · s10.1 | Wardrobe warranty plus next steps | 50007 links to a frosty-white four-door Kosh delivered 8 Nov 2026. This is within the 60-month term at the practice date. Request issue photos with the order reference. A visit is described within five working days. No repair has been approved. |
 | 14 · s11.1 | Chairs made of cane | Three active choices in ascending price order, Cleo ₹7,979, Dhruv ₹8,399 and Bento ₹10,079. Material is a product attribute. |
-| 15 · s12.1 | Discount for one rug size | Normalize 6x9 to the stored dimension with units. Red drops from ₹31,799 to ₹28,619, a ₹3,180 difference, approximately 10%. Blue and ivory are undiscounted. Do not generalize a colour's offer. |
+| 15 · s12.1 | Discount for one rug size | Normalize 6x9 to the stored dimension with units. Red drops from ₹31,799 to ₹28,619, a ₹3,180 difference, approximately 10%. Blue and ivory are each ₹31,799 with no discount. Do not generalize a colour's offer. |
 | 16 · s13.1 | Branches with a feature | True for Koramangala and Whitefield in Bengaluru, Andheri West in Mumbai, Saket in New Delhi and Jubilee Hills in Hyderabad. Five branches across four cities. |
 | 17 · s14.1 | Four navy two-seat units | ₹58,799 × 4 = ₹235,196. The quantity and the size number play different roles. Indian and international comma groupings represent the same amount. |
-| 18 · s15.1 | Mixed-language six-seat dining choices | Five eligible variants across three families. Bodhi has two finishes at ₹36,079 and ₹40,589, Kanha one at ₹52,919 and Lumen two at ₹62,459 and ₹65,929. Two other six-seat products are discontinued. |
+| 18 · s15.1 | Mixed-language six-seat dining choices | Five eligible variants. Sheesham Bodhi has walnut at ₹36,079 and honey at ₹40,589. White marble costs ₹52,919 for Kanha and ₹62,459 for Lumen. Lumen also has black marble at ₹65,929. Two other six-seat products are discontinued. |
 
 ## Cases 19–25 · negative answers, dates and continuity
 
 | Case and session.turn | What must be recovered | Independent check and likely mistake |
 |---|---|---|
 | 19 · s16.1 | White three-door wardrobe | No such white variant. Wenge Saanch ₹91,999, Wenge Kosh ₹97,469 and honey Vasa ₹108,299 are sellable. Another cheaper Wenge row is unsellable. Say the negative first and label alternatives. |
-| 20 · s17.1 | Local delivery fee for a floor lamp | The floor version costs ₹3,519. A one-item order below ₹15,000 incurs ₹799 **within city limits**. The key assumes local delivery. Name the assumption since a branch name alone cannot prove a street address. |
+| 20 · s17.1 | Local delivery fee for a floor lamp | Floor is a size value here. That version costs ₹3,519. A one-item order below ₹15,000 incurs ₹799 **within city limits**. The key assumes local delivery. Name the assumption since a branch name alone cannot prove a street address. |
 | 21 · s18.1 | Return eligibility for an item in a mixed order | 51795 includes one cushion cover and two lamps. Delivery on 31 Oct 2026 plus ten days gives 10 Nov, already past at the snapshot. Use actual delivery, not the promise of 1 Nov. No need to resolve every possible exclusion. |
-| 22 · s19.1 | Misspelled category and warranty | Both active mattress families have 84 months of coverage. The separate 100-night trial comes from policy. Do not merge the units or include the discontinued family. |
+| 22 · s19.1 | Misspelled category and warranty | The two active mattress families OrthoPlus and SleepEase have 84 months of coverage. The separate 100-night trial comes from policy. Do not merge the units or include the discontinued family. |
 | 23 · s20.1 | City-level L-shape availability | Hyderabad maps to Jubilee Hills. Two ash-grey Halden units at ₹54,989 each. Verify variant and location together. |
 | 24 · s20.2 | Replace size, retain family and location | Both sellable three-seat colours have zero units there. The third colour is unsellable. The prior answer's ash-grey colour was observed, never a user-imposed constraint. |
 | 25 · s21.1 | No-cost EMI for a named variant | ₹74,999 exceeds ₹20,000. Credit cards qualify for three or six months. Omitting the payment-method condition overstates eligibility. |

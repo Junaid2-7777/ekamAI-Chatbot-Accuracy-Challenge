@@ -29,7 +29,9 @@ Provide a public HTTPS **origin** such as `https://support.example.org`. The eva
 {"source_id":"r7VYQvN4R6"}
 ```
 
-One call per database before any messages. The API chooses a string. Discover relations, columns, types, keys and links without a schema guide. Return within **60 seconds**. The evaluator supplies read-only access. The host must have outbound PostgreSQL connectivity, including port 5432. Connect several sources concurrently and isolate them. Never reflect the connection URI in the handle.
+One call per database before any messages. The API chooses a string. Discover relations, columns, types, keys and links here without a schema guide. Return within **60 seconds**. The evaluator supplies read-only access. The host must have outbound PostgreSQL connectivity, including port 5432. Connect several sources concurrently and isolate them. Never reflect the connection URI in the handle.
+
+B2 allows keeping what is needed for schema discovery and subsequent use. B3 bars retaining, logging or exporting scoring data and says access is deleted after scoring. The working interpretation is minimum volatile connection state, a structural schema map and user-supplied conversation constraints. Keep row values, result sets, policy text and generated answers within the active request only. The brief gives no retention interval for that operational state. Do not rely on reconnecting after scoring for the walkthrough.
 
 ### POST /chat
 
