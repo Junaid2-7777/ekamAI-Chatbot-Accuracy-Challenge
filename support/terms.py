@@ -55,7 +55,11 @@ _BASICS = {
     "name": "business_name organisation_name organization_name public_business_name company_name brand_name chain_name trading_name registered_business_name shop_name store_name",
     "offset": "tz_offset utc_offset timezone_offset time_zone_offset",
     "area": "service_area service_region coverage_area",
-    "shipping": "free_shipping_threshold free_delivery_threshold free_delivery_above minimum_free_shipping free_delivery_minimum minimum_for_free_delivery",
+    "shipping": "free_ship_threshold free_shipping_threshold free_delivery_threshold free_delivery_above minimum_free_shipping free_delivery_minimum minimum_for_free_delivery",
+    "exchange_days": "exchange_window_days exchange_period_days",
+    "return_days": "return_window_days sale_return_window_days return_period_days",
+    "basket_limit": "max_items_per_order maximum_items_per_order max_order_items",
+    "loyalty": "loyalty_threshold_inr loyalty_threshold loyalty_spend_threshold loyalty_minimum_spend",
     "tax": "tax_rate tax_percentage tax_percent tax_pct gst_rate gst_percent gst_pct gst_percentage default_gst_rate sales_tax_rate service_tax_rate vat_rate vat_percent gst_rate_percent gst_rate_pct vat_rate_percent tax_rate_percent",
     "basis": ALIASES["basis"] + " pricing_unit unit_basis",
     "booking": "booking_open_days booking_horizon_days advance_booking_days max_advance_booking_days",
@@ -127,7 +131,20 @@ def values(data, role):
 
 
 def currency(data):
-    units = {s.upper() for s in values(data, "currency")}
+    aliases = {
+        "INDIAN RUPEE": "INR",
+        "INDIAN RUPEES": "INR",
+        "US DOLLAR": "USD",
+        "US DOLLARS": "USD",
+        "UNITED STATES DOLLAR": "USD",
+        "EURO": "EUR",
+        "EUROS": "EUR",
+        "POUND STERLING": "GBP",
+        "SINGAPORE DOLLAR": "SGD",
+        "AUSTRALIAN DOLLAR": "AUD",
+        "CANADIAN DOLLAR": "CAD",
+    }
+    units = {aliases.get(s.upper(), s.upper()) for s in values(data, "currency")}
     return one(units) if units else None
 
 
@@ -208,6 +225,13 @@ def render(data, key):
             "advance_hours": f"{qty(n)} hours",
             "vehicles": f"The daily limit is {qty(n)} vehicles",
         }[key]
+    if key in {"exchange_days", "return_days", "basket_limit"}:
+        amount = number(raw)
+        require(amount >= 0 and int(amount) == amount)
+        if key == "basket_limit":
+            return f"The stated maximum is {qty(amount)} items per order"
+        label = "exchange" if key == "exchange_days" else "return"
+        return f"The listed {label} window is {qty(amount)} days"
     if key == "booking":
         n = number(raw)
         require(n >= 0 and int(n) == n)
@@ -220,6 +244,32 @@ def render(data, key):
 
 
 def requested(req: Request):
+    if req.prior.topic == "basket" and req.has("tax|gst|vat") and not req.has("rate|percentage"):
+        return None
+    if (
+        re.fullmatch(
+            r"(?:what happens if (?:i|we) spend|(?:what is|what s|tell me) (?:the |your )?loyalty (?:threshold|minimum|limit))(?: (?:\d+(?:[.,]\d+)*k?|rs|inr|usd|gbp|eur|dollar|dollars|rupees?|please))*",
+            req.q,
+        )
+        and req.prior.operation != "shipping"
+    ):
+        return ["loyalty"]
+    if not req.has(
+        "my|this|that|today|last|damaged|opened|custom|only|online|offline|clearance|refund|policy|after|before|shipping|late|except|if"
+    ):
+        if (
+            req.has(
+                r"(?:return|exchange) (?:window|period|time limit)|how many day.*(?:return|exchange)"
+            )
+            and not req.codes
+        ):
+            return [k + "_days" for k in ("return", "exchange") if req.has(k)]
+        if (
+            req.has("items?|item count")
+            and req.has("per order|in one order|single order")
+            and req.has("maximum|max|limit|how many")
+        ):
+            return ["basket_limit"]
     if req.has(
         "order (?:(?:number|code|id) )?prefix|prefix (?:for|of) (?:the )?orders?"
     ) and not req.has("my|your password|secret|private|and|token|key|customer|show all"):
@@ -328,6 +378,10 @@ def answer(data, roles, req: Request):
         if any(values(data, k) for k in roles):
             raise Missing()
         return None
+    if roles == ["loyalty"]:
+        from support.thresholds import loyalty
+
+        return loyalty(data, req), Frame("terms", "loyalty")
     return reply(". ".join(render(data, k) for k in roles)), Frame("terms", roles[-1])
 
 

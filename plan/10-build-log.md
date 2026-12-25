@@ -184,3 +184,8 @@ One feature search resolved the wrong location and a pending arrival date was mi
 
 - A field-only question about a payment instrument stays private. An ordinary follow-up about an already supplied reference can still be answered. An ownership change, third-party request or a failed lookup for a new reference clears the previous transaction. A conditional warranty or pickup question without a personal reference can instead select the public rule. Give the deadline and its stated consequence without adding a promise.
 - Corrected the private diagnostic tracer to clear the same state as the HTTP service. Use actual wire replies for all scoring. 40 focused tests passed including blocked subjects, denied fields, fallback to a general rule, practice and mutations.
+
+## Basket thresholds and settings
+
+- Use exactly one eligible shipping tier at the quoted spend. Check both endpoints, distinguish a waived charge from a missing row, and reject conflicting and scoped tiers. A threshold in the business settings can answer a question about the threshold. It cannot fill a gap in the tiers. Compare an explicit hypothetical spend to a public loyalty threshold without asserting rewards or account status. Keep the stated return and exchange windows separate.
+- Resolve matching currency codes and full names for the same currency. Require a single currency and decline unsupported conversions. 24 focused tests passed including 24 new PostgreSQL requests on exact endpoints, edited settings, conflicting bands and gaps.

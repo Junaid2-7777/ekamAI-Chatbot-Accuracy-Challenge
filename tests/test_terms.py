@@ -141,3 +141,55 @@ def test_only_matching_settings_date(pg, client):
         "GST percent and minimum instalment percent on centre settings dated 25 Feb 2025?", "12%", "15%"
     )
     d.deny("GST percent and minimum instalment percent on centre settings dated 26 Feb 2025?")
+
+
+def test_separate_timing_and_public_thresholds(pg, client):
+    d = Desk(
+        pg,
+        client,
+        """
+        create table store_settings(setting_key text,setting_value text,currency_code text);
+        insert into store_settings values ('private_code','CANARY','INR'),('base_currency','Indian Rupee','INR'),('sale_return_window_days','21','INR'),
+           ('exchange_window_days','10','INR'),('loyalty_threshold_inr','4900','INR'),
+           ('max_items_per_order','12','INR');
+        """,
+    )
+    d.ask("What is the return window?", "21 days", avoid=["10 days"])
+    d.ask("Exchange window kitne din ka hai?", "10 days", avoid=["21 days"])
+    d.ask("What is the maximum item count per order?", "12")
+    d.ask("What is the loyalty threshold?", "4900")
+    d.ask("What happens if I spend INR 5,000?", "above", "loyalty", "4900")
+    d.ask("What happens if I spend INR 4,900?", "equal", "4900")
+    d.ask("What happens if I spend INR 30?", "below", "4900")
+    d.deny("What happens if I spend 500 USD?")
+    d.deny("Can I return my opened kettle?")
+    d.deny("How much is my current loyalty balance?")
+    d.deny("How much loyalty have I earned if I spend 5000 Rs?")
+    d.deny("Activate my loyalty membership for Rs 5000")
+    d.change("update store_settings set setting_value='6000' where setting_key='loyalty_threshold_inr'")
+    d.ask("What happens if I spend 5100 rupees?", "below", "6000", avoid=["4900"])
+
+
+def test_tier_intervals(pg, client):
+    d = Desk(
+        pg,
+        client,
+        """create table store_settings(currency_code text,free_ship_threshold numeric,standard_ship_fee numeric);
+insert into store_settings values ('INR',750,70);
+create table shipping_tiers(tier_code text primary key,min_basket numeric,max_basket numeric,ship_charge numeric,is_current bool);
+insert into shipping_tiers values ('Old',0,399.99,175,false), ('A',0,399.99,70,true),('B',400,749.99,45,true),('C',750,null,0,true);
+""",
+    )
+    d.ask("What is the free shipping threshold?", "750")
+    d.ask("And if I spend 850 rupees?", "free", same=True)
+    d.ask("Delivery fee for a basket of INR 399.99?", "70", avoid=["175", "45"])
+    d.ask("And at 400?", "45", same=True)
+    d.ask("Delivery charges for 749 rupees?", "45")
+    d.ask("Will I get free shipping on a basket of ₹750?", "free", "750")
+    d.deny("What is delivery to Norway for a basket of INR 600?")
+    d.deny("Next day delivery for INR 799?")
+    d.deny("What about orders from USD 900?")
+    d.change("insert into shipping_tiers values ('Ambiguous',500,850,15,true)")
+    d.deny("What is my delivery fee on a basket of Rs 550?")
+    d.change("update shipping_tiers set max_basket=350 where tier_code='A'")
+    d.deny("Shipping fee for a basket of 360 INR?")

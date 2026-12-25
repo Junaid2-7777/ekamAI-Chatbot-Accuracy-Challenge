@@ -27,6 +27,7 @@ from support import (
     stockcells,
     subscriptions,
     terms,
+    thresholds,
     timetable,
     units,
 )
@@ -132,6 +133,8 @@ async def answer(conn, cat, req: Request) -> tuple[Reply, Frame]:
         and (hours := terms.hours(data, req))
     ):
         return hours
+    if fee := thresholds.tier(data, req):
+        return fee
     if limit := locations.daily_limit(data, req):
         return limit
     if stay := stays.answer(data, req):
