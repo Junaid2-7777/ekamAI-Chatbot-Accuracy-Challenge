@@ -2,7 +2,7 @@
 
 **Aim for a complete supported reply on every answerable turn, and a short referral when the evidence or authority runs out.** The largest opportunity is to recover answers that a cautious bot would miss without introducing false claims. In the [published scoring system](../docs/02-contract.md), changing one fabricated answer to a correct one is worth five points. Correcting an unnecessary referral is worth two.
 
-**Status on 25 December 2026.** The [research dossier](../docs/README.md) and this plan are complete. Implementation, provider preflight, deployment, actual scoring and entry are future work. The local experiments measured SQL behavior, language transformations and field retrieval. There is no chatbot score or winning-score forecast.
+**Build status.** See the [implementation decisions](10-build-log.md) for changes to the original plan. The [research dossier](../docs/README.md) documents the evidence behind it. Engineering targets and local scores do not predict the competition result.
 
 | Deadline or milestone | IST |
 |---|---|
