@@ -1,0 +1,334 @@
+"""Public offerings, including normalized and denormalized catalogs."""
+
+from dataclasses import dataclass
+
+from support.dialogue import Frame
+from support.evidence import Missing, money, number, one, qty, reply, require, text
+from support.language import Limit, Request, as_number, boundary
+from support.matching import Hit, Index
+from support.reader import Data, Row
+from support.structure import label
+
+
+@dataclass(eq=False, slots=True)
+class Offer:
+    rows: tuple[Row, ...]  # leaf first, then the actual parent(s)
+
+    def for_role(self, role: str) -> Row | None:
+        return next((row for row in self.rows if row.field(role)), None)
+
+    def get(self, role: str):
+        row = self.for_role(role)
+        return row.get(role) if row else None
+
+    def pick(self, *fields):
+        return next((r.pick(*fields) for r in self.rows if r.has(*fields)), None)
+
+    def active(self):
+        return all(r.active() for r in self.rows)
+
+    def names(self) -> list[str]:
+        names = []
+        for r in reversed(self.rows):
+            value = r.get("name")
+            if value is None and len(self.rows) == 1:
+                value = r.get("code") or r.get("category")
+            if value is not None and value not in names:
+                names.append(text(value))
+        return names
+
+    def describe(self, material=False):
+        values = self.names()
+        for attr in ("size", "colour", "material") if material else ("size", "colour"):
+            value = self.get(attr)
+            if value and str(value).casefold() not in " ".join(values).casefold():
+                values.append(text(value))
+        require(values)
+        return " ".join(values)
+
+    def price(self):
+        row = self.for_role("price") or self.for_role("original")
+        require(row)
+        return row.amount("price" if row.field("price") else "original")
+
+    def currency(self, data: Data):
+        return data.currency(*self.rows)
+
+
+def offerings(data: Data) -> list[Offer]:
+    rows = data.rows("offer")
+    parents = {
+        e.parent for e in data.edges if data.shapes[e.child].kind == "offer" and e.child != e.parent
+    }
+    result = []
+    for row in rows:
+        if row.oid in parents:
+            continue
+        chain = [row]
+        while len(chain) <= 4:
+            extra = [r for r in data.related(chain[-1], "offer") if r not in chain]
+            if not extra:
+                break
+            chain.append(one(extra))
+        require(len(chain) <= 5)
+        result.append(Offer(tuple(chain)))
+    return result
+
+
+def site_label(row: Row, city=True) -> str:
+    name = (
+        row.get("name")
+        or row.get("location")
+        or row.get("code")
+        or row.pick("lab", "branch_code", "store_code", "site_id", "branch_id")
+    )
+    s = text(name)
+    if city and (loc := row.get("city")) and str(loc).casefold() not in s.casefold():
+        s += f" ({text(loc)})"
+    return s
+
+
+def add_sites(index: Index, sites: list[Row]):
+    for i, r in enumerate(sites):
+        for v in (
+            r.get("name"),
+            r.get("location"),
+            r.get("code"),
+            r.pick("lab", "branch_code", "store_code"),
+        ):
+            index.add(i, "place", v)
+        index.add(i, "city", r.get("city"))
+        for k, v in r.fields.items():
+            if isinstance(v, bool) and k not in r.shape.candidates("enabled", "disabled"):
+                index.add(i, "feature", k.removeprefix("has_").removeprefix("is_").replace("_", " "))
+
+
+def add_offers(index: Index, offers: list[Offer]):
+    seen = set()
+    for i, o in enumerate(offers):
+        for r in o.rows:
+            for role in ("name", "code", "category", "brand", "size", "colour", "material"):
+                v = r.get(role)
+                if v is not None:
+                    index.add(i, "subject" if role == "name" else role, v)
+            for key in (
+                "flavour",
+                "flavor",
+                "style_name",
+                "model_name",
+                "capacity_label",
+                "grade",
+                "type_name",
+            ):
+                if key in r.fields:
+                    index.add(i, "extra", r.fields[key])
+            seen.add(r)
+
+
+@dataclass(slots=True)
+class Search:
+    db: Data
+    req: Request
+    offers: list[Offer]
+    sites: list[Row]
+    hits: dict[str, Hit]
+    frame: Frame
+    limit: Limit | None
+    count: int
+
+    @classmethod
+    def bind(cls, data: Data, req: Request):
+        offers = offerings(data)
+        sites = data.rows("site")
+        index = Index()
+        add_sites(index, sites)
+        add_offers(index, offers)
+        frame = req.frame("catalog", "list")
+        expand = req.has(
+            r"other (?:store\w*|branches|locations?|places?)|anywhere|where else|all (?:branches|stores)|aur kaha\w*|aur where"
+        )
+        hits, frame = index.search(req, frame, {"place", "city"} if expand else ())
+        limit = boundary(req.q)
+        if limit:
+            frame = frame.edit(comparison=limit.op, budget=limit.amount)
+        elif frame.get("budget") and not req.has("any price|no budget|regardless"):
+            limit = Limit(frame.get("comparison"), number(frame.get("budget")))
+        positions = set().union(*(hit.positions for hit in hits.values()))
+        count = 1
+        for i, word in enumerate(req.parts):
+            if i in positions or limit:
+                continue
+            value = as_number(word)
+            if value is not None and (
+                i == 0
+                or req.parts[i - 1] in {"for", "buy", "want", "need", "of", "get", "order", "total"}
+                or (
+                    i + 1 < len(req.parts)
+                    and req.parts[i + 1] in {"units", "pieces", "pcs", "of", "items", "x", "quantity"}
+                )
+            ):
+                require(1 <= value <= 100000 and value == int(value))
+                count = int(value)
+                frame = frame.edit(quantity=count)
+                break
+        if frame.get("quantity"):
+            count = int(frame.get("quantity"))
+        if expand:
+            frame = frame.switch("catalog", "stock")
+        return cls(data, req, offers, sites, hits, frame, limit, count)
+
+    @property
+    def subjects(self):
+        return self.hits.keys() - {"place", "city", "feature"}
+
+    def select(self, *, omit=(), eligible=True):
+        keys = self.subjects - set(omit)
+        return [
+            o
+            for i, o in enumerate(self.offers)
+            if all(i in self.hits[k].values for k in keys) and (not eligible or o.active())
+        ]
+
+    def places(self):
+        keys = self.hits.keys() & {"place", "city"}
+        return [r for i, r in enumerate(self.sites) if all(i in self.hits[k].values for k in keys)]
+
+    def ranked(self, choices: list[Offer]):
+        require(choices)
+        if self.limit or self.frame.operation in {"minimum", "maximum"}:
+            require(len({o.currency(self.db) for o in choices}) == 1)
+        if self.limit:
+            choices = [o for o in choices if self.limit.accepts(o.price())]
+        choices = sorted(choices, key=lambda o: (o.price(), o.describe()))
+        if choices and self.frame.operation in {"minimum", "maximum"}:
+            target = choices[-1 if self.frame.operation == "maximum" else 0].price()
+            choices = [o for o in choices if o.price() == target]
+        return choices
+
+    def card(self, o: Offer, *, details=False):
+        price = o.price()
+        unit = o.currency(self.db)
+        title = o.describe(material=self.frame.operation == "list" and bool(o.get("material")))
+        value = f"{title} costs {money(price, unit)}"
+        if self.count > 1:
+            return f"{title} costs {money(price, unit)} each. {self.count} × {money(price, unit)} = {money(price * self.count, unit)}"
+        if details and o.for_role("original"):
+            r = o.for_role("original")
+            original = r.amount("original")
+            require(r.currency("original") in {None, unit})
+            if original > price:
+                diff = original - price
+                percentage = qty(round(diff * 100 / original, 1))
+                value += f" (originally {money(original, unit)}, save {money(diff, unit)}, about {percentage}%)"
+            elif self.frame.operation == "discount":
+                require(original == price)
+                value += " (no discount)"
+        elif self.frame.operation == "discount":
+            raise Missing()
+        return value
+
+    def catalog(self):
+        require(self.subjects)
+        all_matches = self.select(eligible=False)
+        eligible = self.select()
+        if all_matches and not eligible:
+            categories = {o.get("category") for o in all_matches}
+            materials = {o.get("material") for o in all_matches}
+            names = sorted(set(" ".join(o.names()) for o in all_matches))
+            require(1 <= len(names) <= 5)
+            status = "currently unavailable"
+            if all(
+                any(str(r.get("state")).casefold() == "discontinued" for r in o.rows)
+                for o in all_matches
+            ):
+                status = "discontinued"
+            alternatives = sorted(
+                {
+                    " ".join(o.names())
+                    for o in self.offers
+                    if o.get("category") in categories and o.get("material") in materials and o.active()
+                }
+                - set(names)
+            )
+            result = f"{', '.join(names)} is {status}."
+            if (
+                alternatives
+                and len(alternatives) <= 5
+                and None not in materials
+                and None not in categories
+            ):
+                result += (
+                    f" Similar {text(next(iter(materials)))} options include {', '.join(alternatives)}."
+                )
+            return reply(result)
+        if not all_matches and "colour" in self.hits and len(self.subjects) > 1:
+            other = self.select(omit={"colour"})
+            require(other and all(o.get("colour") for o in other))
+            cards = [self.card(o) for o in self.ranked(other)]
+            require(cards)
+            return reply(
+                f"No matching option in {text(self.hits['colour'].utterance)}. " + ". ".join(cards)
+            )
+        require(eligible)
+        choices = self.ranked(eligible)
+        if not choices and self.limit:
+            return reply("None of the matching options meets that price limit.")
+        op = self.frame.operation
+        if op == "count":
+            return reply(f"There are {len(choices)} matching options.")
+        require(op in {"price", "total", "minimum", "maximum", "list", "discount", "stock"})
+        cards = [
+            self.card(o, details=op in {"price", "discount"} and len(choices) <= 5) for o in choices
+        ]
+        require(cards and len(set(cards)) == len(cards))
+        prefix = {"minimum": "Lowest price. ", "maximum": "Highest price. "}.get(op, "")
+        return reply(prefix + ". ".join(cards))
+
+    def locations(self):
+        places = self.places()
+        require(places)
+        op = self.frame.operation
+        require(
+            self.hits.keys() & {"city", "place", "feature"}
+            or self.req.has(
+                "stores?|branches|locations?|outlets?|office|shop|counter|desks?|where|open|closes?"
+            )
+        )
+        if "feature" in self.hits:
+            feature = self.hits["feature"].utterance
+
+            def feature_on(row):
+                for field, value in row.fields.items():
+                    if label(feature) == field.removeprefix("has_").removeprefix("is_") and isinstance(
+                        value, bool
+                    ):
+                        return value
+                raise Missing()
+
+            places = [r for r in places if feature_on(r)]
+            if not places:
+                return reply(f"No matching location offers {text(feature)}.")
+        if op == "hours":
+            output = []
+            for r in places:
+                from support.evidence import clock
+
+                line = f"{site_label(r)} opens at {clock(r.get('open'))} and closes at {clock(r.get('close'))}"
+                off = r.get("off")
+                if off and str(off).casefold() not in {"none", "na", "n/a", "never", "-"}:
+                    line += f", closed on {text(off)}"
+                output.append(line)
+            return reply(". ".join(sorted(output)))
+        if op == "phone":
+            r = one(places)
+            number_ = r.pick(
+                "public_extension",
+                "extension",
+                "public_phone",
+                "support_phone",
+                "business_phone",
+                "public_contact",
+            )
+            return reply(f"{site_label(r)} can be reached at {text(number_)}")
+        require(op in {"list", "count", "stock"})
+        return reply("Yes. " + ", ".join(sorted(site_label(r) for r in places)))

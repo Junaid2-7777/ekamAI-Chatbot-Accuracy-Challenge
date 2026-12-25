@@ -16,3 +16,12 @@ def practice(pg):
         pytest.skip("Private practice ZIP is not installed")
     db = pg.database()
     return db, load(db)
+
+
+@pytest.fixture(scope="session")
+def live(pg):
+    from evaluation.http import server
+
+    with server(pg.port) as app:
+        yield app
+        assert not app.log.read_bytes(), "Runtime emitted output"
