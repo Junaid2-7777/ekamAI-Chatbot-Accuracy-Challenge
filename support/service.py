@@ -5,6 +5,7 @@ from support import (
     allowances,
     assets,
     attributes,
+    benefits,
     capacity,
     comparison,
     dispatch,
@@ -39,6 +40,9 @@ from support.stock import availability, shop_offers
 async def answer(conn, cat, req: Request) -> tuple[Reply, Frame]:
     data = Data(cat)
     refs = references(req)
+    if not refs and benefits.requested(req):
+        await data.public(conn, offers=False)
+        return benefits.match(data, req), Frame("policy", "discount")
     if not refs and (roles := terms.requested(req)):
         await data.load(conn, [Projection(s) for s in data.shapes.values() if s.kind == "setting"])
         if found := terms.answer(data, roles, req):

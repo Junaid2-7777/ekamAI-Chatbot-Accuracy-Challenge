@@ -83,7 +83,7 @@ _WEAK = {
     "allowed",
     "show",
 }
-_SCOPE = {
+SCOPED_FIELDS = {
     "branch_id",
     "service_id",
     "site_id",
@@ -113,7 +113,7 @@ def concepts(value: str):
 def _allowed(row: Row):
     return not any(
         str(row.fields[k]).strip().casefold() not in {"*", "all", "global", "any", "everyone", "general"}
-        for k in row.fields.keys() & _SCOPE
+        for k in row.fields.keys() & SCOPED_FIELDS
     )
 
 
@@ -178,6 +178,11 @@ def _threshold(req: Request, clause: str):
     if delta is None:
         return ""
     body = " ".join(tokens(clause, language=True))
+    free_window = bool(
+        re.search(r"\b(?:free cancellation|cancelled free of charge|without penalty) up to\b", body)
+    )
+    if free_window and not req.has("refund|pay|deposit|advance"):
+        body = body.replace("up to ", "at least ")
     match = re.search(
         r"\b(at least |more than |minimum of |no less than |must be made |minimum )?(\w+) (hour|day|min) (?:before|prior|ahead)\b",
         body,
@@ -214,6 +219,8 @@ def _threshold(req: Request, clause: str):
     mins = {"day": 1440, "hour": 60, "min": 1}
     v = delta * mins[hours[2]]
     c = threshold * mins[match[3]]
+    if free_window:
+        return "That meets the free cancellation cutoff. " if v > c else ""
     meets = v > c if match[1].strip() == "more than" else v >= c
     if (
         re.search(r"\bfull refund", body)
@@ -254,7 +261,7 @@ def prioritized(req: Request):
     ):
         return True
     return req.has(
-        r"polic\w*|rules?|terms?|conditions?|mandatory|allowed|prohibited|are .* permitted|restrictions?|documents?|(?:what|which) (?:happens|fees?|charges?|proof)|can i (?:bring|carry)|(?:minimum|maximum) (?:weight|charge) (?:for|accepted|allowed)|how long can|what if|eligibility criteria|procedur\w*|which circumstances|is it necessary"
+        r"extra bed|polic\w*|rules?|terms?|conditions?|mandatory|allowed|prohibited|are .* permitted|restrictions?|documents?|(?:what|which) (?:happens|fees?|charges?|proof)|can i (?:bring|carry)|(?:minimum|maximum) (?:weight|charge) (?:for|accepted|allowed)|how long can|what if|eligibility criteria|procedur\w*|which circumstances|is it necessary"
     ) or req.operation in {"refund", "cancel", "return"}
 
 
@@ -475,6 +482,34 @@ def candidate(data: Data, req: Request):
         "time (?:is )?left|hours? left|time remaining|how much.*(?:back|receive|in my|will i get)"
     ) and req.has(r"refund\w*|cancel\w*"):
         raise Missing()
+    if (
+        "cancel" in keys
+        and req.has("terms?|conditions?|shart|what happens|refund|advance payment")
+        and req.has("advance payment|deposit|booking fee|without penalty")
+    ):
+        # A forfeit clause alone omits the corresponding fee-free window.
+        winners = [
+            x
+            for x in matches
+            if "cancel" in x.heading
+            and re.search(
+                r"\b(free|penalt\w*|forfeit\w*|hours?|days?|advance|deposit|refun\w*)\b",
+                policy.clause_text(x.row),
+                re.I,
+            )
+        ] or winners
+    if "warranty" in keys and req.has("polic\\w*|rules?|terms?|coverage|conditions?|exclusions?"):
+        # Include common exclusions beside a more specific product term.
+        winners.extend(
+            x
+            for x in matches
+            if x not in winners
+            and re.match(
+                r"^(?:the |all |our |standard )?warrant(?:y|ies) (?:exclud\w*|does not cover|will not cover|do not cover|is void|are void)",
+                policy.clause_text(x.row),
+                re.I,
+            )
+        )
     if not explicit and len(winners) != 1:
         return None
     # A general question may need the exception as much as the headline.

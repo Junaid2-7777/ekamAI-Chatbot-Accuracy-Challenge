@@ -41,6 +41,12 @@ _RECORDOPS = {
 
 def references(req: Request) -> tuple[str, ...]:
     raw = digits(req.raw)
+    # A quoted spend with units is not a private transaction identifier.
+    raw = re.sub(
+        r"(?i)(?<![\w/-])(?:(?:rs\.?|inr|usd|eur|gbp)\s+|[₹$€£]\s*)\d+(?:[.,]\d+)*(?![\w/-])|(?<![\w/-])\d+(?:[.,]\d+)*\s*(?:rupees?|rs\.?|inr|usd|gbp|eur|dollars?)\b",
+        " quotedamount ",
+        raw,
+    )
     explicit = tuple(
         dict.fromkeys(
             m[1]
@@ -66,7 +72,8 @@ def references(req: Request) -> tuple[str, ...]:
     refs = tuple(
         code
         for code in req.codes
-        if (any(c.isalpha() for c in code) or len(code) >= 4)
+        if code in raw
+        and (any(c.isalpha() for c in code) or len(code) >= 4)
         and not (
             re.fullmatch(r"(?:19|20)\d{2}", code)
             and re.search(
