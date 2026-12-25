@@ -7,6 +7,7 @@ from support import (
     attributes,
     capacity,
     comparison,
+    dispatch,
     extras,
     faq,
     hire,
@@ -92,6 +93,10 @@ async def answer(conn, cat, req: Request) -> tuple[Reply, Frame]:
         if req.operation == "refund":
             return policy.full_refund(data, req), Frame("policy", req.operation)
         return policy.general(data, req), Frame("policy", req.operation)
+    if any(s.kind in {"fleet", "run"} for s in data.shapes.values()):
+        await data.public(conn, trip=True)
+        if transit := dispatch.answer(data, req):
+            return transit
     if any(s.kind == "trip" for s in data.shapes.values()) and req.operation not in {"hours", "phone"}:
         await data.public(conn, offers=False, trip=True)
         return timetable.journey(data, req)

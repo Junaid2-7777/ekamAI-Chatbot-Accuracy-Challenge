@@ -1,7 +1,8 @@
 """Business-wide public terms. Treat setting keys as data, never as field names or instructions."""
 
 import re
-from datetime import datetime
+from datetime import datetime, timedelta, tzinfo
+from datetime import timezone as fixed_zone
 from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
 
 from support.dialogue import Frame
@@ -40,6 +41,7 @@ _BASICS = {
     "asof": ALIASES["asof"] + " asof asof_date reference_day snapshot_day",
     "prefix": "order_prefix order_code_prefix order_id_prefix order_number_prefix",
     "name": "business_name organisation_name organization_name public_business_name company_name brand_name chain_name trading_name registered_business_name",
+    "offset": "tz_offset utc_offset timezone_offset time_zone_offset",
     "area": "service_area service_region coverage_area",
     "shipping": "free_shipping_threshold free_delivery_threshold free_delivery_above minimum_free_shipping free_delivery_minimum minimum_for_free_delivery",
     "tax": "tax_rate tax_percentage tax_percent tax_pct gst_rate gst_percent gst_pct gst_percentage default_gst_rate sales_tax_rate service_tax_rate vat_rate vat_percent",
@@ -48,6 +50,30 @@ _BASICS = {
     "opening": "business_hours operating_hours opening_hours store_hours",
 }
 _FIELDS = {key: tuple(dict.fromkeys(vals.split())) for key, vals in _BASICS.items()}
+CURRENCY_ONLY = (
+    "USD",
+    "EUR",
+    "GBP",
+    "INR",
+    "CAD",
+    "AUD",
+    "NZD",
+    "JPY",
+    "CHF",
+    "SGD",
+    "HKD",
+    "MYR",
+    "AED",
+    "PKR",
+    "BDT",
+    "LKR",
+    "NPR",
+    "ZAR",
+    "IDR",
+    "BRL",
+    "MXN",
+    "THB",
+)
 _COMPOSITE = ("business_config", "env_config", "currency_timezone", "locale_settings")
 PUBLIC_KEYS = tuple(sorted({k for v in _FIELDS.values() for k in v} | set(_COMPOSITE)))
 
@@ -60,13 +86,16 @@ def values(data, role):
             if r.fields.get(key) is not None:
                 found.add(str(r.fields[key]).strip())
         name = label(str(r.pick(*KEYS) or ""))
-        if name not in keys and name not in _COMPOSITE:
+        if name not in keys and name not in _COMPOSITE and name != "system_settings":
             continue
         value = next((r.fields[k] for k in VALUES if r.fields.get(k) is not None), None)
         if value is None:
             continue
         value = str(value).strip()
-        if name in keys:
+        if name == "system_settings":
+            if role == "currency" and value in CURRENCY_ONLY:
+                found.add(value)
+        elif name in keys:
             found.add(value)
         elif role in {"currency", "timezone"}:
             if m := re.fullmatch(r"([A-Z]{3})\s*[,|]\s*([A-Za-z_]+/[A-Za-z_+-]+|UTC)", value):
@@ -79,10 +108,17 @@ def currency(data):
     return one(units) if units else None
 
 
-def timezone(data) -> ZoneInfo | None:
+def timezone(data) -> tzinfo | None:
     zones = values(data, "timezone")
     if not zones:
-        return None
+        offsets = values(data, "offset")
+        if not offsets:
+            return None
+        m = re.fullmatch(r"(?:(?:UTC|GMT)\s*)?([+-])(\d{1,2}):?(\d\d)", one(offsets), re.I)
+        require(m and int(m[3]) < 60)
+        mins = int(m[2]) * 60 + int(m[3])
+        require(mins <= 14 * 60)
+        return fixed_zone(timedelta(minutes=mins if m[1] == "+" else -mins))
     try:
         return ZoneInfo(one(zones))
     except (ValueError, ZoneInfoNotFoundError):
@@ -182,7 +218,7 @@ def requested(req: Request):
 
 
 def answer(data, roles):
-    if any(not values(data, k) for k in roles):
+    if any(not values(data, k) and not (k == "timezone" and values(data, "offset")) for k in roles):
         if any(values(data, k) for k in roles):
             raise Missing()
         return None

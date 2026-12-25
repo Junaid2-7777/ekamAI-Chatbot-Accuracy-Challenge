@@ -80,7 +80,7 @@ def references(req: Request) -> tuple[str, ...]:
     )
     if (
         req.has(
-            r"batch|product|course|sku|service|plan|tour|workshop|departure|item|model|show|class|route|option|movie"
+            r"batch|product|course|sku|service|plan|tour|workshop|departure|item|model|show|class|route|option|movie|bus|vehicle|trip|fleet"
         )
         and req.prior.topic != "record"
         and not req.has(

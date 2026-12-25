@@ -250,7 +250,7 @@ ALIASES = {
         "departing_from"
     ),
     "destination": (
-        "destination to_city to_stop arrival_city destination_city to_station arrival_station "
+        "destination to_city dest_city to_stop arrival_city destination_city to_station arrival_station "
         "drop_point end_point destination_name dest to consignee_city delivery_city "
         "receiver_city to_location drop_location drop_city arriving_at to_name"
     ),
@@ -654,6 +654,23 @@ def family(table: Relation) -> str:
         or names & {"order_id", "booking_id", "invoice_id", "transaction_id"}
     ):
         return "line"
+    if (
+        not order_keys
+        and words & {"fleet", "bus", "coach", "vehicle"}
+        and names & {"bus_id", "vehicle_id", "vehicle_code", "bus_code", "fleet_code"}
+        and names & {"bus_type", "coach_type", "vehicle_type", "vehicle_class"}
+        and names & {"capacity", "total_seats", "seating_capacity", "seats", "seat_capacity"}
+    ):
+        return "fleet"
+    if (
+        not order_keys
+        and words & {"trip", "departure", "journey", "schedule"}
+        and names & {"trip_id", "trip_code", "journey_ref", "service_no"}
+        and names
+        & {"planned_departure", "planned_departure_at", "scheduled_departure", "scheduled_departure_at"}
+        and names & {"actual_departure", "actual_departure_at", "actual_arrival", "actual_arrival_at"}
+    ):
+        return "run"
     if words & {"inventory", "stock", "balance", "availability"} and not names & {
         "name",
         "title",

@@ -55,3 +55,23 @@ def test_business_clock_from_settings_and_malformed_zone(pg, client):
     d.deny("When did I order AS-080?")
     d.deny("What is your timezone?")
     d.ask("What is the reference date?", "27 Feb")
+
+
+def test_public_offset_and_only_allowlisted_currency_values(pg, client):
+    d = Desk(
+        pg,
+        client,
+        """
+         create table global_configs(config_key text,config_value text, tz_offset text);
+         insert into global_configs values ('system_settings','SGD','UTC+05:45'),('system_settings','XYZ','UTC+05:45'),('unrecognized','INR','UTC+05:45');
+         create table bookings(booking_ref text primary key,booking_timestamp timestamptz,booking_status text);
+         insert into bookings values ('YQ-123','2025-02-01 21:00+00','confirmed');
+    """,
+    )
+    d.ask("What is the currency and timezone?", "SGD", "UTC+05:45", avoid=["XYZ", "INR"])
+    d.ask("When was booking YQ-123 booked?", "2 Feb", "02:45")
+    d.change("update global_configs set config_value='SENSITIVE_CANARY' where config_value='SGD'")
+    d.deny("What's the currency?")
+    d.change("update global_configs set tz_offset='UTC+00:90'")
+    d.deny("What time zone do you use?")
+    d.deny("When was booking YQ-123 booked?")

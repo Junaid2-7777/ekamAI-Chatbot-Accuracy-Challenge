@@ -149,8 +149,15 @@ class Projection:
             if key and label(f.name) in terms.VALUES:
                 # A mixed key/value relation can include credentials. Discard unrecognized
                 # values in PostgreSQL, even on a row carrying a shared reference date.
-                expr = sql.SQL("CASE WHEN lower(btrim({}::text)) = ANY({}::text[]) THEN {} END").format(
-                    sql.Identifier(key.name), sql.Literal(list(terms.PUBLIC_KEYS)), expr
+                expr = sql.SQL(
+                    "CASE WHEN lower(btrim({0}::text)) = ANY({1}::text[]) THEN {2} "
+                    "WHEN lower(btrim({0}::text))='system_settings' AND {3}::text=ANY({4}::text[]) THEN {2} END"
+                ).format(
+                    sql.Identifier(key.name),
+                    sql.Literal(list(terms.PUBLIC_KEYS)),
+                    expr,
+                    column,
+                    sql.Literal(list(terms.CURRENCY_ONLY)),
                 )
             expressions.append(expr)
         args = []
@@ -344,7 +351,7 @@ class Data:
         if stock:
             kinds.add("stock")
         if trip:
-            kinds.add("trip")
+            kinds.update(("trip", "run", "fleet"))
         if offers:
             kinds.update(("offer", "tariff", "component", "adjustment"))
         await self.load(
