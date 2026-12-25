@@ -1,25 +1,42 @@
-"""Turn coordinator. Only a validated answer can publish changed user constraints."""
+"""Turn coordinator. Only validated facts or explicit user constraints can affect follow-ups."""
 
+from support import policy
 from support.contracts import REFER, Reply
 from support.dialogue import EMPTY, Frame
 from support.evidence import Missing
 from support.language import Request, blocked, parse
 from support.market import Search
 from support.reader import Data
+from support.records import Purchase, references
 from support.sources import Registry, Session, Source
 from support.stock import availability
 
 
 async def answer(conn, cat, req: Request) -> tuple[Reply, Frame]:
     data = Data(cat)
-    if req.operation in {"custom", "launch", "delivery_time"}:
-        raise Missing()
+    refs = references(req)
+    if refs and any(s.kind == "order" for s in data.shapes.values()):
+        order = await Purchase.bind(conn, data, req, refs)
+        await data.public(
+            conn, offers=order.frame.operation in {"contents", "warranty", "return", "assembly"}
+        )
+        return await order.resolve(conn), order.frame
+    if req.operation in {"custom", "launch", "delivery_time", "return", "refund", "cancel"}:
+        await data.public(conn, offers=False)
+        return policy.general(data, req), Frame("policy", req.operation)
     stock = req.operation == "stock" or req.prior.operation == "stock"
     await data.public(conn, stock=stock)
     search = Search.bind(data, req)
+    op = search.frame.operation
+    if op in {"delivery_fee", "emi", "assembly"} and search.subjects:
+        return policy.priced_policy(search), search.frame
+    if op == "warranty" and search.subjects:
+        return policy.warranty_list(search), search.frame
     if not search.subjects:
+        if op in {"warranty", "emi", "delivery_fee", "assembly"}:
+            return policy.general(data, req), Frame("policy", op)
         return search.locations(), search.frame
-    if search.frame.operation == "stock":
+    if op == "stock":
         return availability(search), search.frame
     return search.catalog(), search.frame
 

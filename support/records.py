@@ -1,0 +1,258 @@
+"""Private reference convention for fictional non-contact transaction facts only."""
+
+import re
+from dataclasses import dataclass
+from datetime import datetime
+
+from support import policy
+from support.dialogue import Frame
+from support.evidence import Missing, date_label, money, number, one, qty, reply, require, text
+from support.language import Request, digits, tokens
+from support.market import Offer, site_label
+from support.reader import Data, Row
+from support.structure import label, stem
+
+_NOUN = r"order|booking|reservation|purchase|ticket|tracking|parcel|shipment|member(?:ship)?|subscription|contract|job|appointment|invoice|receipt|loan|consignment|rental|repair|transaction|ref(?:erence)?"
+_CODE = re.compile(
+    rf"\b(?:{_NOUN})\s*(?:ref(?:erence)?|no\.?|id|number|code)?\s*[#:=-]?\s*((?=[\w/-]*\d)[\w/-]+)\b",
+    re.I,
+)
+_RECORDOPS = {"status", "paid", "contents", "cancel", "return", "refund", "warranty", "renewal"}
+
+
+def references(req: Request) -> tuple[str, ...]:
+    explicit = tuple(dict.fromkeys(_CODE.findall(digits(req.raw))))
+    if explicit:
+        return explicit
+    refs = tuple(code for code in req.codes if any(c.isalpha() for c in code) or len(code) >= 4)
+    if refs and (
+        req.operation in _RECORDOPS
+        or req.has(_NOUN)
+        or req.prior.topic == "record"
+        or req.has(r"my|mera|meri|detail\w*|last paid|how many seat")
+    ):
+        return refs
+    if (
+        req.prior.topic == "record"
+        and req.prior.get("ref")
+        and (req.short or req.operation in _RECORDOPS or req.has(_NOUN))
+    ):
+        return (req.prior.get("ref"),)
+    return ()
+
+
+def _render_date(data: Data, raw):
+    s = str(raw)
+    if len(s) <= 10:
+        return date_label(raw)
+    dt = datetime.fromisoformat(s)
+    tz = policy.timezone(data)
+    if dt.tzinfo and tz:
+        dt = dt.astimezone(tz)
+    return f"{date_label(dt)} at {dt:%H:%M} {dt.tzname() or ''}".strip()
+
+
+def _record_name(record: Row):
+    names = set(label(record.shape.relation.name).split("_"))
+    for name in names:
+        if re.fullmatch(_NOUN, stem(name)):
+            return stem(name).capitalize()
+    return "Reference"
+
+
+@dataclass(slots=True)
+class Purchase:
+    data: Data
+    req: Request
+    header: Row
+    frame: Frame
+
+    @classmethod
+    async def bind(cls, conn, data: Data, req: Request, refs: tuple[str, ...]):
+        ref = one(refs)
+        await data.records(conn, refs)
+        choices = data.rows("order")
+        require(choices)
+        frame = req.frame("record", "status")
+        if req.prior.get("ref") and ref != req.prior.get("ref"):
+            frame = Frame("record", req.operation or req.prior.operation or "status")
+        frame = frame.edit(ref=ref)
+        location = frame.get("place")
+        words = set(req.parts)
+        for row in choices:
+            place = row.get("location") or row.get("city") or row.pick("branch_code", "region_code")
+            if place and str(place).casefold() in words:
+                location = str(next(w for w in req.parts if w == str(place).casefold()))
+        if location:
+            choices = [
+                r
+                for r in choices
+                if str(
+                    r.get("location") or r.get("city") or r.pick("branch_code", "region_code")
+                ).casefold()
+                == location
+            ]
+            frame = frame.edit(place=location)
+        header = one(choices)
+        require(any(str(header.fields[k]) == ref for k in header.shape.candidates("reference")))
+        # A composite scope with no specified second coordinate is not an entitlement.
+        if len(header.shape.relation.pk) > 1:
+            require(location and len(header.shape.relation.pk) == 2)
+        return cls(data, req, header, frame)
+
+    @property
+    def title(self):
+        return f"{_record_name(self.header)} {text(self.frame.get('ref'))}"
+
+    def status(self):
+        header = self.header
+        state = text(header.get("state"))
+        delivered = header.get("delivered")
+        promised = header.get("promised")
+        shipped = header.get("shipped")
+        lower = state.casefold()
+        if delivered:
+            require(
+                lower not in {"pending", "processing", "placed", "cancelled", "unshipped", "shipped"}
+            )
+        if lower in {"processing", "placed", "pending", "unshipped"}:
+            require(not shipped)
+        parts = [f"{self.title} is {state.replace('_', ' ')}"]
+        if sites := self.data.related(header, "site"):
+            parts[0] += f" at {site_label(one(sites))}"
+        if delivered:
+            parts.append(f"Delivered on {_render_date(self.data, delivered)}")
+        elif shipped:
+            parts.append(f"Dispatched on {_render_date(self.data, shipped)}")
+        if promised and (
+            not delivered or self.req.has("promise\\w*|estimate\\w*|on time|late|expected")
+        ):
+            parts.append(f"The promised delivery date was {_render_date(self.data, promised)}")
+        if not delivered and promised and header.field("delivered"):
+            parts.append("No delivery is recorded")
+        if self.req.has("when|date|kab|eta"):
+            require(delivered or promised or shipped)
+        return reply(". ".join(parts))
+
+    def lines(self):
+        return self.data.related(self.header, "line", parents=False)
+
+    def line_offer(self, line: Row):
+        row = one(self.data.related(line, "offer"))
+        chain = [row]
+        while len(chain) <= 4:
+            parents = self.data.related(chain[-1], "offer")
+            if not parents:
+                return Offer(tuple(chain))
+            chain.append(one(parents))
+        raise Missing()
+
+    def purchased(self) -> Offer:
+        matches = [self.line_offer(r) for r in self.lines()]
+        if len(matches) == 1:
+            return matches[0]
+        words = set(tokens(self.req.raw))
+        scores = [len(set(tokens(o.describe())) & words) for o in matches]
+        require(scores and max(scores) > 0)
+        return one(o for o, s in zip(matches, scores, strict=True) if s == max(scores))
+
+    def contents(self):
+        parts = []
+        units = set()
+        subtotal = number(0)
+        for line in self.lines():
+            if line.pick("item_name", "product_name", "service_name"):
+                description = text(line.pick("item_name", "product_name", "service_name"))
+            else:
+                description = self.line_offer(line).describe()
+            count = number(line.get("quantity"))
+            require(count > 0)
+            if line.has(
+                "unit_price",
+                "price_paid",
+                "historic_price",
+                "price_each",
+                "unit_price_paise",
+                "unit_price_inr",
+            ):
+                amount = number(
+                    line.pick(
+                        "unit_price",
+                        "price_paid",
+                        "historic_price",
+                        "price_each",
+                        "unit_price_paise",
+                        "unit_price_inr",
+                    )
+                )
+                if line.has("unit_price_paise"):
+                    amount /= 100
+                currency = self.data.currency(line, self.header)
+                units.add(currency)
+                parts.append(f"{qty(count)} × {description} at {money(amount, currency)} each")
+                subtotal += count * amount
+            else:
+                require(not self.req.has("price|total|how much|paid|cost"))
+                parts.append(f"{qty(count)} × {description}")
+        require(parts and len(units) <= 1)
+        result = f"{self.title} includes " + ", ".join(sorted(parts)) + "."
+        if self.header.field("total") and self.header.get("total") is not None:
+            total = self.header.amount("total")
+            unit = self.data.currency(self.header, role="total")
+            require(not units or unit in units)
+            result += f" The recorded total is {money(total, unit)}."
+        elif self.req.has(r"total|subtotal"):
+            result += f" The item subtotal is {money(subtotal, one(units))}."
+        return reply(result)
+
+    def latest_payment(self):
+        records = self.data.related(self.header, "event", parents=False)
+        matches = []
+        for r in records:
+            if str(r.get("state")).lower() not in {
+                "successful",
+                "paid",
+                "success",
+                "settled",
+                "completed",
+                "captured",
+            }:
+                continue
+            at = r.get("paid_time")
+            require(at)
+            matches.append((datetime.fromisoformat(str(at)), r))
+        require(matches)
+        when = max(t for t, _ in matches)
+        row = one(r for t, r in matches if t == when)
+        amount = row.amount("paid")
+        return reply(
+            f"The last successful payment on {self.title} was {money(amount, self.data.currency(row, role='paid'))} on {_render_date(self.data, row.get('paid_time'))}."
+        )
+
+    async def resolve(self, conn):
+        op = self.frame.operation
+        if self.req.has("seats?|places") and self.header.field("capacity"):
+            return reply(f"{self.title} has {qty(self.header.get('capacity'))} seats.")
+        if op in {"contents", "warranty", "return", "assembly"}:
+            await self.data.children(conn, [self.header], "line")
+        if op == "contents":
+            return self.contents()
+        if op == "warranty":
+            return policy.warranty_order(self.data, self.header, self.purchased(), self.title)
+        if op == "return":
+            return policy.returns(self.data, self.header, self.purchased(), self.title)
+        if op == "cancel":
+            return policy.cancellation(self.data, self.header)
+        if op == "paid":
+            await self.data.children(conn, [self.header], "event")
+            return self.latest_payment()
+        if op == "renewal":
+            return reply(
+                f"The renewal date for {self.title} is {_render_date(self.data, self.header.get('renewal'))}."
+            )
+        if op in {"price", "total"}:
+            unit = self.data.currency(self.header, role="total")
+            return reply(f"The total for {self.title} is {money(self.header.amount('total'), unit)}.")
+        if op == "status":
+            return self.status()
+        raise Missing()

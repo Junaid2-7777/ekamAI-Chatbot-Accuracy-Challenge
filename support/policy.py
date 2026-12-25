@@ -1,0 +1,354 @@
+"""Read applicable public rules and evaluate a narrow set of explicit conditions.
+
+Use the full bounded rule for procedural answers. Numeric decisions require a matching
+predicate, a known unit and every decisive local operand.
+"""
+
+import re
+from datetime import UTC, date, datetime, timedelta
+from decimal import Decimal
+from zoneinfo import ZoneInfo
+
+from dateutil.relativedelta import relativedelta
+
+from support.evidence import Missing, date_label, day, money, number, one, reply, require, text
+from support.language import Request, as_number, noun, tokens
+from support.market import Offer, Search
+from support.reader import Data, Row
+
+_TOPICS = {
+    "refund": r"refund\w*|money back",
+    "cancel": r"cancel\w*",
+    "return": r"returns?|exchanges?",
+    "warranty": r"warrant\w*|guarantee\w*",
+    "delivery_fee": r"(?:shipping|delivery|courier)(?:\s+(?:fee|charge|price|cost)\w*)?",
+    "delivery_time": r"(?:shipping|delivery|courier)(?:\s+(?:time|speed|timing|duration)\w*)?",
+    "emi": r"emi|instal+ments?|financing",
+    "assembly": r"assembly|install\w*|setup",
+    "custom": r"custom\w*|bespoke|made to order",
+    "reschedule": r"reschedul\w*|date change",
+    "launch": r"launch\w*|releas\w*",
+    "deposit": r"deposit\w*",
+    "change": r"change\w*|modification\w*|swap\w*",
+}
+_AMOUNT = r"(?:rs\.?|inr|₹|USD|\$|EUR|€|GBP|£)\s*([\d][\d,]*(?:\.\d+)?)"
+_NUM = r"(\d+|one|two|three|four|five|six|seven|eight|nine|ten|eleven|twelve)"
+
+
+def reference(data: Data) -> datetime | date | None:
+    clocks = {r.get("asof") for r in data.rows("setting") if r.get("asof")}
+    if not clocks:
+        return None
+    raw = one(clocks)
+    return datetime.fromisoformat(raw) if len(raw) > 10 else day(raw)
+
+
+def timezone(data: Data) -> ZoneInfo | None:
+    zones = {r.get("timezone") for r in data.rows("setting") if r.get("timezone")}
+    return ZoneInfo(one(zones)) if zones else None
+
+
+def local_date(data: Data, value) -> date:
+    require(value)
+    if len(str(value)) <= 10:
+        return day(value)
+    dt = datetime.fromisoformat(str(value))
+    if dt.tzinfo:
+        tz = timezone(data)
+        require(tz)
+        dt = dt.astimezone(tz)
+    return dt.date()
+
+
+def current_rule(data: Data, row: Row):
+    if not row.active():
+        return False
+    start = row.pick("valid_from", "effective_from", "starts_on", "effective_date", "applies_from")
+    end = row.pick("valid_until", "effective_until", "expires_on", "valid_to", "effective_to")
+    if not start and not end:
+        return True
+    today = reference(data)
+    require(today)
+    return (not start or day(start) <= day(today)) and (not end or day(today) <= day(end))
+
+
+def rules(data: Data, topic: str, *, required=True, context: tuple[Row, ...] = ()) -> list[str]:
+    result = []
+    pattern = _TOPICS.get(topic)
+    require(pattern)
+    for r in data.rows("rule"):
+        heading = " ".join(tokens(str(r.get("heading") or "")))
+        body = r.get("body")
+        if not re.search(rf"\b(?:{pattern})\b", heading or str(body), re.I):
+            continue
+        if not current_rule(data, r):
+            continue
+        scopes = {
+            "branch_id",
+            "site_id",
+            "store_id",
+            "product_id",
+            "variant_id",
+            "service_id",
+            "plan_id",
+            "branch",
+            "region",
+            "channel",
+            "tier",
+            "membership_type",
+            "customer_type",
+            "product_type",
+            "product_category",
+            "location_id",
+        }
+        applicable = True
+        for k in scopes.intersection(r.fields):
+            if str(r.fields[k]).casefold() in {"all", "any", "*", "global", "none", "general"}:
+                continue
+            evidence = [x.fields[k] for x in context if k in x.fields]
+            require(evidence)
+            if r.fields[k] not in evidence:
+                applicable = False
+        if not applicable:
+            continue
+        clause = text(body, 750)
+        if topic == "delivery_time" and not re.search(
+            r"\b(days?|hours?|weeks?|minutes?|eta|same.day)\b", clause, re.I
+        ):
+            continue
+        if topic == "delivery_fee" and not re.search(
+            r"free|charge|fee|cost|₹|rs\b|price|\d+\s*per", clause, re.I
+        ):
+            continue
+        if clause not in result:
+            result.append(clause)
+    if required:
+        require(result)
+    return result
+
+
+def general(data: Data, req: Request):
+    require(req.operation in _TOPICS)
+    require(not req.codes or req.has(r"polic\w*|terms?|rules?"))
+    rule = one(rules(data, req.operation))
+    if req.operation in {"launch", "custom", "delivery_time"}:
+        # General rules are not evidence for a model, a requested size or a specific route.
+        require(
+            req.has(
+                "policy|rules?|how long does (?:shipping|delivery) take|do you (?:offer|make) custom"
+            )
+            and not req.has("to|in|for|version")
+        )
+    if req.operation == "refund" and req.has("approved?|status|got|received"):
+        raise Missing()
+    return reply(rule)
+
+
+def _amount(raw: str) -> Decimal:
+    v = as_number(raw.rstrip(".,"))
+    require(v is not None)
+    return v
+
+
+def _guard(clause: str, amount: Decimal) -> tuple[bool, str, Decimal]:
+    for pattern, op, word in (
+        (rf"{_AMOUNT}\s*(?:or more|and above|or above|\+)", "ge", "at least"),
+        (rf"(?:at least|minimum(?: of)?|no less than)\s*{_AMOUNT}", "ge", "at least"),
+        (rf"(?:over|above|more than|exceeding|greater than)\s*{_AMOUNT}", "gt", "over"),
+        (rf"(?:up to|at most|not exceeding)\s*{_AMOUNT}", "le", "up to"),
+        (rf"(?:below|under|less than)\s*{_AMOUNT}", "lt", "below"),
+    ):
+        if m := re.search(pattern, clause, re.I):
+            limit = _amount(m[1])
+            return (
+                {
+                    "ge": amount >= limit,
+                    "gt": amount > limit,
+                    "le": amount <= limit,
+                    "lt": amount < limit,
+                }[op],
+                word,
+                limit,
+            )
+    raise Missing()
+
+
+def priced_policy(search: Search):
+    req = search.req
+    op = search.frame.operation
+    require(search.subjects and op in {"delivery_fee", "emi", "assembly"})
+    offer = one(search.select())
+    currency = offer.currency(search.db)
+    total = offer.price() * search.count
+    title = offer.describe()
+    clause = one(rules(search.db, op, context=(*offer.rows, *search.places())))
+    price = money(total, currency)
+    require(not re.search(r"\b(?:unless|except|not applicable|excluding)\b", clause, re.I))
+    if op == "delivery_fee":
+        require(not req.has(r"outside|km|kilomet\w*|international|express|priority|overnight"))
+        require(
+            search.places() if search.hits.keys() & {"city", "place"} else not req.has("to|in|near|at")
+        )
+        match = re.search(r"free (?:shipping|delivery)[^.]*", clause, re.I)
+        require(match)
+        # Keep decimals and abbreviations in the comparison.
+        full = clause[match.start() :]
+        applies, word, minimum = _guard(full, total)
+        require(word in {"at least", "over"})
+        scope = "Within city limits, " if re.search(r"within (?:the )?city limits", full, re.I) else ""
+        if not scope:
+            require(not re.search(r"zones?|within|only|regions?|cities|local", full, re.I))
+        if applies:
+            fee = "delivery is free"
+        else:
+            fee_match = re.search(
+                rf"(?:otherwise|below that|else|other orders|under that)[^.!?]{{0,40}}?{_AMOUNT}",
+                full,
+                re.I,
+            )
+            require(fee_match)
+            fee = f"delivery costs {money(_amount(fee_match[1]), currency)}"
+        return reply(
+            f"{title} costs {price}. {scope}{fee}. Free delivery requires an order of {word} {money(minimum, currency)}."
+        )
+    if op == "emi":
+        qualifies, word, minimum = _guard(clause, total)
+        require(re.search(r"interest.free|no.cost|zero.interest", clause, re.I))
+        eligible = "Yes, subject to the stated terms" if qualifies else "No, the amount does not qualify"
+        if req.has("debit|cash|upi|bank|\\d+ months?") and not req.has(r"\d+ seater"):
+            raise Missing()
+        return reply(f"{eligible}. {title} costs {price}. {clause}")
+    included = offer.pick(
+        "assembly_included", "installation_included", "includes_assembly", "free_installation"
+    )
+    require(isinstance(included, bool) and re.search(r"free (?:assembly|installation)", clause, re.I))
+    if included:
+        return reply(f"Yes, {title} includes free assembly. {clause.replace('_', ' ')}")
+    match = re.search(rf"{_AMOUNT}\s+per (?:item|unit)", clause, re.I)
+    require(match)
+    return reply(
+        f"Assembly for {title} costs {money(_amount(match[1]) * search.count, currency)} for {search.count} item(s)."
+    )
+
+
+def warranty(offer: Offer) -> tuple[int, str]:
+    row = offer.for_role("warranty")
+    require(row)
+    field = row.field("warranty")
+    unit = field.split("_")[-1]
+    value = number(row.get("warranty"))
+    require(unit in {"days", "months", "years"} and value == int(value) and value >= 0)
+    return int(value), unit
+
+
+def _describes(offer: Offer, clause: str) -> bool:
+    parts = {noun(t) for t in tokens(clause)}
+    return any(
+        x and set(map(noun, tokens(str(x)))) <= parts for x in (*offer.names(), offer.get("category"))
+    )
+
+
+def warranty_list(search: Search):
+    offers = search.select()
+    require(offers)
+    terms = {}
+    for offer in offers:
+        name = " ".join(offer.names())
+        require(name)
+        terms.setdefault(warranty(offer), set()).add(name)
+    if len(terms) > 1:
+        entries = [f"{o.describe()} has {v} {u} of coverage" for o in offers for v, u in (warranty(o),)]
+    else:
+        (v, u), names = next(iter(terms.items()))
+        entries = [
+            f"{', '.join(sorted(names))} {'have' if len(names) > 1 else 'has'} a warranty of {v} {u}"
+        ]
+    for rule in rules(
+        search.db, "return", required=False, context=tuple(r for o in offers for r in o.rows)
+    ):
+        for clause in re.split(r"(?<=\.)\s+", rule):
+            if "trial" in clause.lower() and all(_describes(o, clause) for o in offers):
+                entries.append(clause.rstrip("."))
+    return reply(". ".join(dict.fromkeys(entries)))
+
+
+def warranty_order(data: Data, record: Row, offer: Offer, title: str):
+    delivered = local_date(data, record.get("delivered"))
+    require(str(record.get("state")).casefold() in {"delivered", "completed", "fulfilled", "received"})
+    value, unit = warranty(offer)
+    end = delivered + relativedelta(**{unit: value})
+    clock = reference(data)
+    today = day(clock) if clock else datetime.now(UTC).date()
+    require(today >= delivered and today != end)
+    conclusion = "Yes, within" if today < end else "No, outside"
+    line = (
+        f"{conclusion} the {value}-{unit.rstrip('s')} warranty as of {date_label(today)}. "
+        f"{offer.describe()} in {title} was delivered on {date_label(delivered)}."
+    )
+    if terms := rules(data, "warranty", required=False, context=(*offer.rows, record)):
+        clause = one(terms)
+        require(
+            not re.search(
+                r"\b(?:only|exclu\w*|unless|except|void|begins?|purchase date)\b", clause, re.I
+            )
+        )
+        if today < end:
+            line += " " + clause
+    return reply(line)
+
+
+def cancellation(data: Data, record: Row):
+    clause = one(rules(data, "cancel", context=(record,)))
+    state = str(record.get("state") or "").casefold()
+    if state in {"cancelled", "canceled"}:
+        return reply("This order is already cancelled.")
+    require(not re.search(r"\b(?:except|unless|non.refundable|only if)\b", clause, re.I))
+    if re.search(r"free(?: of charge)? (?:until|before).*ship", clause, re.I):
+        if state in {
+            "processing",
+            "placed",
+            "pending",
+            "confirmed",
+            "packed",
+            "preparing",
+            "unshipped",
+            "not shipped",
+        }:
+            require(record.get("delivered") is None and record.get("shipped") is None)
+            return reply(
+                f"Yes. Your order is {text(state)} and has not shipped, so you can cancel free of charge."
+            )
+        if state in {"shipped", "dispatched", "in transit", "in_transit"}:
+            require("after shipping" in clause.casefold())
+            return reply(f"The order has shipped. {clause}")
+    raise Missing()
+
+
+def returns(data: Data, record: Row, offer: Offer, title: str):
+    clause = one(rules(data, "return", context=(record, *offer.rows)))
+    delivered = local_date(data, record.get("delivered"))
+    require(str(record.get("state")).casefold() in {"delivered", "completed", "received", "fulfilled"})
+    match = re.search(
+        rf"within\s+{_NUM}[\s-]+(calendar )?days? (?:of|from|after) delivery", clause, re.I
+    )
+    require(match)
+    duration = int(as_number(match[1].lower()))
+    for segment in re.split(r"(?<=\.)\s+", clause):
+        if re.search(
+            r"\btrial|nights?|extended|longer|extension|holiday|override|unless\b", segment, re.I
+        ):
+            require(not _describes(offer, segment) and re.search(r"\btrial\b", segment, re.I))
+    expires = delivered + timedelta(days=duration)
+    today = day(reference(data) or datetime.now(UTC))
+    require(delivered <= today)
+    if today > expires:
+        return reply(
+            f"No. {offer.describe()} in {title} was delivered on {date_label(delivered)}. "
+            f"The {duration}-day return window ended on {date_label(expires)}, before {date_label(today)}."
+        )
+    if "unused" in clause.casefold():
+        require(offer.pick("unused", "is_unused") is True)
+    require(not re.search(r"\b(?:except|unless|cannot|exclude\w*|only)\b", clause, re.I))
+    return reply(
+        f"Yes, as of {date_label(today)}. The {duration}-day return window runs until {date_label(expires)}."
+    )
