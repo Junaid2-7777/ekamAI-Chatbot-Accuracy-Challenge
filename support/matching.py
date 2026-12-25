@@ -237,9 +237,12 @@ class Index:
                         "edition",
                         "level",
                         "region",
+                        "mode",
                         "language",
                     }
                 )
+            if frame.get("posted") and request.has("us|that|those|of them|in those|the same"):
+                remove -= {"language", "mode"}
             if "code" in hits:
                 remove.update(
                     {
@@ -253,6 +256,7 @@ class Index:
                         "edition",
                         "level",
                         "region",
+                        "mode",
                         "language",
                         "extra",
                     }

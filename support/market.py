@@ -145,6 +145,8 @@ def add_sites(index: Index, sites: list[Row]):
 
 
 def add_offers(index: Index, offers: list[Offer]):
+    from support.enrolment import LANGUAGE, MODE
+
     for i, o in enumerate(offers):
         for r in o.rows:
             if gender := r.pick("gender", "target_gender"):
@@ -161,6 +163,8 @@ def add_offers(index: Index, offers: list[Offer]):
                 v = r.get(role)
                 if v is not None:
                     index.add(i, "subject" if role == "name" else role, v)
+            if r.field("capacity") and r.field("taken"):
+                index.add(i, "mode", r.pick(*MODE), exact=True)
             for role, columns in {
                 "level": (
                     "level",
@@ -173,7 +177,7 @@ def add_offers(index: Index, offers: list[Offer]):
                     "experience_level",
                     "difficulty",
                 ),
-                "language": ("language_name", "language", "language_code", "medium_of_instruction"),
+                "language": (*LANGUAGE, "language_code"),
                 "region": (
                     "region",
                     "region_name",

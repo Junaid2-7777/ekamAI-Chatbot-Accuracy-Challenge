@@ -100,7 +100,7 @@ ALIASES = {
         "max_attendees capacity_seats"
     ),
     "taken": (
-        "taken booked seats_taken seats_booked booked_seats occupied reserved enrolled filled "
+        "taken booked seat_taken seats_taken seats_booked booked_seats occupied reserved enrolled filled "
         "used bookings_taken taken_seats spots_taken enrolled_count reserved_count held_count "
         "reserved_qty booked_count reserved_places seats_reserved seats_sold sold"
     ),
@@ -140,7 +140,7 @@ ALIASES = {
         "is_enabled bookable is_bookable is_listed listed is_published published in_service "
         "is_live live is_open_for_booking enabled_for_sale for_sale is_current is_offered "
         "current is_enabled_for_sale bookable_online is_visible on_menu is_on_menu on_sale_now "
-        "is_orderable is_purchasable is_rentable"
+        "is_orderable is_purchasable is_rentable is_enforced is_currently_listed"
     ),
     "disabled": (
         "discontinued is_discontinued cancelled is_cancelled archived is_archived disabled "

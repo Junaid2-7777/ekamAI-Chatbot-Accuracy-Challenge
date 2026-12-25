@@ -74,7 +74,7 @@ _FIELDS = {
 }
 _SITE_WORDS = r"garages?|salons?|resorts?|depots?|branch(?:es)?|shops?|outlets?|offices?|locations?|stores?|cent(?:er|re)s?|showrooms?|hubs?|studios?|counters?|facilit(?:y|ies)|sites?|cinemas?|stations?|terminals?|depots?|venues?|parks?|campuses?"
 _EXTRA = set(
-    """chair wahan was were located situated bay garage salon hub outlet since chal raha rahi chalta chali ev printing mode khula khuli present presence closest within locally local has closed weekly off timings daily nearby working timing holiday exception can available accessible wheelchair step free ramp access open close business offered provide include still active inactive enabled disabled current feature amenity city town state region district hub studio station kiosk map cinema building terminal venue branch usual regular time saturday sunday weekend weekday weekend-open opening closing date exact now tomorrow yesterday am pm please when until morning evening school around find outlet shop counter name where located does chain toh address or pincode pin postal code post postcode zip area reach contact connect phone telephone extension no staff number percent percentage surcharge extra fee zero without non both any require in operation operational minimum maximum charge low high least highest lowest smaller larger most more waale open sundays open on show has do parking count number screen total capacity established year originally first opened location building shop near specific what about instead airport station happen place is closed close willing see which off aaj kab khulta khulti khulne khula band bhai sir kya hai available what time opening city ka kaun closed chalu access day this""".split()
+    """start hua hui chair wahan was were located situated bay garage salon hub outlet since chal raha rahi chalta chali ev printing mode khula khuli present presence closest within locally local has closed weekly off timings daily nearby working timing holiday exception can available accessible wheelchair step free ramp access open close business offered provide include still active inactive enabled disabled current feature amenity city town state region district hub studio station kiosk map cinema building terminal venue branch usual regular time saturday sunday weekend weekday weekend-open opening closing date exact now tomorrow yesterday am pm please when until morning evening school around find outlet shop counter name where located does chain toh address or pincode pin postal code post postcode zip area reach contact connect phone telephone extension no staff number percent percentage surcharge extra fee zero without non both any require in operation operational minimum maximum charge low high least highest lowest smaller larger most more waale open sundays open on show has do parking count number screen total capacity established year originally first opened location building shop near specific what about instead airport station happen place is closed close willing see which off aaj kab khulta khulti khulne khula band bhai sir kya hai available what time opening city ka kaun closed chalu access day this""".split()
 ) | set(opening._WEEKDAYS)
 
 
@@ -116,7 +116,7 @@ def _metric(req, frame):
         ("screens", r"screen count|number of screens|total screens|how many screens"),
         (
             "established",
-            r"year.*opened|when.*(?:opened|established)|opening (?:date|year)|opened (?:first|last|earliest|latest)|first opened|newest|oldest|kab se|kab khul[ia]|since when",
+            r"year.*opened|when.*(?:opened|established)|opening (?:date|year)|opened (?:first|last|earliest|latest)|first opened|newest|oldest|kab se|kab khul[ia]|kab start hu[ai]|since when",
         ),
         ("mode", r"mode"),
         ("capacity", r"capacity|how many.*(?:accommodate|hold|fit)"),
@@ -270,7 +270,7 @@ def locate(data, req):
         return None
     if not (
         req.has(
-            r"which city|what city|located|floor capacity|bays?|mode|charging|oldest|kab se|pincode|postal code|postcode|phone|extension|opening|closing|in (?:what|which) city|active (?:branches|stores|shops|outlets)"
+            r"which city|what city|located|floor capacity|bays?|mode|charging|oldest|kab se|kab start hu[ai]|pincode|postal code|postcode|phone|extension|opening|closing|in (?:what|which) city|active (?:branches|stores|shops|outlets)"
         )
         or (req.operation == "hours" and req.has("close|closing|open|timings"))
     ):

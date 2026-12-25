@@ -11,6 +11,7 @@ from support import (
     capacity,
     comparison,
     dispatch,
+    enrolment,
     extras,
     faq,
     hire,
@@ -206,6 +207,8 @@ async def answer(conn, cat, req: Request) -> tuple[Reply, Frame]:
     op = search.frame.operation
     if op in {"delivery_fee", "emi", "assembly"} and search.subjects:
         return policy.priced_policy(search), search.frame
+    if matches := enrolment.choices(search):
+        return matches, search.frame
     if measured := qualifiers.measured_search(search):
         return measured, search.frame
     if op == "warranty" and search.subjects:

@@ -236,3 +236,8 @@ One feature search resolved the wrong location and a pending arrival date was mi
 - Use a validated order link and one consecutively numbered payment schedule. Check expected, received, state and currency on each instalment. Sum partial amounts exactly once and reconcile the planned sum against the recorded payable amount. Decline a missing or duplicate instalment, inconsistent state, cancelled order or a competing payment ledger. Keep due and actual dates separate.
 - An earlier illustrative answer subtracted a partially paid amount twice in the balance. The stored payments of 13,200 and 4,000 against 33,000 leave 15,800. Follow the stored facts, including on a changed payment between requests. Resolve ordinals in the question before treating alphanumeric text as another reference.
 - 52 focused tests passed, then 35 including checks for cancelled orders after consolidating the monetary field lookup and updating status aliases.
+
+## Offered classes, sites and seats
+
+- Filter the course's actual teaching language, mode, remaining seats and price independently from the branch offering it. Use direct availability only when it agrees with the capacity and occupied count. An enforced over-capacity rule is separate from the number of seats. A past opening date is distinct from the first date of a class.
+- All 25 turns on the exposed education business were correct after review. 32 tests passed after adding a second, identically named batch with a different mode between a filtered recommendation and a start-date question. The follow-up must retain the user's original mode even when a shorter title is repeated.

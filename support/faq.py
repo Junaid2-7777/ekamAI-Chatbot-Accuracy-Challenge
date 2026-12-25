@@ -238,7 +238,17 @@ def _threshold(req: Request, clause: str):
     return "That meets the stated cutoff. " if meets else "That misses the stated cutoff. "
 
 
+def extra_seats(req: Request):
+    return (
+        req.has("seat|capacity")
+        and req.has(r"limit|capacity")
+        and req.has("over|exceed|beyond|zyada|more .*than|extra")
+    )
+
+
 def prioritized(req: Request):
+    if extra_seats(req):
+        return True
     if req.has("lead time|urgent print|urgent printing|rush charge|rush fee"):
         return True
     if req.has("agar|what if|what happens") and req.has("pick nahi|miss.*pick|pick.*late|late.*pick"):
@@ -436,6 +446,10 @@ def candidate(data: Data, req: Request):
             continue
         title = concepts(label(str(r.get("heading") or "")).replace("_", " "))
         words = concepts(str(body))
+        if extra_seats(req) and not (
+            {"capacity", "limit"} & (title | words) and {"seat", "batch"} & (title | words)
+        ):
+            continue
         if req.has("lead time") and any(
             code.casefold() not in tokens(str(body))
             for code in req.codes
