@@ -13,7 +13,7 @@ from support.evidence import number, require
 _TOKEN = regex.compile(
     r"\d+(?:[.,]\d+)*(?:x\d+(?:\.\d+)?)?(?:k|lakh|lac)?(?![\p{L}\p{M}\p{N}])|[\p{L}\p{N}\p{M}]+"
 )
-_CODES = regex.compile(r"(?<![\w.])(?=[\w-]*\d)(?:[A-Za-z0-9]+[-_/])*[A-Za-z0-9]+(?![\w.]\w)")
+_CODES = regex.compile(r"(?<![\w.])(?=[\w/-]*\d)(?:[A-Za-z0-9]+[-_/])*[A-Za-z0-9]+(?![\w.]\w)")
 _WORDS = {
     "warrenty": "warranty",
     "warrantee": "warranty",

@@ -207,3 +207,8 @@ One feature search resolved the wrong location and a pending arrival date was mi
 - Treat a ticket scheduled for an order as a separate event. Keep its completion time and ticket status distinct from its scheduled time and order status. With two tickets, an unresolved “it” cannot identify either one. Only a verified complete link supports absence.
 - Match a caller's product words within the exact purchased lines, including an item that is no longer listed. Re-resolve those words and their line number on a refund follow-up. An approved amount says nothing about settlement. Do not surface private case reasons. Reject a dangling line and a mixed-subject request.
 - 58 tests passed. Both added PostgreSQL fixtures were rerun with a reference switch and an additional self-reference form, 34 requests in total. The local tracing helper now treats any unexpected exception as a test failure even for an anticipated handoff.
+
+## Preserve reference tokens
+
+- An identifier can begin with the record type itself. Consuming that type as a label could query an unrelated numeric suffix. Keep the complete contiguous user token, case, slashes, underscores, hyphens and leading zeros intact. An explicit label separated by whitespace, a colon or a number sign remains distinct. Never fall back to a shorter reference.
+- Added an actual collision with five records alongside 14 spelling controls. A slash-separated spelling caught a discrepancy between the two tokenizers. After correcting it, 61 focused tests passed including practice, source transfer, receipts, language and development.

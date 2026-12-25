@@ -39,6 +39,12 @@ _RECORDOPS = {
 }
 
 
+def _exact(m, req):
+    # A contiguous token like ORDER-112 can coexist with 112. A separated
+    # label like "order: 112" is not part of the reference.
+    return m[0] if m[0] in req.codes else m[1]
+
+
 def references(req: Request) -> tuple[str, ...]:
     raw = digits(req.raw)
     # A quoted spend with units is not a private transaction identifier.
@@ -49,10 +55,10 @@ def references(req: Request) -> tuple[str, ...]:
     )
     explicit = tuple(
         dict.fromkeys(
-            m[1]
+            _exact(m, req)
             for m in _CODE.finditer(raw)
             if not (
-                m[1].isdigit()
+                _exact(m, req).isdigit()
                 and re.match(
                     r"\s*(?:hours?|h|days?|minutes?|mins?|kg|items?|tickets?|seats?|adults?|guests?|people|months?|weeks?|units?|percent|copies|packages?|members?)\b",
                     raw[m.end() :],
@@ -151,7 +157,7 @@ def line_scope(req: Request, refs: tuple[str, ...]) -> str | None:
         return None
     raw = digits(req.raw)
     if req.has("compare|difference|subtract|minus|versus|between") or any(
-        m[1] != scope for m in _CODE.finditer(raw)
+        _exact(m, req) != scope for m in _CODE.finditer(raw)
     ):
         return None
     anchor = re.search(
