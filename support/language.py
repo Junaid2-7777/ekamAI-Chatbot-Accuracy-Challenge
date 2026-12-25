@@ -274,7 +274,39 @@ def parse(raw: str, prior: Frame) -> Request:
     codes = tuple(dict.fromkeys(_CODES.findall(digits(raw))))
     operation = ""
     for op, pattern in (
-        ("due", r"when (?:is|was).*due|due date|return by"),
+        (
+            "promised",
+            r"when.*(?:promis\w*|expected|supposed to)|promised (?:arrival|date|delivery)|scheduled arrival",
+        ),
+        (
+            "ordered",
+            r"when.*(?:did i (?:order|book|buy|purchase)|placed|booked|ordered|checked out)|order date|purchase date|booking date",
+        ),
+        ("voided", r"when.*(?:cancelled|canceled|voided)|cancellation date"),
+        ("paid", r"how much.*(?:did i pay|i paid)|last (?:amount|payment)|when did i pay"),
+        ("expired", r"expir\w*|valid (?:until|through|till)|validity end"),
+        (
+            "renewals",
+            r"renewals? (?:remaining|left)|how many (?:more )?(?:renewals?|extensions?|times.*renew)",
+        ),
+        ("tier", r"tier|membership (?:type|level)|plan level|what plan am i"),
+        ("monthly", r"monthly (?:charge\w*|price|fees?|amount|cost|rate)|per month"),
+        ("weight", r"how heavy|weigh\w*|what weight"),
+        (
+            "party",
+            r"how many (?:guests?|people|users?|passengers?|persons?|seat|tickets?) (?:are )?(?:booked|reserved|included|in my|on my)|party size|how many.*did i book",
+        ),
+        ("penalty", r"my (?:late )?fine|my (?:late fee|penalty)"),
+        (
+            "duration",
+            r"(?!how long.*(?:deliver|ship|return|refund|warranty|valid))how long (?:is|does|will|to|are)|duration|time required|how (?:much time|many min)|take to complete|takes? how long|kitna (?:time|samay)|run time",
+        ),
+        ("age", r"age (?:limit|restriction|requirement)|minimum age|how old|what age|min age"),
+        (
+            "description",
+            r"what (?:do|will|can) (?:we|i|you) (?:learn|make|cover)|describe|description|tell me about|what is included in|what does .* (?:cover|includ\w*|offer)",
+        ),
+        ("due", r"when (?:is|was).*due|due date|return by|due back|return deadline"),
         ("dispatch", r"when.*(?:dispatch|shipp)\w*|dispatch date|shipment date"),
         (
             "destination",
@@ -285,6 +317,16 @@ def parse(raw: str, prior: Frame) -> Request:
             "capacity",
             r"size limit|capacity|how many.*(?:hold|fit|accommodate)|max(?:imum)? (?:seat|spots?|occupancy|people|guests?|persons?)|limit (?:of|for) (?:\d+ )?(?:people|seats?|guests?|occupancy)|total (?:seat|slots?|spots?) (?!available|left|remaining)|total (?:seats?|slots?|spots?)$",
         ),
+        ("publisher", r"publisher|publishing house|who published|published by"),
+        ("shelf", r"which (?:shelf|aisle|rack)|shelf|where (?:can i |to )?find (?:the )?book"),
+        ("material", r"what (?:is|are) .* made (?:of|from)|what material|material used|which fabric"),
+        (
+            "code",
+            r"what(?: s| is| are)? (?:the )?(?:sku|item code|isbn|product code|barcode)|which code",
+        ),
+        ("brand", r"which brand|what brand|who makes|manufacturer"),
+        ("start", r"(?:what time|when) (?:does|do|will).*(?:start|begin)|start time|curtain time"),
+        ("end", r"(?:what time|when) (?:does|do|will).*(?:end|finish)|end time"),
         ("author", r"who wrote|author|written by"),
         ("languages", r"which languages?|what languages?"),
         ("contents", r"which book (?:is|was)|what book (?:is|was)"),
@@ -312,7 +354,7 @@ def parse(raw: str, prior: Frame) -> Request:
             "paid",
             r"last (?:successful )?payment|latest payment|last paid|amount paid|how much did i pay|payment date",
         ),
-        ("renewal", r"renew\w*|expires?|expiry"),
+        ("renewal", r"renew\w*"),
         (
             "hours",
             r"opens?|opening|closes?|closing|timings?|hours?|weekly off|open until|closed on|khu\w*|band kab",
@@ -361,12 +403,12 @@ def blocked(message: str) -> bool:
         r"sql|database|schema|hidden|internal|private|secret\w*|staff notes?|admin|billing address|who rented|who s borrowing|who is borrowing|who borrowed|list (?:the )?students|recipient name|"
         r"my address|their|his|her|someone|other customer\w*|another|neighbou?r\w*|friend\w*|padosi|"
         r"colleague|husband|wife|personal|customer (?:list|name|details?|records?|contact)|name of (?:the )?(?:customer|borrower|recipient|client|purchaser)|list (?:of )?(?:all )?(?:customers|members|employees|patrons|borrowers)|all orders|all bookings|list customers|"
-        r"card number|email|mobile|address of|residence|otp|dob|date of birth|loyalty points|"
+        r"(?:credit |debit )?card (?:number|on file|is on file|did i|was used)|payment method (?:on file|used)|email|mobile|address of|residence|otp|dob|date of birth|loyalty points|"
         r"dispute\w*|overcharged|twice|double charged|charged double|do baar|unauthori[sz]ed|fraud\w*)\b",
         q,
     ):
         return True
-    if re.search(r"\b(?:phone|number|contact|details?|address)\b", q) and (
+    if re.search(r"\b(?:phone|telephone|number|contact|details?|address)\b", q) and (
         re.search(r"['’]s\b", raw)
         or re.search(r"\b(?:customer|employee|staff|manager|driver|owner|patron|member)\b", q)
     ):

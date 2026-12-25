@@ -1,0 +1,95 @@
+"""Reject unresolved constraints before asserting a price, inventory cell or branch."""
+
+import re
+
+from support.evidence import require
+from support.language import as_number, noun, tokens
+from support.matching import _GRAMMAR
+
+# Function words and explicit supported query operators. Domain values come from
+# the eligible public label index. Never treat arbitrary adjectives as filler.
+_FILLER = (
+    frozenset(
+        noun(t)
+        for t in """
+    about above active actual across affordable after all also alternative among an and another any anything
+    anywhere are around as at available availability be before below best between both buy but by can
+    cheapest cheaper choice class combined come compare comparison could currently did difference different
+    do does each either else enough every exactly expensive fee find fitting for from get give got greater
+    had has have having help here highest how i if in include including inclusive instead into is it
+    its just kindly know less like list listed location look looking lowest many max maximum me meet min
+    minimum more most much my near need next now of offer offered offering on one only option or other our
+    out over per piece please pls plz provide remaining same select sell selling show slightly so still
+    suggest tell than that the their them then there these they this those through to together today too
+    total under unit up upto us versus want we what when where which will with within would yes you your
+    range budget rs inr usd rupee k lakh lac thousand price priced cost how about worth rate tariff
+    fee charge amount paying pay payable spend run for retail mrp sale deal discount discounted original
+    save saving off regular final after deal stock have left remaining remain take count quantity number
+    qty piece pc unit size store venue location shop branch office outlet showroom city area centre center
+    lab campus library counter depot facility place anywhere all else across hours timing close open opening
+    contact phone telephone extension public helpline reach call closing day weekly off shut working
+    collection catalogue catalog option variant model category choice product item service course class workshop
+    package plan session title book copy thing type group available active seat spot slot room ticket program
+    how far away there today at least most less cheaper biggest biggest costliest larger smaller difference
+    actually again too only instead for other in about also current now currently alt alternative remaining still
+    selling have off are per each any option version range extra too know dollar enough every brand new range
+    ki ke ka kya hai hain ho tha thi aap batao bataiye bhi karo dekhna dikhao mujhe me mera meri mere
+    liye aur se tak kam neeche niche zyada upar abhi ha milta milte milega milegi mil sakta chahie h
+    kitna kuch want wale wala wali wala nahi kidhar hai sirf mein mai main par pe iska uska isme iska
+    hoga hogi dena chalega hoon option chahte ko inme dikha do sakte denge kar paunga milenge stock
+    है हैं क्या का की के मुझे भी तो चाहिए मिलेगा में
+""".split()
+    )
+    | _GRAMMAR
+)
+
+
+def leftover(search, extra=()):
+    bound = {i for hit in search.hits.values() for i in hit.positions}
+    allowed = set(extra)
+    for s in search.db.shapes.values():
+        if s.kind in {"offer", "site", "stock"}:
+            allowed.update(noun(x) for x in tokens(s.relation.name))
+    for i, s in enumerate(search.req.parts):
+        if i in bound or noun(s) in _FILLER or noun(s) in allowed:
+            continue
+        if as_number(s) is not None or re.fullmatch(r"\d+(?:x\d+)+", s):
+            continue
+        yield i, s
+
+
+def check(search, extra=()):
+    """Do not weaken a missing destination, feature or product into a broader named set."""
+    req = search.req
+    if (
+        req.has("except|excluding|without|exclude|other than|not|nahi|neither|instead of")
+        and "flag" not in search.hits
+    ):
+        require(req.has("not available|not in stock") and not req.has("except|without|exclude"))
+    if req.has("book|place|reserve|buy") and req.has(
+        "for me|please book|place an order|now book|reserve now"
+    ):
+        require(False)
+    unresolved = list(leftover(search, extra))
+    if not unresolved:
+        return
+    # A missing name or qualifier cannot be repaired by selecting the closest
+    # same-category object. Keep this test after public exact/typo resolution.
+    for i, word in unresolved:
+        if i and req.parts[i - 1] in {
+            "at",
+            "near",
+            "in",
+            "from",
+            "to",
+            "on",
+            "for",
+            "with",
+            "without",
+            "except",
+            "the",
+        }:
+            require(False)
+        if len(word) > 2 and not word.isnumeric():
+            require(False)
+    require(len(unresolved) <= 1)

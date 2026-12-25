@@ -1,6 +1,6 @@
 """Turn coordinator. Only validated facts or explicit user constraints can affect follow-ups."""
 
-from support import allowances, capacity, faq, hire, policy, timetable
+from support import allowances, attributes, capacity, faq, hire, policy, relevance, timetable
 from support.contracts import REFER, Reply
 from support.dialogue import EMPTY, Frame
 from support.evidence import Missing
@@ -69,6 +69,8 @@ async def answer(conn, cat, req: Request) -> tuple[Reply, Frame]:
         return policy.priced_policy(search), search.frame
     if op == "warranty" and search.subjects:
         return policy.warranty_list(search), search.frame
+    if special := attributes.details(search):
+        return special, search.frame
     if special := await capacity.details(conn, search):
         return special, search.frame
     if not search.subjects and (
@@ -79,6 +81,16 @@ async def answer(conn, cat, req: Request) -> tuple[Reply, Frame]:
         if op in {"warranty", "emi", "delivery_fee", "assembly"}:
             return policy.general(data, req), Frame("policy", op)
         return search.locations(), search.frame
+    if "flag" not in search.hits:
+        relevance.check(search)
+    if (
+        op == "stock"
+        and req.has("how many")
+        and req.has("classes|plans|types|products|services|courses|models|variants|options|flavou?rs")
+        and not req.has("in stock|units|left|quantity")
+    ):
+        search.frame = search.frame.switch("catalog", "count")
+        return search.catalog(), search.frame
     if op == "stock":
         return availability(search), search.frame
     return search.catalog(), search.frame

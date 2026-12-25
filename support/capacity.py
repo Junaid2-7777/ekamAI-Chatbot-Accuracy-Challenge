@@ -98,7 +98,7 @@ async def details(conn, search: Search):
         field = "language" if op == "languages" else "author"
         names = {text(o.get("name")) for o in matches}
         require(len(names) == 1)
-        values = sorted({text(o.pick(field)) for o in matches})
+        values = sorted({text(o.get(field) or o.pick(field)) for o in matches})
         if field == "language":
             return reply(f"{one(names)} is listed in {', '.join(values)}.")
         return reply(f"{one(names)} was written by {', '.join(values)}.")

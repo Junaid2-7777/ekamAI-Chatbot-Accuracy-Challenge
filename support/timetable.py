@@ -20,31 +20,48 @@ _MONTHS = {
 }
 
 
-def requested_date(req: Request, frame: Frame, data: Data) -> date | None:
+def date_expression(req: Request):
+    """Keep the customer's expression, never a date resolved from a database clock."""
     if m := re.search(r"\b\d{4}-\d{2}-\d{2}\b", digits(req.raw)):
-        return date.fromisoformat(m[0])
+        return date.fromisoformat(m[0]).isoformat()
     if m := re.search(r"\b(\d{1,2})(?:st|nd|rd|th)? (" + "|".join(_MONTHS) + r")(?: (\d{4}))?\b", req.q):
-        anchor = reference(data)
-        require(m[3] or anchor)
-        return date(int(m[3]) if m[3] else anchor.year, _MONTHS[m[2]], int(m[1]))
+        if m[3]:
+            return date(int(m[3]), _MONTHS[m[2]], int(m[1])).isoformat()
+        return f"md:{_MONTHS[m[2]]}-{int(m[1])}"
+    if m := re.search(r"\b(" + "|".join(_MONTHS) + r") (\d{1,2})(?:st|nd|rd|th)?(?: (\d{4}))?\b", req.q):
+        if m[3]:
+            return date(int(m[3]), _MONTHS[m[1]], int(m[2])).isoformat()
+        return f"md:{_MONTHS[m[1]]}-{int(m[2])}"
     if req.has(r"today|tomorrow|yesterday|kal|tonight"):
-        anchor = reference(data)
-        require(anchor)
-        if isinstance(anchor, datetime):
-            if anchor.tzinfo:
-                zone = timezone(data)
-                require(zone)
-                anchor = anchor.astimezone(zone)
-            anchor = anchor.date()
         past = req.has("yesterday|tha|thi|thee|was|were|did")
         future = req.has("tomorrow|hoga|hogi|will|aayega")
         if req.has("kal"):
             require(past != future)
         delta = 0 if req.has("today|tonight") else int(future) - int(past)
-        return anchor + timedelta(days=delta)
-    if frame.get("date"):
-        return date.fromisoformat(frame.get("date"))
+        return f"relative:{delta}"
     return None
+
+
+def requested_date(req: Request, frame: Frame, data: Data) -> date | None:
+    expression = date_expression(req) or frame.get("date")
+    if not expression:
+        return None
+    if ":" not in expression:
+        return date.fromisoformat(expression)
+    anchor = reference(data)
+    require(anchor)
+    if isinstance(anchor, datetime):
+        if anchor.tzinfo:
+            zone = timezone(data)
+            require(zone)
+            anchor = anchor.astimezone(zone)
+        anchor = anchor.date()
+    basis, value = expression.split(":")
+    if basis == "relative":
+        return anchor + timedelta(days=int(value))
+    require(basis == "md")
+    month, day = map(int, value.split("-"))
+    return date(anchor.year, month, day)
 
 
 def requested_times(req: Request) -> tuple[time, ...]:
@@ -228,8 +245,8 @@ def journey(data: Data, req: Request):
         else:
             require(len({r.pick("route") for r in rows}) <= 1)
     day = requested_date(req, frame, data)
-    if day:
-        frame = frame.edit(date=day)
+    if expression := date_expression(req):
+        frame = frame.edit(date=expression)
     times = requested_times(req)
     exclude = req.has("except|skip|exclude|chhod ke|other than|not at")
     if times:

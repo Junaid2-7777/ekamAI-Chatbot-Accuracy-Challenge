@@ -148,6 +148,10 @@ class Search:
         )
         hits, frame = index.search(req, frame, {"place", "city"} if expand else ())
         limit = boundary(req.q)
+        if req.has(
+            r"\d+ (?:min|hour|weeks?|day|months?|kg|g|cm|years?|people|seat|passengers?|visitors?)"
+        ):
+            limit = None
         if limit:
             frame = frame.edit(comparison=limit.op, budget=limit.amount)
         elif frame.get("budget") and not req.has("any price|no budget|regardless"):
@@ -180,13 +184,29 @@ class Search:
     def subjects(self):
         return self.hits.keys() - {"place", "city", "feature"}
 
+    def at_sites(self, offer):
+        return list(dict.fromkeys(s for row in offer.rows for s in self.db.related(row, "site")))
+
+    def describe(self, offer, *, material=False):
+        title = offer.describe(material=material)
+        if attached := self.at_sites(offer):
+            title += " at " + site_label(one(attached))
+        return title
+
     def select(self, *, omit=(), eligible=True):
         keys = self.subjects - set(omit)
-        return [
+        choices = [
             o
             for i, o in enumerate(self.offers)
             if all(i in self.hits[k].values for k in keys) and (not eligible or o.active())
         ]
+        if self.hits.keys() & {"place", "city"}:
+            sites = self.places()
+            require(sites)
+            if any(self.at_sites(o) for o in choices):
+                require(all(self.at_sites(o) for o in choices))
+                choices = [o for o in choices if one(self.at_sites(o)) in sites]
+        return choices
 
     def places(self):
         keys = self.hits.keys() & {"place", "city"}
@@ -207,7 +227,7 @@ class Search:
     def card(self, o: Offer, *, details=False):
         price = o.price()
         unit = o.currency(self.db)
-        title = o.describe(material=self.frame.operation == "list" and bool(o.get("material")))
+        title = self.describe(o, material=self.frame.operation == "list" and bool(o.get("material")))
         value = f"{title} costs {money(price, unit)}"
         if self.count > 1:
             return f"{title} costs {money(price, unit)} each. {self.count} × {money(price, unit)} = {money(price * self.count, unit)}"
@@ -277,11 +297,19 @@ class Search:
                 f"No matching option in {text(self.hits['colour'].utterance)}. " + ". ".join(cards)
             )
         require(eligible)
-        choices = self.ranked(eligible)
+        choices = (
+            eligible if self.frame.operation == "count" and not self.limit else self.ranked(eligible)
+        )
         if not choices and self.limit:
             return reply("None of the matching options meets that price limit.")
         op = self.frame.operation
         if op == "count":
+            if self.req.has(
+                r"products?|classes|types?|dishes|services|workshops|plans|courses|titles|models|styles"
+            ) and not self.req.has(r"variants?|options?|sizes?|prices?|flavou?rs?"):
+                entities = {o.for_role("name") for o in choices}
+                require(None not in entities)
+                return reply(f"There are {len(entities)} matching options.")
             return reply(f"There are {len(choices)} matching options.")
         require(op in {"price", "total", "minimum", "maximum", "list", "discount", "stock"})
         cards = [
@@ -301,6 +329,12 @@ class Search:
                 "stores?|branches|locations?|outlets?|office|shop|counter|desks?|where|open|closes?"
             )
         )
+        if self.req.has("wheelchair|step free|accessible|accessibility|ramp"):
+            total = places
+            require(all(isinstance(r.get("accessibility"), bool) for r in total))
+            places = [r for r in total if r.get("accessibility")]
+            if not places:
+                return reply("No. None of those locations lists wheelchair access.")
         if "feature" in self.hits:
             feature = self.hits["feature"].utterance
 
@@ -316,16 +350,9 @@ class Search:
             if not places:
                 return reply(f"No matching location offers {text(feature)}.")
         if op == "hours":
-            output = []
-            for r in places:
-                from support.evidence import clock
+            from support.opening import hours
 
-                line = f"{site_label(r)} opens at {clock(r.get('open'))} and closes at {clock(r.get('close'))}"
-                off = r.get("off")
-                if off and str(off).casefold() not in {"none", "na", "n/a", "never", "-"}:
-                    line += f", closed on {text(off)}"
-                output.append(line)
-            return reply(". ".join(sorted(output)))
+            return hours(self, places)
         if op == "phone":
             r = one(places)
             number_ = r.pick(
@@ -338,4 +365,9 @@ class Search:
             )
             return reply(f"{site_label(r)} can be reached at {text(number_)}")
         require(op in {"list", "count", "stock"})
+        if op == "count":
+            return reply(
+                f"There are {len(places)} matching locations. "
+                + ", ".join(sorted(site_label(r) for r in places))
+            )
         return reply("Yes. " + ", ".join(sorted(site_label(r) for r in places)))

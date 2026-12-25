@@ -17,7 +17,26 @@ _CODE = re.compile(
     rf"\b(?:{_NOUN})\s*(?:ref(?:erence)?|no\.?|id|number|code)?\s*[#:=-]?\s*((?=[\w/-]*\d)[\w/-]+)\b",
     re.I,
 )
-_RECORDOPS = {"status", "paid", "contents", "cancel", "return", "refund", "warranty", "renewal"}
+_RECORDOPS = {
+    "status",
+    "paid",
+    "contents",
+    "cancel",
+    "return",
+    "refund",
+    "warranty",
+    "renewal",
+    "renewals",
+    "expired",
+    "ordered",
+    "promised",
+    "voided",
+    "tier",
+    "party",
+    "weight",
+    "penalty",
+    "monthly",
+}
 
 
 def references(req: Request) -> tuple[str, ...]:
@@ -127,7 +146,7 @@ class Purchase:
         elif shipped:
             parts.append(f"Dispatched on {_render_date(self.data, shipped)}")
         if promised and (
-            not delivered or self.req.has("promise\\w*|estimate\\w*|on time|late|expected")
+            not delivered or self.req.has("promise\\w*|estimate\\w*|on time|early|late|expected|delay")
         ):
             parts.append(f"The promised delivery date was {_render_date(self.data, promised)}")
         if not delivered and promised and header.field("delivered"):
@@ -135,7 +154,13 @@ class Purchase:
         if delivered and promised and self.req.has("on time|early|late|delay"):
             actual = policy.local_date(self.data, delivered)
             target = policy.local_date(self.data, promised)
-            parts.append("It was late" if actual > target else "It arrived on time")
+            delta = (actual - target).days
+            if delta:
+                parts.append(
+                    f"It arrived {abs(delta)} day{'s' if abs(delta) != 1 else ''} {'late' if delta > 0 else 'early'}"
+                )
+            else:
+                parts.append("It arrived on time")
         if self.req.has("when|date|kab|eta"):
             require(delivered or promised or shipped)
         return reply(". ".join(parts))
@@ -217,6 +242,8 @@ class Purchase:
         for r in records:
             if str(r.get("state")).lower() not in {
                 "successful",
+                "cleared",
+                "received",
                 "paid",
                 "success",
                 "settled",
@@ -241,6 +268,47 @@ class Purchase:
             "who|name|customer|phone|address|agent|driver|redirect|recipient|sender|contact|whose|owner"
         ):
             raise Missing()
+        if op in {"expired", "promised", "voided", "ordered"}:
+            role, description = {
+                "expired": ("expires", "expiry date"),
+                "promised": ("promised", "promised date"),
+                "voided": ("voided", "cancellation date"),
+                "ordered": ("ordered", "recorded date"),
+            }[op]
+            return reply(
+                f"The {description} for {self.title} is {_render_date(self.data, self.header.get(role))}"
+            )
+        if op == "tier":
+            return reply(f"The plan level for {self.title} is {text(self.header.get('tier'))}")
+        if op == "party":
+            count = number(self.header.get("party", "capacity"))
+            require(count >= 0 and count == int(count))
+            return reply(f"The recorded count for {self.title} is {qty(count)}")
+        if op == "renewals":
+            return reply(f"{self.title} has {qty(self.header.get('renewals'))} renewals left")
+        if op == "weight":
+            field = self.header.field("weight")
+            require(field)
+            unit = (
+                "kg"
+                if field.endswith("kg")
+                else "g"
+                if field in {"grams", "weight_g"}
+                else self.header.pick("weight_unit")
+            )
+            require(unit and str(unit).casefold() in {"g", "grams", "kg", "lb", "lbs", "oz"})
+            return reply(f"{self.title} weighs {qty(self.header.get('weight'))} {unit}")
+        if op in {"penalty", "monthly"} or (
+            (op == "delivery_fee" or self.req.has("postage|freight")) and self.header.field("freight")
+        ):
+            role, description = {
+                "monthly": ("recurring", "monthly fee"),
+                "penalty": ("penalty", "late fee"),
+            }.get(op, ("freight", "shipping fee"))
+            unit = self.data.currency(self.header, role=role)
+            return reply(
+                f"The {description} for {self.title} is {money(self.header.amount(role), unit)}"
+            )
         if op == "due":
             return reply(f"{self.title} is due on {_render_date(self.data, self.header.get('due'))}.")
         if op == "dispatch":
@@ -250,8 +318,8 @@ class Purchase:
         if op in {"origin", "destination"}:
             place = text(self.header.get(op))
             return reply(f"The {op} for {self.title} is {place}.")
-        if op == "return" and self.header.has("returned_on", "returned_at", "actual_return"):
-            v = self.header.pick("returned_on", "returned_at", "actual_return")
+        if op == "return" and self.header.field("returned"):
+            v = self.header.get("returned")
             return (
                 reply(f"Yes. {self.title} was returned on {_render_date(self.data, v)}.")
                 if v
