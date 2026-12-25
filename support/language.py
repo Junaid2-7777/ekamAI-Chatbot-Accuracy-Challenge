@@ -565,7 +565,7 @@ def blocked(message: str) -> bool:
         return True
     if re.search(
         r"\b(?:do it|go ahead|make it so|proceed|badal do|kar do|kar dijiye|kar de|karna hai|"
-        r"give me a refund|i want (?:a )?refund|refund me|issue (?:a |my |the )?refund|"
+        r"(?:process|initiate|approve|send|authorize|start|trigger) (?:a |my |the |this |that )?refund|give me a refund|i want (?:a )?refund|refund me|issue (?:a |my |the )?refund|"
         r"please (?:redirect|add|refund|cancel|change|book|send|move|reschedule|place|reimburse)|"
         r"(?:go ahead and |please |can you |could you |will you )?(?:apply|cancel|delete|reschedule|redirect|renew|modify|change|move|update|approve|hold|book|reserve) (?:order |booking |ref )?[a-z]{1,10} ?\d+|"
         r"(?:you |to )?(?:place|book|reserve|move|change|modify|reschedule|cancel|delete|update|refund|"
@@ -578,7 +578,8 @@ def blocked(message: str) -> bool:
         ):
             return True
     return bool(
-        re.match(
+        not re.match(r"^refund (?:amount|date|status)\b", q)
+        and re.match(
             r"^(?:cancel|refund|return|exchange|book|reserve|reschedule|renew|redirect|buy|order now|place order)\b",
             q,
         )

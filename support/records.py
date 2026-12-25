@@ -3,7 +3,7 @@
 import re
 from dataclasses import dataclass
 
-from support import activity, assets, ledger, policy, receipt, subscriptions
+from support import activity, assets, ledger, policy, receipt, settlements, subscriptions
 from support.dialogue import Frame
 from support.evidence import Missing, money, number, one, qty, reply, require, text
 from support.language import Request, digits, tokens
@@ -164,6 +164,16 @@ class PrivateSubject(Missing):
 
 
 def check_subject(req: Request):
+    if req.has(
+        "notes?|instrument|method|mode of payment|payment mode|gateway|card|third party|mr|mrs|ms|dr"
+    ):
+        raise PrivateSubject()
+    if req.has(
+        r"(?!(?:mai|main|mein|hum|aap|ham|khud)\b)[a-z]{2,} ne (?:total|kitna|kitne|kab|kya|order|payment|service|booking|kaun|actual|advance)"
+    ) or req.has(
+        r"(?!(?:mere|apne|iske|uske|mere ko|apni|booking|order|service|payment|appointment|hum|mere liye)\b)[a-z]{2,} ke liye (?:booking|order|invoice|appointment|payment)"
+    ):
+        raise PrivateSubject()
     if req.has(
         r"that person|another person|someone|their|belongs to|on behalf|person who|someone else|third party|not mine|not my|who|customer|phone|address|agent|driver|redirect|recipient|sender|contact|whose|owner|student|employee|borrower|my friend|guest name|client|requester|contact|learner|why"
     ) or (req.has("name") and not req.has("product name|plan name|site name|course name")):
@@ -406,6 +416,8 @@ class Purchase:
         if result := await subscriptions.report(conn, self):
             return result
         if result := await assets.report(conn, self):
+            return result
+        if result := await settlements.details(conn, self):
             return result
         if result := await receipt.details(conn, self):
             return result

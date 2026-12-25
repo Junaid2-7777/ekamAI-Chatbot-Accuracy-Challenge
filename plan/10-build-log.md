@@ -150,3 +150,9 @@ One feature search resolved the wrong location and a pending arrival date was mi
 
 - A numeric order reference can coincide with a spending threshold. Resolve explicit quoted currency amounts separately. Calculate a tier discount only when the public terms give a simple percentage, ordered amount, exact currency and no unresolved cap or exception. Give a conditional price, never imply a customer's balance or membership has been verified. Retain common exclusions beside named coverage and pair a forfeiture rule with its corresponding cancellation window.
 - Checked 77 requests against disposable PostgreSQL instances, then reran 18 focused tests through HTTP including practice and changed or disabled terms. Mixed scopes, a missing tier offer and an inactive offer have distinct tests.
+
+## Scoped work, advances and refund evidence
+
+- Use exact caller references on the bound source. Include quantity, historical planned or actual cost and independent payments when requested. An ambiguous per-line cost times a quantity greater than one needs reconciliation before reporting an extended service total. Distinguish a service with zero charge from work whose actual cost is unknown.
+- Separate refundability, a recorded refund amount, the refund posting date and the usual processing rule. Only an actual refund timestamp supports an actual date. A payment timestamp cannot substitute. Do not infer that funds reached a bank. A missing amount differs from a recorded zero. Protect requests for payment instruments, action requests and named third-party histories before lookup.
+- 96 focused tests passed including practice and the paired language fixtures. Includes 26 new live HTTP cases with a database edit, a ledger of split payments, pending work, a refund whose local date rolls over at midnight and isolated follow-ups.

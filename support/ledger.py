@@ -205,7 +205,7 @@ def _payments(events):
     ]
 
 
-def _settled(row):
+def is_settled(row):
     s = payment_state(row)
     if s is None:
         # Some ledgers record receipts only, with a mandatory payment instant.
@@ -229,14 +229,14 @@ def _chronological(rows):
     return [r for _, r in sorted(dated, key=lambda v: v[0])]
 
 
-def _paid_value(data, row):
+def paid_value(data, row):
     # Distinguish the amount actually received from a pre-discount charge.
     v = amount(data, row, "net") or amount(data, row, "paid") or amount(data, row, "total")
     require(v)
     return v
 
 
-def _choose_payments(events):
+def payments(events):
     rows = _payments(events)
     if not rows:
         return []
@@ -250,7 +250,7 @@ def _choose_payments(events):
 def payment_status(header, events):
     if state := payment_state(header):
         return state.replace("_", " ")
-    rows = _choose_payments(events)
+    rows = payments(events)
     require(rows)
     states = [payment_state(r) for r in rows]
     require(all(states))
@@ -258,7 +258,7 @@ def payment_status(header, events):
 
 
 def paid(data: Data, header: Row, events: list[Row], req: Request, metric: str):
-    rows = _choose_payments(events)
+    rows = payments(events)
     if (
         metric == "paid"
         and header.has(*_NAMES["paid"])
@@ -270,21 +270,21 @@ def paid(data: Data, header: Row, events: list[Row], req: Request, metric: str):
         require(not state or state in _SETTLED or v.value == 0 or state.startswith("partial"))
         return v, []
     if header.kind == "event" and not rows:
-        require(_settled(header))
-        return _paid_value(data, header), [header]
+        require(is_settled(header))
+        return paid_value(data, header), [header]
     require(rows)
     if metric in {"first", "second", "third"}:
         i = {"first": 0, "second": 1, "third": 2}[metric]
         if req.has("success\\w*|settled|completed"):
-            rows = [r for r in rows if _settled(r)]
+            rows = [r for r in rows if is_settled(r)]
         require(len(rows) > i)
         r = _chronological(rows)[i]
-        return _paid_value(data, r), [r]
-    settled = [r for r in rows if _settled(r)]
+        return paid_value(data, r), [r]
+    settled = [r for r in rows if is_settled(r)]
     require(settled)
     if metric in {"last", "earliest"}:
         settled = [_chronological(settled)[0 if metric == "earliest" else -1]]
-    return sum_of(_paid_value(data, r) for r in settled), settled
+    return sum_of(paid_value(data, r) for r in settled), settled
 
 
 def _monetary_row(header, events, role):
@@ -407,7 +407,7 @@ def describe(data, header, events, req, role):
             display = (
                 "The "
                 + (role + " " if role != "paid" else "")
-                + ("successful " if _settled(r) else f"{payment_state(r)} ")
+                + ("successful " if is_settled(r) else f"{payment_state(r)} ")
                 + "payment"
             )
             when = r.get("paid_time") or r.get("updated")

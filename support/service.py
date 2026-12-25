@@ -19,6 +19,7 @@ from support import (
     qualifiers,
     rates,
     relevance,
+    settlements,
     showings,
     stockcells,
     subscriptions,
@@ -65,6 +66,7 @@ async def answer(conn, cat, req: Request) -> tuple[Reply, Frame]:
             offers=extras.comparing(req)
             or len(req.codes) > 1
             or activity.needs_catalog(req)
+            or settlements.work(data, req)
             or req.has("per day|daily rate")
             or order.frame.operation in {"contents", "warranty", "return", "assembly"},
         )
@@ -75,6 +77,14 @@ async def answer(conn, cat, req: Request) -> tuple[Reply, Frame]:
         req.has(r"vehicles?|cars?")
         and req.has("today|kal|tomorrow|on .*day|next week")
         and req.has("bring|book|available|slot")
+    ):
+        raise Missing()
+    if (
+        req.operation == "refund"
+        and req.has(
+            "and any refunds?|my refund|it refunded|was there|how much was refunded|refund process hua|refund kitna aaya|refund amount|refund status|any refunds? on (?:it|that|this)"
+        )
+        and not req.has(r"polic\w*|rules?|conditions?|if i|can i|usually|general")
     ):
         raise Missing()
     if faq.prioritized(req) or (req.operation == "custom" and req.has("return|refund|exchange")):
