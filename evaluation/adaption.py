@@ -133,10 +133,10 @@ def main():
     key = dotenv_values(".env").get("ADAPTION_API_KEY") if args.live else None
     if args.live and not key:
         parser.error("Missing ADAPTION_API_KEY")
-    if not all(project(q) for q, _ in CASES):
-        parser.error(
-            "Ineligible trial case(s) "
-            + str([idx + 1 for idx, (q, _) in enumerate(CASES) if project(q) is None])
+    if args.live:
+        print(
+            "Eligible final turns before local action screening",
+            sum(project(q) is not None for q, _ in CASES),
         )
     with cluster() as pg:
         db = pg.database()

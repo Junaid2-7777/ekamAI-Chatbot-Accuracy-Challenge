@@ -226,3 +226,16 @@ async def _independent(pg):
                 c.execute(f"DROP TABLE {name}")
             assert (await ask(h, "new"))["handoff"]
     assert len(captured) == 6 and len(set(captured)) == 1
+
+
+@pytest.mark.postgres
+def test_no_network_path_after_development(pg):
+    from evaluation.adaption import DDL, replay
+
+    db = pg.database()
+    with db.owner() as c:
+        c.execute(DDL)
+    db.grant()
+    results = asyncio.run(replay(db), loop_factory=asyncio.SelectorEventLoop)
+    assert len(results) == 24
+    assert all(r.code in {"C", "H"} for r in results)

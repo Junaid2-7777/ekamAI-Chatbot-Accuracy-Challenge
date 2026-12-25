@@ -55,6 +55,14 @@ async def answer(conn, cat, req: Request) -> tuple[Reply, Frame]:
         hire.supports(data) and req.has("hour|rate|rent|per day|per night")
     ):
         return hire.hire(data, req)
+    if req.has(
+        r"eligible|eligibility|qualif\w*|register|sign me|apply for|enroll?\w*|authorize|approve|payment failed|card declined"
+    ):
+        raise Missing()
+    if req.has(
+        r"yesterday|in the past|previously|last (?:week|month|year)|tomorrow|kal|next (?:week|month|year)|was there|used to"
+    ) and req.operation not in {"hours"}:
+        raise Missing()
     search = Search.bind(data, req)
     op = search.frame.operation
     if op in {"delivery_fee", "emi", "assembly"} and search.subjects:

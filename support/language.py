@@ -55,6 +55,24 @@ _WORDS = {
     "baaki": "remaining",
     "baki": "remaining",
     "bache": "remaining",
+    "bacha": "remaining",
+    "bachi": "remaining",
+    "bachen": "remaining",
+    "khali": "remaining",
+    "khaali": "remaining",
+    "बची": "remaining",
+    "खाली": "remaining",
+    "कितना": "kitna",
+    "कितने": "kitna",
+    "कितनी": "kitna",
+    "कब": "when",
+    "कहाँ": "where",
+    "कीमत": "price",
+    "लागत": "cost",
+    "थी": "thi",
+    "था": "tha",
+    "होगी": "hogi",
+    "होगा": "hoga",
     "konsa": "which",
     "kaunse": "which",
     "kaunsa": "which",
@@ -265,7 +283,7 @@ def parse(raw: str, prior: Frame) -> Request:
         ("origin", r"origin|where .*start|sent from|shipped from|dispatch\w* from"),
         (
             "capacity",
-            r"size limit|capacity|how many.*(?:hold|fit|accommodate)|max(?:imum)? (?:seats|occupancy|people|guests)",
+            r"size limit|capacity|how many.*(?:hold|fit|accommodate)|max(?:imum)? (?:seat|spots?|occupancy|people|guests?|persons?)|limit (?:of|for) (?:\d+ )?(?:people|seats?|guests?|occupancy)|total (?:seat|slots?|spots?) (?!available|left|remaining)|total (?:seats?|slots?|spots?)$",
         ),
         ("author", r"who wrote|author|written by"),
         ("languages", r"which languages?|what languages?"),
@@ -314,11 +332,11 @@ def parse(raw: str, prior: Frame) -> Request:
         ("total", r"total|grand total|altogether|pay now|due now|bill amount|combined|cost for"),
         (
             "stock",
-            r"stock|availability|available|remaining|left|balance|how many.*have|anywhere else|still have|other (?:stores?|branches)|mil(?:ega|egi|te|ta|ti)|in hand|kitna.*(?:units?|stock)",
+            r"stock|availability|available|remaining|remain|vacancies|spots? left|left|balance|how many.*have|anywhere else|still have|other (?:stores?|branches)|mil(?:ega|egi|te|ta|ti)|in hand|kitna.*(?:units?|stock)",
         ),
         (
             "price",
-            r"price\w*|cost\w*|fare\w*|rate\w*|how much|kitna|charge\w*|rent|worth|fees?|amount|tariff|kya rate",
+            r"price\w*|cost\w*|fare\w*|rate\w*|how much|kitna|charge\w*|rent|worth|fees?|amount|tariff|kya rate|run me|dena hoga",
         ),
         ("count", r"how many|count|number of"),
         (
@@ -352,6 +370,11 @@ def blocked(message: str) -> bool:
         re.search(r"['’]s\b", raw)
         or re.search(r"\b(?:customer|employee|staff|manager|driver|owner|patron|member)\b", q)
     ):
+        return True
+    if re.search(
+        r"\b(?:sign (?:me|us) up|register (?:me|us)|(?:can|could|would|will) you (?:please )?(?:reserve|reschedule|move|cancel|register|apply|sign|transfer|order|book|confirm|enrol\w*|issue|refund|update|change|send|pay)|enrol+l? (?:me|us)|apply (?:the|a|my|this|that|for)|put me on|place (?:my|an) order|add to (?:cart|my cart)|upgrade me|send (?:it|me) to|make (?:a|the|this) (?:booking|reservation))\b",
+        q,
+    ) and not re.search(r"\b(?:can i|how (?:can|do) i|how to|where to|how does|is it possible)\b", q):
         return True
     if re.search(
         r"\b(?:do it|go ahead|make it so|proceed|badal do|kar do|kar dijiye|kar de|karna hai|"
