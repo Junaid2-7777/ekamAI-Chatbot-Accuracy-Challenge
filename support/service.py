@@ -15,6 +15,7 @@ from support import (
     rates,
     relevance,
     showings,
+    stockcells,
     terms,
     timetable,
     units,
@@ -27,7 +28,7 @@ from support.market import Search
 from support.reader import Data, Projection
 from support.records import Purchase, check_subject, references
 from support.sources import Registry, Session, Source
-from support.stock import availability
+from support.stock import availability, shop_offers
 
 
 async def answer(conn, cat, req: Request) -> tuple[Reply, Frame]:
@@ -92,7 +93,7 @@ async def answer(conn, cat, req: Request) -> tuple[Reply, Frame]:
         or req.prior.operation == "stock"
         or req.has("stock|inventory|remaining quantity")
     )
-    await data.public(conn, stock=stock)
+    await data.public(conn, stock=stock or stockcells.supports(data))
     if showing := showings.resolve(data, req):
         return showing
     if scoped := locations.locate(data, req):
@@ -142,6 +143,7 @@ async def answer(conn, cat, req: Request) -> tuple[Reply, Frame]:
     if op == "warranty" and search.subjects:
         return policy.warranty_list(search), search.frame
     for handler in (
+        stockcells.inspect,
         measures.scalar,
         rates.period_price,
         rates.resources,
@@ -155,6 +157,8 @@ async def answer(conn, cat, req: Request) -> tuple[Reply, Frame]:
     if special := attributes.details(search):
         return special, search.frame
     if special := await capacity.details(conn, search):
+        return special, search.frame
+    if special := shop_offers(search):
         return special, search.frame
     if not search.subjects and (
         search.hits

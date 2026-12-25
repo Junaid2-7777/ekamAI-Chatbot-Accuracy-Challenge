@@ -19,7 +19,9 @@ def practice(pg):
     return db, load(db)
 
 
-@pytest.fixture(scope="session")
+# Each business family gets a fresh service. Production admission stays bounded even
+# as the suite grows beyond one process's maximum number of registrations.
+@pytest.fixture(scope="module")
 def live(pg):
     from evaluation.http import server
 

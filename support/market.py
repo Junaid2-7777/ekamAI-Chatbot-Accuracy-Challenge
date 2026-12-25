@@ -36,6 +36,8 @@ class Offer:
     def names(self) -> list[str]:
         names = []
         for r in reversed(self.rows):
+            if r is not self.rows[0] and r.field("name") == "brand_name":
+                continue
             value = r.get("name")
             if value is None and len(self.rows) == 1:
                 value = r.get("code") or r.get("category")
@@ -55,10 +57,14 @@ class Offer:
     def price(self):
         row = self.for_role("price") or self.for_role("original")
         require(row)
+        if row.field("price") == "discounted_price" and row.get("price") is None:
+            require(row.field("original") in {"unit_price", "price"})
+            return row.amount("original")
         return row.amount("price" if row.field("price") else "original")
 
     def currency(self, data: Data):
-        return data.currency(*self.rows, *([self.for_role("price")] if self.rates else []))
+        rows = (*self.rows, *([self.for_role("price")] if self.rates else []))
+        return data.currency(*rows, role="price" if self.for_role("price") else "original")
 
 
 def offerings(data: Data) -> list[Offer]:
@@ -132,6 +138,14 @@ def add_sites(index: Index, sites: list[Row]):
 def add_offers(index: Index, offers: list[Offer]):
     for i, o in enumerate(offers):
         for r in o.rows:
+            if gender := r.pick("gender", "target_gender"):
+                name = str(gender).casefold()
+                if name in {"male", "men", "men's", "mens", "m"}:
+                    for v in ("men", "male", "mens"):
+                        index.add(i, "audience", v)
+                elif name in {"female", "women", "women's", "womens", "f"}:
+                    for v in ("women", "female", "womens"):
+                        index.add(i, "audience", v)
             if r.pick("edition", "edition_number") is not None:
                 index.add(i, "edition", f"edition {r.pick('edition', 'edition_number')}")
             for role in ("name", "code", "category", "brand", "size", "colour", "material"):
@@ -316,6 +330,20 @@ class Search:
             "most guests|maximum capacity|highest capacity|maximum weight|longest|maximum kw|most seat"
         ):
             frame = frame.edit(ranked=frame.operation)
+        if (
+            frame.operation == "stock"
+            and limit
+            and not (hits.keys() & {"city", "place"})
+            and req.has("available|availability")
+            and not req.has("stock|inventory|qty|quantity|left|pair|units")
+            and not req.has("is it|is that|does it")
+        ):
+            frame = frame.switch("catalog", "list")
+        if frame.operation in {"duration", "weight", "size", "colour", "description", "age"}:
+            if req.has("costlier|most expensive|pricier|costliest"):
+                frame = frame.edit(ranked="maximum")
+            if req.has("cheapest|cheaper|least expensive"):
+                frame = frame.edit(ranked="minimum")
         search = cls(data, req, offers, sites, hits, frame, limit, count)
         grain.constrain(search)
         return search
@@ -333,7 +361,7 @@ class Search:
             title += " at " + site_label(one(attached))
         return title
 
-    def select(self, *, omit=(), eligible=True):
+    def select(self, *, omit=(), eligible=True, ordered=True):
         keys = self.subjects - set(omit)
         choices = [
             o
@@ -350,12 +378,13 @@ class Search:
         # Never promote the database row that won the last comparison to a saved slot.
         if (
             eligible
+            and ordered
             and choices
             and self.frame.get("ranked") in {"minimum", "maximum"}
             and self.frame.operation not in {"minimum", "maximum"}
             and not self.req.has("all|each|every|other|instead|no budget|both")
             and self.req.has(
-                "it|its|that|that one|this|the cheapest|least expensive|same|the most expensive|uska|iska|those|price|how many|what about"
+                "it|its|that|that one|this|the cheapest|least expensive|same|the most expensive|the costlier|the cheaper|uska|iska|those|price|how many|what about"
             )
         ):
             if self.limit:

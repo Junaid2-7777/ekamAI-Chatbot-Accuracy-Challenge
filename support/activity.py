@@ -231,6 +231,15 @@ def _linked(data, header, req):
         if req.has(pattern):
             rows = list(_public_ancestors(data, header))
             choices = [r for r in rows if token in names(r)]
+            if token == "deal":
+                choices.extend(
+                    r for r in data.related(header, "adjustment") if r.has("deal_label", "deal_code")
+                )
+                if choices:
+                    deal = one(choices)
+                    return [
+                        f"The applied deal was {text(deal.get('name'))} ({text(deal.pick('deal_code'))})"
+                    ]
             if not choices and token == "package":
                 choices = [r for r in rows if r.has("package_name", "package_title")]
             if not choices and token == "product":

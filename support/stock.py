@@ -1,8 +1,44 @@
 """Inventory cells at the requested item-location grain."""
 
+from support import relevance
 from support.evidence import money, number, qty, reply, require
 from support.market import Search, site_label
+from support.matching import Hit
 from support.reader import Row
+
+
+def shop_offers(search: Search):
+    """Resolve a site-only product request even when no child labels exist at that site."""
+    req = search.req
+    if (
+        search.subjects - {"grain"}
+        or not search.hits.keys() & {"place", "city"}
+        or not req.has("products?|items?|models?|skus?|goods")
+    ):
+        return None
+    relevance.check(search)
+    sites = search.places()
+    require(sites)
+    joins = [
+        e
+        for e in search.db.edges
+        if e.parent in {s.oid for s in sites}
+        and search.db.shapes[e.child].kind == "offer"
+        and e.validated
+        and e.declared
+    ]
+    require(len(joins) == 1)
+    edge = joins[0]
+    selected = frozenset(
+        i
+        for i, o in enumerate(search.offers)
+        if any(r.oid == edge.child for r in o.rows) and set(search.at_sites(o)).intersection(sites)
+    )
+    if not selected:
+        require(not search.limit and len(sites) == 1 and not req.has("cheapest|price|discount"))
+        return reply(f"No products are listed for {site_label(sites[0])}")
+    search.hits["site_offers"] = Hit("site_offers", "", selected)
+    return None
 
 
 def availability(search: Search):
@@ -14,12 +50,21 @@ def availability(search: Search):
     specific = bool(search.hits.keys() & {"city", "place"})
     require(not specific or sites)
     if not data.rows("stock"):
-        require(not specific)
+        require(not specific or all(search.at_sites(o) for o in offers))
+        if search.limit:
+            offers = search.ranked(offers)
+            require(offers)
         result = []
         for offer in offers:
             amount = number(offer.get("stock"))
             require(amount >= 0)
-            result.append(f"{offer.describe()} has {qty(amount)} in stock")
+            title = search.describe(offer)
+            line = (
+                f"{title} has {qty(amount)} in stock" if amount else f"{title} is out of stock (0 units)"
+            )
+            if search.limit or search.req.has("price|cost"):
+                line += f". The price is {money(offer.price(), offer.currency(data))}"
+            result.append(line)
         return reply(". ".join(sorted(result)))
     if not search.sites:
         sites = [None]

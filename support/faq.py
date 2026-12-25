@@ -38,6 +38,8 @@ _GROUPS = {
     "wifi": "internet",
     "cancel": "cancellation cancellations canceled cancelled cancelling",
     "discount": "discounts rebate",
+    "deal": "coupon coupons deals promo voucher vouchers",
+    "combine": "combined multiple stack stacking",
     "complete": "completed completion completes finished over ended",
     "vacate": "vacating leaving evacuate",
     "custom": "customised customized bespoke customization customisation",
@@ -103,6 +105,7 @@ _SCOPE = {
 
 
 def concepts(value: str):
+    value = re.sub(r"\bcash on delivery\b", "cod cash on delivery", value, flags=re.I)
     terms = {noun(t) for t in tokens(value, language=True)}
     return {_LEXICON.get(t, t) for t in terms - _COMMON if len(t) > 2 and not t.isdigit()}
 
@@ -226,6 +229,14 @@ def _threshold(req: Request, clause: str):
 
 
 def prioritized(req: Request):
+    if req.has(r"cod|cash on delivery") and req.has(
+        "allow\\w*|rules?|polic\\w*|available|can i|do you|kya"
+    ):
+        return True
+    if req.has(r"deals?|coupons?|promo codes?|vouchers?") and req.has(
+        "combin\\w*|multiple|two|together|stack\\w*|more than one"
+    ):
+        return True
     # "Start time" names the anchor in a cutoff question. It need not be the requested fact.
     if req.has("loans?|borrow|lending") and req.has("duration|period|how long|normal|standard|senior"):
         return True
@@ -380,6 +391,8 @@ def candidate(data: Data, req: Request):
     ):
         return None
     keys = concepts(req.q)
+    if "deal" in keys and req.has("two|together|more than one|multiple|stack"):
+        keys.add("combine")
     if req.has("money back"):
         keys.add("refund")
     if not keys:
@@ -409,6 +422,8 @@ def candidate(data: Data, req: Request):
             words.add("grace")
         if r.pick("is_refundable") is True:
             words.add("refund")
+        if keys & {"cod", "deal"} - (title | words):
+            continue
         overlap = (title | words) & keys
         if not overlap or (requested and not overlap & requested and len(overlap - _WEAK) < 2):
             continue

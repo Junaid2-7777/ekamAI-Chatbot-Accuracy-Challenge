@@ -38,6 +38,7 @@ _BASICS = {
     "timezone": ALIASES["timezone"]
     + " default_timezone report_timezone timezone_name local_tz business_tz",
     "asof": ALIASES["asof"] + " asof asof_date reference_day snapshot_day",
+    "prefix": "order_prefix order_code_prefix order_id_prefix order_number_prefix",
     "name": "business_name organisation_name organization_name public_business_name company_name brand_name chain_name trading_name registered_business_name",
     "area": "service_area service_region coverage_area",
     "shipping": "free_shipping_threshold free_delivery_threshold free_delivery_above minimum_free_shipping free_delivery_minimum minimum_for_free_delivery",
@@ -118,6 +119,9 @@ def render(data, key):
         require(unit and re.fullmatch("[A-Z]{3}", unit))
         return f"The currency is {unit}"
     raw = text(one(values(data, key)), 110)
+    if key == "prefix":
+        require(re.fullmatch(r"[A-Za-z][A-Za-z0-9_-]{0,11}", raw))
+        return f"The order number prefix is {raw}"
     if key == "shipping":
         return f"The free shipping threshold is {money(number(raw), data.currency())}"
     if key == "tax":
@@ -135,6 +139,10 @@ def render(data, key):
 
 
 def requested(req: Request):
+    if req.has(
+        "order (?:(?:number|code|id) )?prefix|prefix (?:for|of) (?:the )?orders?"
+    ) and not req.has("my|your password|secret|private|and|token|key|customer|show all"):
+        return ["prefix"]
     if req.has(
         r"order (?:number|ref)|tracking|invoice|customer|phone|contact|private|email|my (?:name|payment)|code|what else|list (?:the |all )?settings|exchange rate|convert|in dollars"
     ):

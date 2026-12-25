@@ -44,7 +44,7 @@ ALIASES = {
         "category category_name type class product_type item_type kind segment family "
         "group_name genre segment_name product_group service_type item_group discipline "
         "department cuisine category_label service_category main_category class_type "
-        "sub_category subcategory"
+        "sub_category subcategory gear_class"
     ),
     "colour": (
         "colour color finish shade hue colour_name color_name finish_name colourway "
@@ -56,7 +56,7 @@ ALIASES = {
         "option_label option_name portion portion_size size_option option_value"
     ),
     "material": "material fabric composition made_of",
-    "brand": "brand manufacturer make maker",
+    "brand": "brand manufacturer make maker brand_name",
     "price": (
         "sale_price selling_price effective_price offer_price discounted_price final_price "
         "current_price special_price price_now price unit_price retail_price unit_cost tariff "
@@ -67,7 +67,7 @@ ALIASES = {
         "per_person_fee per_person_rate rate_per_person fare_per_person price_per_person "
         "rate_per_session price_per_session per_unit_price monthly_fee monthly_price "
         "monthly_charge cost_per_unit cost_per_person retail_rate rate_in_rupees listed_price "
-        "menu_price"
+        "menu_price listed_rate"
     ),
     "original": (
         "mrp list_price original_price retail_price_before_discount regular_price base_price "
@@ -80,7 +80,7 @@ ALIASES = {
         "participants num_people pax_count amount_units"
     ),
     "stock": (
-        "qty_available available_qty stock_qty quantity_available available_quantity "
+        "qty_available available_qty stock_qty quantity_available available_quantity stock_quantity "
         "available_units available_stock stock_on_hand on_hand in_stock remaining_qty "
         "units_left stock inventory seats_left remaining_seats seats_available available_seats "
         "slots_left open_slots slots_available free_slots remaining_capacity spots_left "
@@ -140,7 +140,7 @@ ALIASES = {
         "is_enabled bookable is_bookable is_listed listed is_published published in_service "
         "is_live live is_open_for_booking enabled_for_sale for_sale is_current is_offered "
         "current is_enabled_for_sale bookable_online is_visible on_menu is_on_menu on_sale_now "
-        "is_orderable is_purchasable"
+        "is_orderable is_purchasable is_rentable"
     ),
     "disabled": (
         "discontinued is_discontinued cancelled is_cancelled archived is_archived disabled "
@@ -277,7 +277,7 @@ ALIASES = {
         "postage postage_fee shipping_charge shipping_cost shipping_charges freight "
         "delivery_cost transport_fee"
     ),
-    "weight": "weight_kg weight_in_kg shipment_weight_kg kg weight_g grams weight",
+    "weight": "weight_kg weight_in_kg shipment_weight_kg kg weight_g grams weight_grams weight",
     "party": (
         "party_size people_count pax guest_count attendees participants num_seats ticket_count "
         "passenger_count booked_seats number_of_guests headcount number_of_people guests "
@@ -364,7 +364,7 @@ _OFFER = set(
     car bike access entry tickettype screening admission salon tarif food meal medical therapy
     subscriptiontype jobtype repairtype labtest charge rulebook deliveryzone grade size flavour
     excursion expedition outing trek cruise itinerary circuit fareclass adventure studio classpass attraction destination
-    flavor ingredient tag amenity finish priceband pricelist""".split()
+    flavor ingredient tag amenity finish brand priceband pricelist""".split()
 )
 
 
@@ -416,6 +416,7 @@ def family(table: Relation) -> str:
             excluded.add("customer")
     if (
         words & (_PRIVATE_TABLE - excluded)
+        or ("partner" in words and not ("shop" in words and {"shop_id", "shop_name"} <= names))
         or (
             words
             & {
@@ -424,7 +425,6 @@ def family(table: Relation) -> str:
                 "student",
                 "pupil",
                 "individual",
-                "partner",
                 "attendee",
                 "guest",
                 "consumer",
@@ -495,6 +495,8 @@ def family(table: Relation) -> str:
         or words & {"hour", "holiday", "exception", "closure", "opening", "schedule", "timing"}
     ):
         return "hours"
+    if "deal" in words and {"deal_code", "deal_label"} <= names and not order_keys:
+        return "adjustment"
     if words & {"holiday", "closure", "exception", "timing", "hours", "hour"} and names & {
         "day",
         "date",
@@ -966,9 +968,21 @@ def describe(table: Relation) -> Shape:
     kind = family(table)
     if any(label(c.name) in PUBLIC_FLAGS | RESTRICTED_FLAGS and c.kind != "bool" for c in table.columns):
         return Shape(table, "hidden", {}, {})
+    # On a product model this is a merchandise attribute. Never read customer demographics.
+    product = (
+        kind == "offer"
+        and bool(parts(label(table.name)) & {"product", "model", "sku"})
+        and bool(
+            {label(c.name) for c in table.columns} & {"model_sku", "sku", "product_sku", "product_code"}
+        )
+        and not any(
+            parts(label(c.name)) & {"user", "customer", "client", "buyer", "person", "member"}
+            for c in table.columns
+        )
+    )
     fields = {}
     for c in table.columns:
-        if allowed(c, kind):
+        if allowed(c, kind) or (product and label(c.name) in {"gender", "target_gender"}):
             key = label(c.name)
             if key in fields:
                 # Do not silently bind a second spelling that normalizes to the same role.
@@ -1040,6 +1054,12 @@ def describe(table: Relation) -> Shape:
             base = spec.split()[0]
             candidates = [n for n in candidates if fields[n].numeric]
             candidates.sort(key=lambda n: 0 if n == base or n.startswith(base + "_") else 1)
+        if (
+            role == "original"
+            and kind == "offer"
+            and roles.get("price", ())[:1] == ("discounted_price",)
+        ):
+            candidates.extend(n for n in ("unit_price", "price") if n in fields and fields[n].numeric)
         if role == "name":
             candidates = [
                 n for n in candidates if fields[n].kind in {"text", "varchar", "bpchar", "name", "enum"}

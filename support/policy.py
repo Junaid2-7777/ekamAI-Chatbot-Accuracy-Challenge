@@ -10,6 +10,7 @@ from decimal import Decimal
 
 from dateutil.relativedelta import relativedelta
 
+from support import grain, relevance
 from support.evidence import Missing, date_label, day, money, number, one, qty, reply, require, text
 from support.language import Request, as_number, noun, tokens
 from support.market import Offer, Search
@@ -203,10 +204,48 @@ def _guard(clause: str, amount: Decimal) -> tuple[bool, str, Decimal]:
     raise Missing()
 
 
+def delivery_zone(search):
+    """Return only values stored on the requested delivery region."""
+    req = search.req
+    rows = search.select(eligible=False)
+    if not rows or not all(grain.kind(o.rows[0].shape) == "zone" for o in rows):
+        return None
+    require(
+        len(rows) == 1
+        and not req.has(
+            "express|international|overnight|priority|order total|surcharge|extra|outside|per km|cash|cod"
+        )
+    )
+    offer = one(rows)
+    row = offer.rows[0]
+    require(row.has("base_fee", "delivery_fee", "base_delivery_fee", "base_fee_inr", "delivery_fee_inr"))
+    relevance.check(
+        search, {"base", "zone", "shipping", "delivery", "free", "threshold", "waived", "city"}
+    )
+    require(not search.limit and search.count == 1)
+    name = offer.describe()
+    if not offer.active():
+        return reply(f"The {name} delivery zone is inactive")
+    amount = number(
+        row.pick("base_delivery_fee", "delivery_fee", "base_fee", "base_fee_inr", "delivery_fee_inr")
+    )
+    currency = offer.currency(search.db)
+    result = f"The base delivery fee for {name} is {money(amount, currency)}"
+    if req.has("free|threshold|waived"):
+        threshold = number(
+            row.pick("free_above_amount", "free_delivery_threshold", "free_order_minimum")
+        )
+        require(threshold >= 0)
+        result += f". The listed free delivery threshold is {money(threshold, currency)}"
+    return reply(result)
+
+
 def priced_policy(search: Search):
     req = search.req
     op = search.frame.operation
     require(search.subjects and op in {"delivery_fee", "emi", "assembly"})
+    if op == "delivery_fee" and (zone := delivery_zone(search)):
+        return zone
     offer = one(search.select())
     currency = offer.currency(search.db)
     total = offer.price() * search.count

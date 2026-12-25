@@ -18,6 +18,8 @@ def kind(shape):
         return "batch"
     if "addon" in words or "add_on" in label(shape.relation.name):
         return "addon"
+    if words & {"product", "sku"} or keys & {"product_name", "product_sku"}:
+        return "product"
     if "zone" in words:
         return "zone"
     if "package" in words or keys & {"package_name", "package_title"}:
@@ -38,6 +40,7 @@ _REQUEST = {
     "kit": r"kits?",
     "addon": r"add ons?|addons?|optional extras?",
     "zone": r"zones?",
+    "product": r"products?|items?|goods|skus?",
     "package": r"packages?",
     "class": r"classes|class|workshops?|courses?",
     "plan": r"plans?|passes|pass",

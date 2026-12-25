@@ -2,6 +2,7 @@
 
 import re
 
+from support import relevance
 from support.evidence import Missing, date_label, money, number, one, qty, reply, require, text
 from support.language import Limit, boundary
 from support.market import Offer, Search
@@ -119,89 +120,149 @@ def _phrases(field):
     return name, {name}
 
 
-def _requests(search, options):
-    spans = {}
-    for o in options:
-        for r in o.rows:
-            for field, col in r.shape.fields.items():
-                if col.kind != "bool" or field in r.shape.candidates(
-                    "enabled", "disabled", "availability"
-                ):
-                    continue
-                info = _phrases(field)
-                if not info:
-                    continue
-                key, forms = info
-                for form in forms:
-                    if m := re.search(r"\b" + re.escape(form) + r"\b", search.req.q):
-                        earlier = search.req.q[: m.start()].split()
-                        negative = any(
-                            t in {"without", "except", "excluding", "not", "non", "no", "nahi"}
-                            for t in earlier[-3:]
-                        )
-                        spans.setdefault((key, negative), set()).add(field)
-    return spans
+def _available_flags(options):
+    fields = {}
+    for shape in {r.oid: r.shape for o in options for r in o.rows}.values():
+        for field, col in shape.fields.items():
+            if col.kind == "bool" and field not in shape.candidates(
+                "enabled", "disabled", "availability"
+            ):
+                if info := _phrases(field):
+                    key, forms = info
+                    for form in forms:
+                        fields.setdefault(form, {}).setdefault(key, set()).add(field)
+    return fields
+
+
+def _apply(search, base, asked, fields):
+    clauses = []
+    base = set(base)
+    valid = {i for i, o in enumerate(search.offers) if o in base}
+    for form, negative in asked.items():
+        require(form in fields)
+        meaning = fields[form]
+        name = one(meaning)
+        columns = meaning[name]
+        clauses.append(("without " if negative else "") + name)
+        subset = set()
+        for i in valid:
+            flags = {r.fields[k] for r in search.offers[i].rows for k in columns if k in r.fields}
+            value = one(flags)
+            require(isinstance(value, bool))
+            if value != negative:
+                subset.add(i)
+        valid = subset
+    return " and ".join(clauses), frozenset(valid)
 
 
 def features(search):
-    if not search.offers:
+    """A filter is a user constraint. A yes/no question tests the prior selection."""
+    prior = search.frame.get("flag_requirements", "")
+    if not search.offers or (not search.subjects and "feature" in search.hits):
         return None
-    base = search.select()
-    asks = _requests(search, base)
+    fields = _available_flags(search.offers)
+    req = search.req
+    asks = {}
+    used = set()
+    for form in sorted(fields, key=lambda x: (-len(x), x)):
+        for m in re.finditer(r"\b" + re.escape(form) + r"\b", req.q):
+            earlier = req.q[: m.start()].split()
+            positions = set(range(len(earlier), len(earlier) + len(form.split())))
+            if positions & used:
+                continue
+            negative = bool(
+                re.search(
+                    r"\b(?:without|except|excluding|not|non|no|nahi)(?: a| any)? $", req.q[: m.start()]
+                )
+            )
+            require(form not in asks or asks[form] == negative)
+            asks[form] = negative
+            used.update(positions)
+    remembered = {term[1:]: term[0] == "-" for term in prior.split("|") if term}
+    if not asks and not remembered:
+        return None
+    base = search.select(ordered=False)
+    require(base)
+    singular = bool(
+        (
+            search.hits.keys() & {"subject", "code"}
+            or req.has("it|that one|this one|iska|uska|that|the cheapest")
+        )
+        and req.operation in {"", "list", "stock"}
+        and not req.has("price|cost|how many|left|stock|show|list|which|under|below|any|all")
+    )
+    if remembered:
+        if not singular:
+            for form in asks:
+                remembered.pop(form, None)
+        phrase, ids = _apply(search, base, remembered, fields)
+        search.hits["flag"] = Hit("flag", phrase, ids)
+        base = search.select(ordered=False)
+        require(base)
     if not asks:
         return None
-    require(not search.req.has("or|versus|vs|either") or len(asks) == 1)
-    want = []
-    for (name, negative), columns in asks.items():
-
-        def truth(o, fields=columns):
-            flags = {r.fields[k] for r in o.rows for k in fields if k in r.fields}
-            v = one(flags)
-            require(isinstance(v, bool))
-            return v
-
-        want.append((name, negative, {id(o) for o in base if truth(o) != negative}))
-    choices = set.intersection(*(ids for _, _, ids in want))
-    phrase = " and ".join(("without " if no else "") + n for n, no, _ in want)
-    req = search.req
-    if (
-        search.hits.keys() & {"subject", "code"}
-        and req.operation in {"", "list", "stock"}
-        and not req.has("price|cost|how many|left|stock|show|list|which")
-    ):
-        if choices == {id(x) for x in base} or not choices:
-            titles = ", ".join(sorted({search.describe(x) for x in base}))
-            if len(want) == 1:
-                n, neg, _ = want[0]
-                included = bool(choices) != neg
-                if n == "online":
-                    statement = "is offered online" if included else "is not offered online"
-                elif n in {
-                    "remote",
-                    "vegan",
-                    "vegetarian",
-                    "refundable",
-                    "wireless",
-                    "waterproof",
-                    "renewable",
-                    "pet friendly",
-                }:
-                    statement = f"is {n}" if included else f"is not {n}"
-                else:
-                    statement = ("includes " if included else "does not include ") + n
-                prefix = "Yes" if included else "No"
-                return reply(f"{prefix}. {titles} {statement}")
-    if not choices:
+    require(not req.has("or|versus|vs|either") or len(asks) == 1)
+    if singular and search.frame.get("ranked"):
+        base = search.select()
+        if search.frame.operation in {"minimum", "maximum"}:
+            base = search.ranked(base)
+    require(base)
+    phrase, ids = _apply(search, base, asks, fields)
+    search.hits["flag"] = Hit("flag", phrase, ids, frozenset(used))
+    relevance.check(
+        search,
+        {
+            "come",
+            "comes",
+            "included",
+            "include",
+            "does",
+            "do",
+            "suggest",
+            "recommend",
+            "without",
+            "excluding",
+            "except",
+            "non",
+        },
+    )
+    if singular:
+        require(len(asks) == 1 and (not ids or len(ids) == len(base)))
+        titles = ", ".join(sorted({search.describe(x) for x in base}))
+        form, neg = next(iter(asks.items()))
+        n = one(fields[form])
+        included = bool(ids) != neg
+        if n == "online":
+            statement = "is offered online" if included else "is not offered online"
+        elif n in {
+            "remote",
+            "vegan",
+            "vegetarian",
+            "refundable",
+            "wireless",
+            "waterproof",
+            "renewable",
+            "pet friendly",
+            "unisex",
+            "premium",
+        } or n.endswith(" free"):
+            statement = f"is {n}" if included else f"is not {n}"
+        else:
+            statement = ("includes " if included else "does not include ") + n
+        prefix = "Yes" if ids else "No"
+        return reply(f"{prefix}. {titles} {statement}")
+    if not ids:
         return reply(f"No matching offering meets the requested {phrase} condition.")
-    search.hits["flag"] = Hit(
-        "flag", phrase, frozenset(i for i, o in enumerate(search.offers) if id(o) in choices)
+    remembered.update(asks)
+    search.frame = search.frame.edit(
+        flag_requirements="|".join(("-" if neg else "+") + form for form, neg in remembered.items())
     )
     if req.operation in {"", "list"} and not search.limit:
         selected = search.select()
         lines = []
         for o in selected:
             name = search.describe(o)
-            if o.for_role("price"):
+            if o.for_role("price") or o.for_role("original"):
                 name += f" ({money(o.price(), o.currency(search.db))})"
             lines.append(name)
         require(lines)
@@ -273,7 +334,7 @@ def _detail(search: Search, o: Offer, op):
             "kg"
             if k.endswith("kg")
             else "g"
-            if k in {"weight_g", "grams"}
+            if k in {"weight_g", "grams", "weight_grams", "weight_in_grams", "weight_gm"}
             else text(o.pick("weight_unit"))
         )
         return f"weighs {qty(o.get('weight'))} {unit}"
@@ -302,10 +363,10 @@ def _detail(search: Search, o: Offer, op):
 def details(search: Search):
     req = search.req
     op = search.frame.operation
-    if not search.subjects:
-        return None
     if special := features(search):
         return special
+    if not search.subjects:
+        return None
     if op in {
         "duration",
         "age",
@@ -342,6 +403,8 @@ def details(search: Search):
             lines.append(line.rstrip("."))
         return reply(". ".join(sorted(set(lines))))
     compare = req.has("difference|how much (?:more|cheaper|less)|compare|vs|versus|costlier by")
+    if compare and op == "discount" and req.has("difference|minus") and len(search.select()) == 1:
+        return search.catalog()
     if (compare and req.has("price|cost|more|cheaper|less|rate|fee|expensive|costlier")) or (
         op == "total" and req.has("and|plus|together|both|combined") and len(search.select()) > 1
     ):

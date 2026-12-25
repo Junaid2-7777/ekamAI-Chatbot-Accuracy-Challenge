@@ -22,7 +22,8 @@ def one(items):
         value = next(iterator)
     except StopIteration:
         raise Missing() from None
-    if next(iterator, None) is not None:
+    end = object()
+    if next(iterator, end) is not end:
         raise Missing()
     return value
 

@@ -87,7 +87,7 @@ def references(req: Request) -> tuple[str, ...]:
         )
         or (
             req.has(
-                "kitna tha|kitna thi|billed|charged|quoted|inspection|outage|total fee|total cost|paid|paid for|my loan|unpaid|kit details|kitna items|loan ref|bill|tax amount|charge for|billed on"
+                "total for|total of|kitna tha|kitna thi|billed|charged|quoted|inspection|outage|total fee|total cost|paid|paid for|my loan|unpaid|kit details|kitna items|loan ref|bill|tax amount|charge for|billed on"
             )
             and any(len(k) >= 6 and any(c.isalpha() for c in k) for k in refs)
         )

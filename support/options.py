@@ -63,7 +63,7 @@ def _choices(search):
             require(isinstance(flag, bool))
             if flag and row.active():
                 matches.append(row)
-        if search.subjects:
+        if search.subjects - {"grain"}:
             scoped = one(search.select())
             flags = [
                 r in matches

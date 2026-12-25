@@ -295,6 +295,8 @@ def parse(raw: str, prior: Frame) -> Request:
         ),
         ("tier", r"tier|membership (?:type|level)|plan level|what plan am i"),
         ("monthly", r"monthly (?:charge\w*|price|fees?|amount|cost|rate)|per month"),
+        ("size", r"pack size|size of (?:the )?pack|what size (?:does|is)"),
+        ("colour", r"what color is|which color is|ka color kya"),
         ("weight", r"how heavy|weigh\w*|what weight"),
         (
             "party",
@@ -368,7 +370,7 @@ def parse(raw: str, prior: Frame) -> Request:
             "minimum",
             r"cheapest|most affordable|lowest|least expensive|minimum price|cheaper|best price|lowest priced",
         ),
-        ("maximum", r"most expensive|costliest|highest|largest"),
+        ("maximum", r"most expensive|costliest|costlier|pricier|highest|largest"),
         ("discount", r"discount\w*|savings?|off mrp|offer on|how much off"),
         ("validity", r"validity|valid for|kitna day chalega"),
         (
