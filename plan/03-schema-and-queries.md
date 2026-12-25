@@ -94,6 +94,6 @@ A second path may be more informative than a second model vote. Test a second pa
 - Two schemas with the same relation names, different meanings and overlapping codes remain isolated.
 - An unseen schema with mixed-case names, a composite edge, undeclared relationship and an unconnected policy table works where evidence permits. Unrecoverable edges cause no invented facts.
 - A new field with a very similar name and wrong role cannot change the outcome of a previously exact question.
-- The [four SQL experiments](../docs/research/12-transfer-experiments.md) are reproduced end to end. Check both changed and unchanged answers after each mutation.
+- Recreate the [four SQL experiments](../docs/research/12-transfer-experiments.md) as committed ordinary tables in an owned test database. The original temporary tables are invisible to other sessions. Expose necessary business semantics, including unit, timezone and billing rules, as authorized test data. Then remove those settings to check unsupported inferences. Check both changed and unchanged answers after each mutation.
 - Reordering columns or rows leaves ties and totals unchanged. A change in actual shipment, price, eligible flag or rule changes just the relevant claims.
 - The runtime contains no business-specific overrides, known practice products, typed answers or hidden lookups of repository documents.

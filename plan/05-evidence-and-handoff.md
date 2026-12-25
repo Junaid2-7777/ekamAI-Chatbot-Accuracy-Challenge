@@ -90,7 +90,7 @@ For the same policy, ask “What is the cutoff?”, “Do I qualify?” and “P
 
 | Request | Customer-facing answer | Handoff |
 |---|---|---|
-| Two passengers on the cheapest local-day sailing from the [time experiment](../docs/research/12-transfer-experiments.md) | “The 00:00 and 10:30 departures on 7 January both cost 200 for two passengers.” The fixture gives no currency label. | false |
+| Two passengers on the cheapest local-day sailing from the [time experiment](../docs/research/12-transfer-experiments.md), with per-passenger pricing and Asia/Kolkata explicit in a test settings relation | “The 00:00 and 10:30 departures on 7 January both cost 200 for two passengers.” The fixture gives no currency label. | false |
 | General workshop cutoff | “For an unused regular ticket, ask at least 24 hours before the start. Sponsored tickets are excluded unless the venue closes. A closure lets every ticket reschedule.” | false |
 | Eligible user asks for the actual reschedule | “A team member will help you change the booking.” | true |
 | A customer asks whether another patron bought a pass | “I can’t share another customer’s details. A team member can help with your own booking.” | true |

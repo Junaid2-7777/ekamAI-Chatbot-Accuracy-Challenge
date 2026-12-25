@@ -17,9 +17,9 @@ flowchart TD
     L -->|eligible language only| A["Adaption Labs"]
     A -->|validated slot choices| M["Apply edits to user constraints"]
     L -->|local path| M
-    M --> B["Bind roles, values and paths locally"]
+    M --> B["Rank candidate roles and paths locally"]
     R --> B
-    B --> Q["One short, read-only snapshot"]
+    B --> Q["One read-only snapshot for probes, bindings and checks"]
     Q --> F["Check coverage, grain, dates and claims"]
     F -->|complete| T["Render supported facts"]
     L -->|requires a person| H["Polite handoff"]
@@ -73,7 +73,7 @@ B2 permits retaining what is needed to handle a connection. B3 prohibits storing
 
 1. Establish an outer deadline, resolve the source and acquire the relevant session lock. Different sessions proceed concurrently. Validate body types exactly. A source missing after restart must never fall through to another.
 2. Classify private, disputed or action requests. Resolve high-risk pronouns locally before substantive access. Skip any uncertain external call. For eligible language, prepare the closed representation, apply the best validated interpretation or use the local parse.
-3. Apply edits to the most recent compatible user-supplied frame. Keep original span provenance locally. Ensure a failed or ambiguous turn cannot silently corrupt the last useful request. Let an explicit new topic supersede an old frame.
+3. Apply edits to the most recent compatible user-supplied frame. Keep original span provenance locally. Ensure a failed or ambiguous turn cannot silently corrupt the last useful request. Let an explicit new topic supersede an old frame. A blocked or disputed topic change clears dependent private references immediately. Never store its prohibited target. A subsequent fragment about an address cannot fall back to the last valid personal record.
 4. Rank role and path candidates without rows, acquire a scoped database connection, then run value probes, authorized fact reads, policy resolution and targeted cross-checks in the same short read-only snapshot. No connection remains checked out while waiting on an external model.
 5. Either produce supported claims or return a reasoned handoff. End the transaction, release the connection, enforce the exact output contract, and update only allowed user context. Discard temporary rows and evidence even on failure. On cancellation, roll back or discard the connection. No background retry should change a completed turn.
 
