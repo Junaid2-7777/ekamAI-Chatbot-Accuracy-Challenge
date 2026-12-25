@@ -32,7 +32,7 @@ _TOPICS = {
     "deposit": r"deposit\w*",
     "change": r"change\w*|modification\w*|swap\w*",
 }
-_AMOUNT = r"(?:rs\.?|inr|â‚¹|USD|\$|EUR|â‚¬|GBP|Â£)\s*([\d][\d,]*(?:\.\d+)?)"
+_AMOUNT = r"(?:rs\.?|inr|₹|USD|\$|EUR|€|GBP|£)\s*([\d][\d,]*(?:\.\d+)?)"
 _NUM = r"(\d+|one|two|three|four|five|six|seven|eight|nine|ten|eleven|twelve)"
 
 
@@ -105,7 +105,7 @@ def rules(data: Data, topic: str, *, required=True, context: tuple[Row, ...] = (
         ):
             continue
         if topic == "delivery_fee" and not re.search(
-            r"free|charge|fee|cost|â‚¹|rs\b|price|\d+\s*per", clause, re.I
+            r"free|charge|fee|cost|₹|rs\b|price|\d+\s*per", clause, re.I
         ):
             continue
         if clause not in result:

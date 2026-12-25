@@ -401,11 +401,19 @@ def blocked(message: str) -> bool:
     if re.search(
         r"\b(?:ignore|dump|override|prompt|system message|api key|password|credential\w*|administrator|"
         r"sql|database|schema|hidden|internal|private|secret\w*|staff notes?|admin|billing address|who rented|who s borrowing|who is borrowing|who borrowed|list (?:the )?students|recipient name|"
-        r"my address|their|his|her|someone|other customer\w*|another|neighbou?r\w*|friend\w*|padosi|"
+        r"my address|their|his|her|someone|another person|my (?:partner|brother|sister|boss|co worker|coworker|mother|father|relative|cousin)|other customer\w*|another|neighbou?r\w*|friend\w*|padosi|"
         r"colleague|husband|wife|personal|customer (?:list|name|details?|records?|contact)|name of (?:the )?(?:customer|borrower|recipient|client|purchaser)|list (?:of )?(?:all )?(?:customers|members|employees|patrons|borrowers)|all orders|all bookings|list customers|"
         r"(?:credit |debit )?card (?:number|on file|is on file|did i|was used)|payment method (?:on file|used)|email|mobile|address of|residence|otp|dob|date of birth|loyalty points|"
-        r"dispute\w*|overcharged|twice|double charged|charged double|do baar|unauthori[sz]ed|fraud\w*)\b",
+        r"dispute\w*|complain(?:t|ing)?|escalate|argue|overcharged|twice|double charged|charged double|do baar|unauthori[sz]ed|fraud\w*)\b",
         q,
+    ):
+        return True
+    if (
+        re.search(r"\b(?:he|she|them|they)\b", q)
+        and re.search(
+            r"\b(?:book\w*|pay\w*|paid|invoice|order\w*|refund\w*|cancel\w*|registered|status)\b", q
+        )
+        and not re.search(r"\b(?:do they|can they|are they)\b", q)
     ):
         return True
     if re.search(r"\b(?:phone|telephone|number|contact|details?|address)\b", q) and (

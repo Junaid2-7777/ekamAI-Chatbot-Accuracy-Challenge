@@ -1,76 +1,344 @@
-"""Public procedures. Match complete clauses and headings, not arbitrary row snippets."""
+"""Match whole applicable public clauses and preserve exceptions in the answer."""
 
 import re
+from dataclasses import dataclass
 
 from support import policy
-from support.evidence import money, number, one, qty, reply, require, text
+from support.evidence import Missing, money, number, one, qty, reply, require, text
 from support.language import Request, as_number, noun, tokens
-from support.reader import Data
+from support.reader import Data, Row
+from support.structure import label
 
-_GROUPS = [
-    {"damage", "damaged", "damages", "broken", "breakage", "compensation"},
-    {"pick", "pickup", "collect", "collection", "collecting"},
-    {"document", "documents", "proof", "bring", "carry"},
-    {"transfer", "switch", "transferring", "transferred"},
-    {"reschedule", "rescheduling", "postpone"},
-    {"late", "overdue", "delay", "delayed"},
-    {"renew", "renewal", "renewals", "renewing", "extend", "extension"},
-    {"payment", "pay", "paying", "payments"},
-    {"delivery", "deliver", "shipping", "ship"},
-    {"replacement", "replace", "exchange"},
-    {"refund", "refunded", "refunds"},
-    {"dispatch", "dispatched", "dispatching"},
-    {"parking", "park", "carpark"},
-    {"bag", "luggage", "baggage"},
-    {"change", "modify", "modification"},
-    {"children", "child", "kid", "kids"},
-    {"wifi", "wi-fi", "internet"},
-]
-_LEXICON = {v: min(group) for group in _GROUPS for v in group}
+# Keep distinctions such as cancellation vs refund, policy vs account status,
+# fee vs cutoff, refund eligibility vs processing, and protection vs repair.
+_GROUPS = {
+    "damage": "damaged damages broken breakage compensation scratched defective",
+    "pickup": "pick collect collection collecting",
+    "document": "documents proof bring carry identification id",
+    "transfer": "switch transferring transferred",
+    "reschedule": "rescheduling postpone rescheduled",
+    "late": "overdue delay delayed",
+    "renew": "renewal renewals renewing extend extension",
+    "pay": "payment paying payments",
+    "delivery": "deliver shipping ship shipped courier",
+    "replacement": "replace exchange",
+    "refund": "refunded refunds refundable refunding",
+    "return": "returned returning returns wapas",
+    "dispatch": "dispatched dispatching",
+    "parking": "park carpark",
+    "bag": "luggage baggage suitcase",
+    "change": "modify modification changing changed",
+    "child": "children kid kids",
+    "wifi": "internet",
+    "cancel": "cancellation cancellations canceled cancelled cancelling",
+    "discount": "discounts rebate",
+    "complete": "completed completion completes finished over ended",
+    "vacate": "vacating leaving evacuate",
+    "custom": "customised customized bespoke customization customisation",
+    "limit": "max maximum exceeding exceed allowed",
+    "restrict": "restricted prohibited ban banned forbidden",
+    "fee": "charge fees charges charged",
+    "book": "booking booked reservation reservations",
+    "meal": "meals food",
+    "before": "prior advance",
+    "start": "starts started starting",
+    "show": "screening showtime",
+    "process": "processing processed",
+    "charge": "charging",
+    "signup": "register registration enrolment enrollment joining",
+    "membership": "memberships member members",
+    "eligible": "eligibility qualifies qualify",
+    "working": "business",
+    "latefee": "penalty fine",
+}
+_LEXICON = {v: key for key, group in _GROUPS.items() for v in [key, *group.split()]}
 _COMMON = set(
-    "a the by for to an your i my our their is be are how can what when policy rule term do does on in it time have has me at and need free fee charge cost if this that you allow price one day book customer of with or per please about tell any get".split()
+    "a the by for to an your i my our their is be are how can what when policy rule term do does on in it time have has me at and need free cost if this that you allow price one day customer of with or per please about tell any get there applies apply mandatory strict available information happen requirement required much more procedure know only system normal much even possible where will would should after for under may asked before regarding item currently extra want kitna hai ka kya hai tha kab agar tak toh milega mujhe when then order thing minute closure".split()
 )
+_WEAK = {
+    "book",
+    "fee",
+    "limit",
+    "pay",
+    "late",
+    "start",
+    "complete",
+    "return",
+    "process",
+    "charge",
+    "available",
+    "before",
+    "approval",
+    "working",
+    "allow",
+    "accepted",
+    "allowed",
+    "show",
+}
+_SCOPE = {
+    "branch_id",
+    "service_id",
+    "site_id",
+    "store_id",
+    "category_id",
+    "location_id",
+    "product_id",
+    "plan_id",
+    "region",
+    "membership_type",
+    "tier",
+    "channel",
+    "variant_id",
+    "customer_type",
+    "product_category",
+    "product_type",
+    "branch",
+}
 
 
 def concepts(value: str):
-    words = {noun(t) for t in tokens(value)}
-    return {_LEXICON.get(t, t) for t in words - _COMMON if len(t) > 2 and not t.isdigit()}
+    terms = {noun(t) for t in tokens(value, language=True)}
+    return {_LEXICON.get(t, t) for t in terms - _COMMON if len(t) > 2 and not t.isdigit()}
+
+
+def _allowed(row: Row):
+    return not any(
+        str(row.fields[k]).strip().casefold() not in {"*", "all", "global", "any", "everyone", "general"}
+        for k in row.fields.keys() & _SCOPE
+    )
+
+
+@dataclass(frozen=True, slots=True)
+class Clause:
+    row: Row
+    heading: set[str]
+    body: set[str]
+    score: int
+
+    def render(self, req: Request):
+        s = text(self.row.get("body"), 780)
+        scope = self.row.pick("applies_to", "applicability", "applies_to_type")
+        if scope and str(scope).strip().casefold() not in {
+            "*",
+            "all",
+            "any",
+            "global",
+            "everyone",
+            "general",
+        }:
+            s = f"For {text(scope, 75).replace('_', ' ')} — {s}"
+        if req.has("mandatory|strict|optional|required") and self.row.has(
+            "is_mandatory", "mandatory", "is_strict"
+        ):
+            v = self.row.pick("is_mandatory", "mandatory", "is_strict")
+            require(isinstance(v, bool))
+            term = "strict" if self.row.has("is_strict") else "mandatory"
+            s = s.rstrip(".") + ". The rule is marked " + (term if v else "as not " + term) + "."
+        return s
+
+
+def _threshold(req: Request, clause: str):
+    # For an explicit relative cutoff only. Don't infer a booking's eligibility,
+    # invent clock times or drop an independent condition on the ticket.
+    if not req.has(r"if i|can i|do i|am i|will i|would i|would it"):
+        return ""
+    hours = re.search(r"\b(\d+(?:\.\d+)?|\w+) (hour|day|min) (?:before|prior|ahead)\b", req.q)
+    if not hours or req.has("after|business|working"):
+        return ""
+    delta = as_number(hours[1])
+    if delta is None:
+        return ""
+    body = " ".join(tokens(clause, language=True))
+    match = re.search(
+        r"\b(at least |more than |minimum of |no less than |must be made |minimum )?(\w+) (hour|day|min) (?:before|prior|ahead)\b",
+        body,
+    )
+    if (
+        not match
+        or not match[1]
+        or re.search(
+            r"\b(?:unless|except|only if|provided|but|working|business|override|depending|exclud\w*|after|within|or|waiver|valid|emergency)\b",
+            body,
+        )
+    ):
+        return ""
+    threshold = as_number(match[2])
+    if not threshold:
+        return ""
+    mins = {"day": 1440, "hour": 60, "min": 1}
+    v = delta * mins[hours[2]]
+    c = threshold * mins[match[3]]
+    meets = v > c if match[1].strip() == "more than" else v >= c
+    if (
+        re.search(r"\bfull refund", body)
+        and req.has("full refund")
+        and not re.search(r"\b(?:no|not|non|never)\b", body)
+    ):
+        if not meets:
+            return "No. That is too late for the full refund cutoff. "
+        if not re.search(
+            r"\b(?:unused|regular|promo\w*|ticket type|qualifying|nonrefundable|confirmed|available|and|original|refundable booking)\b",
+            body,
+        ):
+            return "Yes, that meets the full refund timing requirement. "
+        return "That meets the timing requirement. "
+    return "That meets the stated cutoff. " if meets else "That misses the stated cutoff. "
+
+
+def prioritized(req: Request):
+    return req.has(
+        r"polic\w*|rules?|terms?|conditions?|mandatory|allowed|prohibited|are .* permitted|restrictions?|documents?|(?:what|which) (?:happens|fees?|charges?|proof)|can i (?:bring|carry)|(?:minimum|maximum) (?:weight|charge) (?:for|accepted|allowed)|how long can|what if|eligibility criteria|procedur\w*|which circumstances|is it necessary"
+    ) or req.operation in {"refund", "cancel", "return"}
 
 
 def candidate(data: Data, req: Request):
-    if (
-        req.has(r"what if|can i still|am i|my order|is it possible|is my|can you|are we|should i pay")
-        or req.codes
+    explicit = prioritized(req)
+    if req.has(
+        r"my order|my booking|can you|can we|should i pay|i received|why|approved?|approval status|got|pending|status|was my|when.*my refund|i was|i want|file a claim|make a claim|where is my|account"
+    ) or any(any(c.isalpha() for c in code) for code in req.codes):
+        return None
+    if not explicit and not req.has(
+        r"how|what|when|polic\w*|rules?|terms?|documents?|bring|require\w*|conditions?|need|do i|can i|allowed"
     ):
         return None
-    if not req.has(
-        r"how|what|when|polic\w*|rules?|terms?|documents?|bring|require\w*|conditions?|need|do i|can i"
+    if not explicit and (
+        req.operation
+        in {
+            "count",
+            "stock",
+            "total",
+            "price",
+            "minimum",
+            "maximum",
+            "capacity",
+            "age",
+            "monthly",
+            "discount",
+            "status",
+            "start",
+            "end",
+            "weight",
+            "tier",
+        }
+        or req.has("percentage|surcharge|which of|how many|how much.*cost|total|maximum declared")
+    ):
+        return None
+    if req.has(r"custom\w*") and not req.has(r"return\w*|refund\w*|exchang\w*|policy|rules?"):
+        return None
+    if req.has(
+        "launch|release|which .* cheapest|phone|email|address|medical|ingredient|hours today|this ticket|that ticket|my ticket"
     ):
         return None
     keys = concepts(req.q)
+    if req.has("money back"):
+        keys.add("refund")
+    if not keys:
+        return None
+    requested = keys & {
+        "refund",
+        "return",
+        "cancel",
+        "warranty",
+        "custom",
+        "reschedule",
+        "discount",
+        "eligible",
+        "damage",
+        "renew",
+    }
     matches = []
-    for row in data.rows("rule"):
-        if not row.get("body"):
+    for r in data.rows("rule"):
+        body = r.get("body")
+        if not body or not _allowed(r):
             continue
-        title = concepts(str(row.get("heading") or ""))
-        body = concepts(str(row.get("body")))
-        specific = keys & title
-        related = keys & body
-        if not specific and len(related) < 2:
+        title = concepts(label(str(r.get("heading") or "")).replace("_", " "))
+        words = concepts(str(body))
+        overlap = (title | words) & keys
+        if not overlap or (requested and not overlap & requested and len(overlap - _WEAK) < 2):
             continue
-        if any(
-            k in row.fields and row.fields[k] is not None
-            for k in ("branch_id", "site_id", "product_id", "plan_id", "tier", "region", "channel")
+        if not explicit and not (keys & title or len(words & keys) >= 2):
+            continue
+        if not (overlap - _WEAK or keys & title or len(overlap) > 1):
+            continue
+        if not explicit and not (keys & title - _WEAK or len(overlap - _WEAK) >= 2):
+            continue
+        if "custom" in keys and "custom" not in overlap:
+            continue
+        if (
+            req.has(r"partial|full")
+            and not ({"partial", "full"} & overlap)
+            and not ({"refund", "cancel"} & overlap and "refund" in words)
         ):
             continue
-        if not policy.current_rule(data, row):
+        if not policy.current_rule(data, r):
             continue
-        matches.append((3 * len(specific) + len(related), row))
+        score = (
+            3 * len(title & keys)
+            + 2 * len(words & keys)
+            + 3 * len((overlap - _WEAK) - requested - {"delivery"})
+            + len(requested & overlap)
+        )
+        if (
+            req.has("kitna day|processing time|how long|working day|when.*refund")
+            and "refund" in overlap
+            and re.search("working days|business days|after approval|after processing", str(body), re.I)
+        ):
+            score += 8
+        if "refund" in keys and "refund" not in words | title:
+            score -= 3
+        matches.append(Clause(r, title, words, score))
     if not matches:
         return None
-    best = max(s for s, _ in matches)
-    row = one(r for score, r in matches if score == best)
-    return reply(text(row.get("body"), 750))
+    best = max(c.score for c in matches)
+    winners = [c for c in matches if c.score == best]
+    if req.has(
+        "time (?:is )?left|hours? left|time remaining|how much.*(?:back|receive|in my|will i get)"
+    ) and req.has(r"refund\w*|cancel\w*"):
+        raise Missing()
+    if not explicit and len(winners) != 1:
+        return None
+    # A general question may need the exception as much as the headline.
+    general = not (
+        keys
+        - {
+            "return",
+            "refund",
+            "cancel",
+            "exchange",
+            "item",
+            "give",
+            "store",
+            "your",
+            "allowed",
+            "procedure",
+            "process",
+            "policy",
+            "usual",
+            "standard",
+            "detail",
+            "eligibility",
+            "work",
+            "explain",
+            "request",
+            "accept",
+        }
+    )
+    if (
+        general
+        and req.has("polic\\w*|rule\\w*|terms?|conditions?|general|explain")
+        and not req.has("process\\w*")
+    ):
+        winners = [c for c in matches if requested & (c.heading | c.body)]
+    require(1 <= len(winners) <= 5)
+    if len(winners) > 1:
+        common = set.intersection(*(c.body | c.heading for c in winners))
+        require(common & keys)
+    lines = sorted(set(c.render(req) for c in winners))
+    # Contradictory versions of the same term are unresolved.
+    for clause in lines:
+        pattern = re.sub(r"\d+(?:\.\d+)?", "#", clause.casefold())
+        require(sum(re.sub(r"\d+(?:\.\d+)?", "#", v.casefold()) == pattern for v in lines) == 1)
+    return reply((_threshold(req, lines[0]) if len(lines) == 1 else "") + " ".join(lines))
 
 
 def overdue(data: Data, req: Request):

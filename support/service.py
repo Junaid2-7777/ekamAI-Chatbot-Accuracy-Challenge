@@ -25,6 +25,10 @@ async def answer(conn, cat, req: Request) -> tuple[Reply, Frame]:
             conn, offers=order.frame.operation in {"contents", "warranty", "return", "assembly"}
         )
         return await order.resolve(conn), order.frame
+    if faq.prioritized(req) or (req.operation == "custom" and req.has("return|refund|exchange")):
+        await data.public(conn, offers=False)
+        if found := faq.candidate(data, req):
+            return found, Frame("policy", req.operation)
     if req.operation in {"custom", "launch", "delivery_time", "return", "refund", "cancel"}:
         await data.public(conn, offers=False)
         if req.operation == "refund":

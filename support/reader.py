@@ -294,10 +294,10 @@ class Data:
             # A single explicit currency across public monetary terms is usable contextual evidence.
             for r in self.rows("rule"):
                 body = str(r.get("body") or "")
-                for found in re.findall(r"(?:â‚¹|\b(?:Rs\.?|INR|USD|EUR|GBP))\s*(?=\d)", body, re.I):
+                for found in re.findall(r"(?:₹|\b(?:Rs\.?|INR|USD|EUR|GBP))\s*(?=\d)", body, re.I):
                     units.add(
                         "INR"
-                        if found.strip().casefold() in {"â‚¹", "rs", "rs.", "inr"}
+                        if found.strip().casefold() in {"₹", "rs", "rs.", "inr"}
                         else found.strip().upper()
                     )
         return one(units) if units else None

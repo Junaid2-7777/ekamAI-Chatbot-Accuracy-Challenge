@@ -40,7 +40,21 @@ _RECORDOPS = {
 
 
 def references(req: Request) -> tuple[str, ...]:
-    explicit = tuple(dict.fromkeys(_CODE.findall(digits(req.raw))))
+    raw = digits(req.raw)
+    explicit = tuple(
+        dict.fromkeys(
+            m[1]
+            for m in _CODE.finditer(raw)
+            if not (
+                m[1].isdigit()
+                and re.match(
+                    r"\s*(?:hours?|h|days?|minutes?|mins?|kg|items?|tickets?|seats?|adults?|guests?|people|months?|weeks?|units?|percent|copies|packages?|members?)\b",
+                    raw[m.end() :],
+                    re.I,
+                )
+            )
+        )
+    )
     if explicit:
         return explicit
     refs = tuple(code for code in req.codes if any(c.isalpha() for c in code) or len(code) >= 4)
