@@ -3,6 +3,7 @@
 from support import (
     activity,
     allowances,
+    assets,
     attributes,
     capacity,
     comparison,
@@ -65,6 +66,7 @@ async def answer(conn, cat, req: Request) -> tuple[Reply, Frame]:
             offers=extras.comparing(req)
             or len(req.codes) > 1
             or activity.needs_catalog(req)
+            or req.has("per day|daily rate")
             or order.frame.operation in {"contents", "warranty", "return", "assembly"},
         )
         if extras.comparing(req):
@@ -149,6 +151,7 @@ async def answer(conn, cat, req: Request) -> tuple[Reply, Frame]:
     if op == "warranty" and search.subjects:
         return policy.warranty_list(search), search.frame
     for handler in (
+        assets.listing,
         stockcells.inspect,
         measures.scalar,
         rates.period_price,

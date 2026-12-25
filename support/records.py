@@ -3,7 +3,7 @@
 import re
 from dataclasses import dataclass
 
-from support import activity, ledger, policy, receipt
+from support import activity, assets, ledger, policy, receipt
 from support.dialogue import Frame
 from support.evidence import Missing, money, number, one, qty, reply, require, text
 from support.language import Request, digits, tokens
@@ -360,6 +360,8 @@ class Purchase:
     async def resolve(self, conn):
         op = self.frame.operation
         if result := await self.referenced_lines(conn):
+            return result
+        if result := await assets.report(conn, self):
             return result
         if result := await receipt.details(conn, self):
             return result

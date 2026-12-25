@@ -181,6 +181,12 @@ _FACTS = {
     "width": Attribute(r"how wide|width", "width_cm", "width", unit="cm"),
     "height": Attribute(r"how tall|height", "height_cm", "height", unit="cm"),
     "length": Attribute(r"(?:what|which) length|how long in cm", "length_cm", "length", unit="cm"),
+    "replacement": Attribute(
+        r"replacement (?:cost|value)|cost to replace",
+        "replacement_value replacement_cost insured_replacement_value",
+        "replacement value",
+        "money",
+    ),
     "deposit": Attribute(
         r"deposit|security fee",
         "deposit security_deposit refundable_deposit deposit_amount booking_deposit deposit_fee",

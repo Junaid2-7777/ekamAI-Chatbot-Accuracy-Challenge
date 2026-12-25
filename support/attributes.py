@@ -108,6 +108,14 @@ def _phrases(field):
         "free_installation",
     }:
         return None
+    if field in {
+        "accepts_walkin",
+        "accepts_walkins",
+        "walk_ins_allowed",
+        "walkin_allowed",
+        "allow_walkins",
+    }:
+        return "walk-ins", {"walk in", "walk ins", "walkin", "walkins"}
     name = " ".join(w for w in words if w not in _SKIP)
     if name == "remote" and field == "is_remote":
         return name, {name}

@@ -320,6 +320,8 @@ def location(search: Search):
         | {"code", "s"}
         | {noun(w) for name, _ in asks for w in name.split()}
     )
+    if any(key == "walk-ins" for key, _ in asks):
+        extra.update({"walk", "in", "ins", "walkin", "accept", "allow", "allowed"})
     extra.update(noun(w) for w in req.parts if w.endswith(("am", "pm")) and w[0].isdigit())
     if op == "hours":
         extra.update(
@@ -443,6 +445,8 @@ def location(search: Search):
             if len(chosen) == 1 and len(asks) == 1:
                 name, neg = one(asks)
                 verb = "has" if neg else "does not have"
+                if name == "walk-ins":
+                    verb = "accepts" if neg else "does not accept"
                 return reply(f"No. {site_label(one(chosen))} {verb} {text(name)}")
             return reply(f"No matching location offers {text(wanted)}")
     if req.has("weekends?") and req.has("which|list|any|where|show"):
@@ -495,6 +499,12 @@ def location(search: Search):
                 if neg
                 else ("has" if len(places) == 1 else "have")
             )
+            if name == "walk-ins":
+                verb = (
+                    ("does not accept" if neg else "accepts")
+                    if len(places) == 1
+                    else ("do not accept" if neg else "accept")
+                )
             return reply(f"Yes. {names} {verb} {text(name)}")
         joiner = " or " if req.has("either|or") else " and "
         features = joiner.join(("without " if neg else "") + name for name, neg in asks)

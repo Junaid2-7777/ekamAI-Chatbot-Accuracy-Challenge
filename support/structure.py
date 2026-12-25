@@ -559,6 +559,11 @@ def family(table: Relation) -> str:
         "component",
     }:
         return "line"
+    if order_keys and (
+        ("inspection" in words and names & {"inspected_at", "inspection_date", "inspection_ref"})
+        or ("deposit" in words and names & {"held_amount", "released_amount"})
+    ):
+        return "event"
     if order_keys and words & {
         "change",
         "adjustment",
