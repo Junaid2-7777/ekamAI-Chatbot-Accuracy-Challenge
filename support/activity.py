@@ -93,6 +93,10 @@ def times(data, header, events, req):
     planned = req.has("planned|scheduled|expected|promised|estimated|originally|supposed to")
     actual = req.has("actual|actually|real|really")
     time_question = req.has(r"when|time|at what|how late|date|kab|samay|delay|on time|early|late")
+    if kind == "pickup" and not req.has(
+        "how much|fee|charges?|where|location|price|cost|can i|change|reschedule|address"
+    ):
+        time_question |= req.has("status|state|pick ?up (?:for|of)|pick ?up$|and pick ?up")
     if not time_question and not (planned or actual):
         return []
     aliases = {
@@ -259,27 +263,31 @@ def _public_ancestors(data, record):
                 yield r
 
 
-def _linked(data, header, req):
-    if req.has(
-        r"which (?:branch|location|outlet|store|shop|hub|station|site|center|centre|counter)|what (?:branch|store|location|shop|hub|station|site)"
-    ):
-        from support.market import site_label
+def site_requested(req):
+    return req.has(
+        r"(?:which|what|kis|kaun ?se|kaunsi|kaun si|kon se) (?:branch|location|outlet|store|shop|hub|station|site|center|centre|counter|dukan|dukaan)"
+    )
 
-        linked = data.related(header, "site")
-        if not linked:
-            linked = list(
-                dict.fromkeys(
-                    s for r in _public_ancestors(data, header) for s in data.related(r, "site")
-                )
-            )
-        site = one(linked)
-        code = site.get("code")
-        suffix = (
-            f" ({text(code)})"
-            if code and str(code).casefold() not in site_label(site).casefold()
-            else ""
+
+def location(data, header):
+    from support.market import site_label
+
+    linked = data.related(header, "site")
+    if not linked:
+        linked = list(
+            dict.fromkeys(s for r in _public_ancestors(data, header) for s in data.related(r, "site"))
         )
-        return [f"The location is {site_label(site)}{suffix}"]
+    site = one(linked)
+    code = site.get("code")
+    suffix = (
+        f" ({text(code)})" if code and str(code).casefold() not in site_label(site).casefold() else ""
+    )
+    return [f"The location is {site_label(site)}{suffix}"]
+
+
+def _linked(data, header, req):
+    if site_requested(req):
+        return location(data, header)
     for token, pattern in (
         ("plan", "what plan|which plan|plan name|what subscription"),
         ("product", "sku|product code|item code|product name|which product"),
@@ -399,7 +407,7 @@ def _tracking(data, events):
 
 
 def needs_catalog(req: Request):
-    return req.has(
+    return site_requested(req) or req.has(
         r"kya kya items?|what items?|what products?|what plan|which (?:plan|branch|location|store|hub|outlet|shop|station|site|center|centre|service|product|batch|class|course|room|tour)|which (?:package|zone|deal)|what (?:package|zone|deal|location|service|branch|course|store|shop|hub|station|batch|class|room|tour|subscription)|plug|plan name|sku|item code|product (?:code|name)|kits?|add ons?|line items?|what did i|contents|which (?:book|items?)"
     )
 
@@ -568,7 +576,7 @@ async def report(conn, purchase):
         facts.extend(ledger.describe(data, header, events, req, k) for k in roles)
     if len(roles) == 1:
         purchase.frame = frame.edit(measure=roles[0])
-    elif req.operation:
+    elif req.operation or linked:
         purchase.frame = frame.edit(measure=None)
     if status and (facts or frame.operation in {"return", "refund", "cancel"} or header.kind == "event"):
         state = header.get("state") or header.pick("status_text", "payment_status")

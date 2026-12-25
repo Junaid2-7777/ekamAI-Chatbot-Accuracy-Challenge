@@ -213,6 +213,8 @@ def check_subject(req: Request):
     if req.has("paper|print|sheets?|gsm|bulk rate|job"):
         q = re.sub(r"\b(?:art card|card stock)\b", "paper", q)
     req = replace(req, q=q)
+    if req.has("paid and how|pay and how|how did i pay|how was (?:that|it) paid|how i paid"):
+        raise PrivateSubject()
     if req.has(
         "referral (?:code|ref|id|number)|referrer|special requests?|special requirements?|notes?|instructions?|comments?|instrument|method|mode of payment|payment mode|gateway|card|third party|mr|mrs|ms|dr"
     ):
@@ -252,6 +254,10 @@ class Purchase:
     @classmethod
     async def bind(cls, conn, data: Data, req: Request, refs: tuple[str, ...]):
         ref = one(refs)
+        # The state of an order can qualify a question about its contents.
+        # "Which items were on the cancelled order" does not request a cancellation.
+        if receipt.contents_requested(req):
+            req = replace(req, operation="contents")
         await data.records(conn, refs)
         choices = [r for r in data.rows("order") if data.identifies(r, ref)]
         if not choices and (
@@ -269,6 +275,8 @@ class Purchase:
             frame = Frame("record", req.operation or req.prior.operation or "status")
             if not req.operation and req.has("what about|and|how about|instead"):
                 frame = frame.edit(measure=req.prior.get("measure"))
+        if activity.site_requested(req) and not req.operation:
+            frame = frame.switch("record", "site").edit(measure=None)
         frame = frame.edit(ref=ref)
         location = frame.get("place")
         words = set(req.parts)
@@ -335,7 +343,12 @@ class Purchase:
         if promised and (
             not delivered or self.req.has("promise\\w*|estimate\\w*|on time|early|late|expected|delay")
         ):
-            parts.append(f"The promised delivery date was {_render_date(self.data, promised)}")
+            label = (
+                "planned"
+                if header.field("promised") in {"planned_delivery", "planned_delivery_date"}
+                else "promised"
+            )
+            parts.append(f"The {label} delivery date was {_render_date(self.data, promised)}")
         if not delivered and promised and header.field("delivered"):
             parts.append("No delivery is recorded")
         if delivered and promised and self.req.has("on time|early|late|delay"):
@@ -353,7 +366,7 @@ class Purchase:
                     )
                 else:
                     parts.append("It arrived on time")
-        if self.req.has("when|date|kab|eta"):
+        if self.req.has("when|date|kab|eta") and not self.req.has("pick ?up|picked up|collected"):
             require(delivered or promised or shipped)
         return reply(". ".join(parts))
 
@@ -437,7 +450,8 @@ class Purchase:
             if line.pick("item_name", "product_name", "service_name"):
                 description = text(line.pick("item_name", "product_name", "service_name"))
             else:
-                description = self.line_offer(line).describe()
+                offer = self.line_offer(line)
+                description = text(offer.pick("full_title") or offer.describe())
             count = number(line.get("quantity"))
             require(count > 0)
             if line.has(
@@ -474,7 +488,15 @@ class Purchase:
                 subtotal += extended
             else:
                 require(not self.req.has("price|total|how much|paid|cost"))
-                parts.append(f"{qty(count)} × {description}")
+                entry = f"{qty(count)} × {description}"
+                if line.pick("final_price") is not None:
+                    # This label alone tells us neither a unit price nor an extended amount.
+                    final = number(line.pick("final_price"))
+                    require(final >= 0)
+                    entry += (
+                        f" (recorded final price {money(final, self.data.currency(line, self.header))})"
+                    )
+                parts.append(entry)
         require(parts and len(units) <= 1)
         result = f"{self.title} includes " + ", ".join(sorted(parts)) + "."
         if self.header.field("total") and self.header.get("total") is not None:
@@ -488,10 +510,15 @@ class Purchase:
             recorded = number(self.header.pick("subtotal", "sub_total"))
             if subtotal != recorded:
                 result += f" Lines sum to {money(subtotal, one(units))}, which differs from the recorded subtotal of {money(recorded, one(units))}."
-        if self.req.has(r"pick ?up|collection|collected"):
+        if self.req.has(r"pick ?up|picked up|collection|collected"):
             times = activity.times(self.data, self.header, [], self.req)
             require(times)
             result += " " + ". ".join(times) + "."
+        if self.req.has("status|state"):
+            require(not self.req.has("return|refund|payment|complaint|claim|ticket status"))
+            result += " " + self.status().answer
+        elif activity.site_requested(self.req):
+            result += " " + ". ".join(activity.location(self.data, self.header)) + "."
         return reply(result)
 
     async def resolve(self, conn):

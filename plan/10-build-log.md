@@ -247,3 +247,9 @@ One feature search resolved the wrong location and a pending arrival date was mi
 - Join a sellable edition or SKU to inventory at an active site, then apply a valid local price if one exists. Keep base and marked prices separate and honor missing, overlapping and future rates. A missing stock row cannot prove zero. Resolve title, format, size words and numbers in a name before parsing purchase quantity. Reapply branch, ranking, budget and the user's requested count to fresh rows on follow-ups.
 - Separate confirmed sessions from product listings and generic rules. Use a source clock to choose an upcoming start, and keep capacity distinct from remaining seats. An active store without published hours cannot prove it is open right now. Deny private payment instruments and retain an established purchase only for field-only refusals.
 - 15 focused PostgreSQL tests passed including the two official practice shuffles, changed dates, missing inventory, duplicate prices, quantity changes and calendar edits. Checking the exposed bookstore conversations also surfaced a partial answer to a combined status and contents request. Resolve this before the next larger replay.
+
+## Contents and changes of subject
+
+- A precise order lookup can ask about multiple facts. Read the purchased lines and the order's state together, or a planned pickup and an absent actual pickup. Refer if a required fact is missing. A request for the contents of a cancelled order is still about its lines. When a price has no unit basis, quote its stored label without multiplying.
+- Resolve a change of subject to the fulfilling outlet even after a total. Distinguish sales or rental locations with public fields and no customer identifiers from transactions. Keep supplier and vendor relations private.
+- The initial 20 combined checks passed eight. All 21 passed after corrections along with 70 receipt and payment checks, including mutations and privacy challenges.

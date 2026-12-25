@@ -208,7 +208,7 @@ ALIASES = {
         "expected_on scheduled_arrival planned_arrival expected_date expected_at "
         "expected_delivery_on delivery_by estimated_completion scheduled_for estimate_due "
         "eta_date promised_at delivery_deadline promised_on promised_delivery_on target_date "
-        "promise_date expected_completion_date"
+        "promise_date expected_completion_date planned_delivery planned_delivery_date"
     ),
     "delivered": (
         "delivered_on delivered_at delivered_date actual_delivery delivery_completed_at "
@@ -896,6 +896,36 @@ def family(table: Relation) -> str:
         "repair_code",
     }:
         return "order"
+    # "Rental locations" and "sales outlets" describe places only when supported
+    # by site fields without transaction keys or personal identifiers.
+    if (
+        words & {"sale", "rental", "hire"}
+        and words & _SITES
+        and not order_keys
+        and not words & (_ORDERS - {"sale", "rental", "hire"})
+        and names & {"branch_name", "outlet_name", "site_name", "store_name", "location_name"}
+        and names & {"branch_id", "outlet_id", "location_id", "site_id", "store_id", "branch_code"}
+        and names & {"city", "city_name", "district", "locality"}
+        and not any(
+            parts(k)
+            & {
+                "customer",
+                "user",
+                "account",
+                "guest",
+                "recipient",
+                "owner",
+                "customerid",
+                "client",
+                "order",
+                "payment",
+                "booking",
+                "addressed",
+            }
+            for k in names
+        )
+    ):
+        return "site"
     if words & _ORDERS and not (
         words & {"rental", "hire", "service", "delivery"}
         and words & {"rate", "fee", "zone", "equipment", "item", "type", "option", "plan", "service"}

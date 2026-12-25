@@ -8,6 +8,19 @@ _COUNT = r"kitna|how many|number of|qty|quantity|count|kitna saaman"
 _ADDONS = r"kits?|add ons?|extras?|accessories|addons?"
 
 
+def contents_requested(req):
+    if req.has(
+        r"return|refund\w*|eligible|exchange|if i|can i|would|could i|which items? (?:can|will)|how many|how much|warranty|damaged"
+    ):
+        return False
+    return req.has(
+        r"(?:which|what) (?:products?|items?|articles?|goods|lines?)(?: and (?:quantities|amounts|prices))? (?:were|did|are|had|does|came|in|on|listed|included)"
+        r"|what (?:did|does) (?:the |my |this |that )?(?:order|purchase|booking|it)\b.*\b(?:contain|include|consist of|have)"
+        r"|(?:show|list|give|tell)(?: me)? (?:the |my |all )?(?:contents|items|products) (?:of|in|on|for)"
+        r"|(?:items?|products?) and quantities|kya kya (?:kharida|liya|mangwaya)"
+    )
+
+
 def item_count_requested(req):
     return (
         req.has(_ITEM)
