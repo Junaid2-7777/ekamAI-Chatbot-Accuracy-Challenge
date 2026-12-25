@@ -671,6 +671,14 @@ def family(table: Relation) -> str:
         and names & {"actual_departure", "actual_departure_at", "actual_arrival", "actual_arrival_at"}
     ):
         return "run"
+    if (
+        "inventory" in words
+        and not order_keys
+        and names & {"sku", "sku_code", "product_code"}
+        and names & {"unit_price", "list_price", "price", "selling_price"}
+        and names & {"product_type", "product_name", "item_title", "model_name"}
+    ):
+        return "offer"
     if words & {"inventory", "stock", "balance", "availability"} and not names & {
         "name",
         "title",
@@ -902,6 +910,8 @@ def allowed(column: Column, kind: str) -> bool:
     if kind == "site" and name in {"pin_code", "pincode", "postcode", "postal_code", "zip", "zip_code"}:
         return True
     if kind == "rule" and name in {"exception_note", "exclusion_note", "exceptions_note"}:
+        return True
+    if kind == "offer" and name in {"flavour_note", "flavor_note"}:
         return True
     if tokens & _PRIVATE_FIELD:
         return kind == "site" and name in {

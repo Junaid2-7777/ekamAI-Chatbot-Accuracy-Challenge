@@ -21,6 +21,7 @@ from support import (
     qualifiers,
     rates,
     relevance,
+    retail,
     settlements,
     showings,
     stays,
@@ -126,7 +127,7 @@ async def answer(conn, cat, req: Request) -> tuple[Reply, Frame]:
         or req.prior.operation == "stock"
         or req.has("stock|inventory|remaining quantity")
     )
-    await data.public(conn, stock=stock or stockcells.supports(data))
+    await data.public(conn, stock=stock or stockcells.supports(data) or retail.supports(data))
     if (
         (req.operation == "hours" or req.has("opens?|closes?|opening|closing|khulta|band hota"))
         and not data.rows("site")
@@ -135,6 +136,8 @@ async def answer(conn, cat, req: Request) -> tuple[Reply, Frame]:
         return hours
     if fee := thresholds.tier(data, req):
         return fee
+    if retail_price := retail.answer(data, req):
+        return retail_price
     if limit := locations.daily_limit(data, req):
         return limit
     if stay := stays.answer(data, req):

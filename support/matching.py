@@ -24,6 +24,10 @@ _GRAMMAR = set(
 _FRAGMENT = set(
     """session bundle garage spa lodging lodge hotel villa resort apartment room property gym factory showroom resort retreat print restaurant depot terminal salon club point station hub shop center centre city region school hospital restaurant cafe mall supermarket office campus college workshop venue academy hall house institute clinic cinemas cinema market theater theatre service desk plan studio course tour charging pack packet box bag bottle zone package hospital library facility movie film travel ticket registration trip program screen language park plaza center store program batch system road street building tower centre school seat power site weekly daily""".split()
 )
+# Comparator words like "least" are not typos in unrelated public names.
+_NO_AUTOCORRECT = _GRAMMAR | set(
+    "least fewer under above below within total latest earliest lowest highest costlier cheaper budget today price limit spend".split()
+)
 _PRIORITY = {
     "code": 12,
     "category": 10,
@@ -113,7 +117,13 @@ class Index:
             }
         fuzzy = False
         word = phrase[0]
-        if not found and len(phrase) == 1 and word.isalpha() and len(word) >= 5 and word not in _GRAMMAR:
+        if (
+            not found
+            and len(phrase) == 1
+            and word.isalpha()
+            and len(word) >= 5
+            and word not in _NO_AUTOCORRECT
+        ):
             candidates = [
                 v
                 for v in self.by_initial.get(word[:1], ())
