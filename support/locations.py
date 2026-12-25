@@ -1,0 +1,417 @@
+"""Decide the scope before describing a public business location."""
+
+import re
+from calendar import month_abbr, month_name
+
+from support import attributes, opening, relevance
+from support.evidence import Missing, date_label, number, one, qty, reply, require, text
+from support.language import noun
+from support.market import Search, add_sites, site_label
+from support.matching import Index
+
+_SURCHARGE = (
+    "surcharge_pct",
+    "surcharge_percent",
+    "surcharge_percentage",
+    "extra_charge_percent",
+    "extra_charge_pct",
+    "surcharge_rate_pct",
+    "service_charge_percent",
+    "branch_surcharge_pct",
+    "service_fee_pct",
+    "markup_pct",
+    "markup_percent",
+)
+_WEEKEND = (
+    "is_weekend_open",
+    "weekend_open",
+    "open_on_weekends",
+    "open_weekends",
+    "open_weekend",
+    "weekend_service",
+)
+_FIELDS = {
+    "screens": (
+        "total_screens",
+        "screen_count",
+        "number_of_screens",
+        "screens",
+        "num_screens",
+        "no_of_screens",
+    ),
+    "capacity": (
+        "seating_capacity",
+        "max_capacity",
+        "capacity",
+        "total_capacity",
+        "max_guests",
+        "seat_count",
+    ),
+    "postcode": ("pincode", "pin_code", "postal_code", "postcode", "zip", "zip_code"),
+    "surcharge": _SURCHARGE,
+    "established": (
+        "opened_year",
+        "opened_on",
+        "opening_date",
+        "established_year",
+        "year_opened",
+        "established_on",
+    ),
+}
+_SITE_WORDS = r"branch(?:es)?|shops?|outlets?|offices?|locations?|stores?|cent(?:er|re)s?|showrooms?|hubs?|studios?|counters?|facilit(?:y|ies)|sites?|cinemas?|stations?|terminals?|depots?|venues?|parks?|campuses?"
+_EXTRA = set(
+    """was were located situated present presence closest within locally local has closed weekly off timings daily nearby working timing holiday exception can available accessible wheelchair step free ramp access open close business offered provide include still active inactive enabled disabled current feature amenity city town state region district hub studio station kiosk map cinema building terminal venue branch usual regular time saturday sunday weekend weekday weekend-open opening closing date exact now tomorrow yesterday am pm please when until morning evening school around find outlet shop counter name where located does chain address or pincode pin postal code post postcode zip area reach contact connect phone telephone extension no staff number percent percentage surcharge extra fee zero without non both any require in operation operational minimum maximum charge low high least highest lowest smaller larger most more waale open sundays open on show has do parking count number screen total capacity established year originally first opened location building shop near specific what about instead airport station happen place is closed close willing see which off aaj kab khulta khulti khulne khula band bhai sir kya hai available what time opening city ka kaun closed chalu access day this""".split()
+) | set(opening._WEEKDAYS)
+
+
+def surcharge(r):
+    v = number(r.pick(*_SURCHARGE))
+    require(v >= 0)
+    return v
+
+
+def _site_field(r, metric):
+    if metric == "city":
+        return r.get("city")
+    if metric == "region":
+        return r.get("region")
+    raw = r.pick(*_FIELDS[metric])
+    if metric == "surcharge":
+        return surcharge(r)
+    if metric in {"capacity", "screens"}:
+        v = number(raw)
+        require(v >= 0 and int(v) == v)
+        return v
+    if metric == "established":
+        return date_label(raw) if raw and len(str(raw)) > 4 else text(raw)
+    return raw
+
+
+def _metric(req, frame):
+    for key, pattern in (
+        ("surcharge", r"surcharge\w*|additional (?:fee|percentage)|markup"),
+        ("postcode", r"(?:pin|postal|zip|post) ?code|what(?: s| is) (?:the )?pin"),
+        ("city", r"(?:which|what) (?:is the )?(?:city|town)|city (?:is|of)"),
+        ("region", r"(?:which|what) (?:is the )?(?:state|area|region|district)"),
+        ("screens", r"screen count|number of screens|total screens|how many screens"),
+        ("established", r"year.*opened|when.*(?:opened|established)|opening (?:date|year)"),
+        ("capacity", r"capacity|how many.*(?:accommodate|hold|fit)"),
+    ):
+        if req.has(pattern):
+            return key
+    if (
+        frame.get("site_detail")
+        and req.has(
+            "what about|how about|how much|and (?:in|at|for)|and the|same for|which of|instead|those|other"
+        )
+        and not req.has("hours?|what time|city|location|phone")
+    ):
+        return frame.get("site_detail")
+    return ""
+
+
+def _features(search):
+    req = search.req
+    ask = {}
+    for shape in search.db.shapes.values():
+        if shape.kind != "site":
+            continue
+        for k, col in shape.fields.items():
+            if col.kind != "bool" or k in shape.candidates("enabled", "disabled"):
+                continue
+            info = attributes._phrases(k)
+            if not info:
+                continue
+            key, forms = info
+            for form in sorted(forms, key=lambda x: -len(x)):
+                if m := re.search(r"\b" + re.escape(form) + r"\b", req.q):
+                    prefix = req.q[: m.start()].strip().split()
+                    neg = bool(
+                        {"without", "no", "non", "not", "except", "excluding", "nahi"} & set(prefix[-3:])
+                    )
+                    ask.setdefault((key, neg), set()).add(k)
+                    break
+    return ask
+
+
+def _weekend(data, r):
+    linked = opening._linked(data, r)
+    keys = [x.pick(*_WEEKEND) for x in [r, *linked] if x.has(*_WEEKEND)]
+    if keys:
+        result = one(set(keys))
+        require(isinstance(result, bool))
+        return result
+    states = []
+    for wd in (5, 6):
+        row, special = opening._get(data, r, wd, None)
+        line = opening._line(r, row, wd, None, (), special)
+        states.append(" is closed" not in line)
+    return all(states)
+
+
+def _pretty(row, metric):
+    title = site_label(row, metric != "city")
+    v = _site_field(row, metric)
+    if metric == "surcharge":
+        return f"{title} has a {qty(v)}% surcharge" if v else f"{title} has no surcharge (0%)"
+    if metric == "postcode":
+        return f"The postal code for {title} is {text(v)}"
+    if metric in {"city", "region"}:
+        return f"{title} is in {text(v)}"
+    if metric == "established":
+        return f"{title} opened {'in' if str(v).isnumeric() else 'on'} {text(v)}"
+    if metric == "screens":
+        return f"{title} has {qty(v)} screens"
+    return f"The capacity of {title} is {qty(v)}"
+
+
+def _unknown_city(search, extra):
+    req = search.req
+    left = list(relevance.leftover(search, extra))
+    if not left:
+        return None
+    if (
+        req.has(_SITE_WORDS)
+        and req.has("any|is there|are there|do you have|do we have|do you operate")
+        and not search.hits.keys() & {"place", "city"}
+    ):
+        ix = left[0][0]
+        if (
+            0 < ix
+            and req.parts[ix - 1] in {"in", "mein"}
+            and len(left) <= 3
+            and [i for i, _ in left] == list(range(ix, ix + len(left)))
+        ):
+            city = " ".join(w for _, w in left)
+            if (
+                all(row.get("city") for row in search.sites)
+                and all(w.isalpha() and len(w) > 1 for _, w in left)
+                and city
+                not in {
+                    "this city",
+                    "my city",
+                    "my town",
+                    "my area",
+                    "this area",
+                    "town",
+                    "the area",
+                    "future",
+                    "my region",
+                    "downtown",
+                    "person",
+                    "stock",
+                    "your app",
+                    "country",
+                    "current area",
+                }
+            ):
+                require(all(city.casefold() not in str(r.get("city")).casefold() for r in search.sites))
+                return reply(f"No listed location has {text(city.title())} as its city")
+    raise Missing()
+
+
+def locate(data, req):
+    """Explicit site inquiries take precedence over coincidental public product words."""
+    if not data.rows("site") or not req.has(_SITE_WORDS):
+        return None
+    if not (
+        req.has(
+            r"which city|what city|located|pincode|postal code|postcode|phone|extension|opening|closing|in (?:what|which) city|active (?:branches|stores|shops|outlets)"
+        )
+        or (req.operation == "hours" and req.has("close|closing|open|timings"))
+    ):
+        return None
+    if req.has(
+        "available|stock|price|pick ?up|which .* (?:is offered|can i get)|buy|rent|parking fee|charge|surcharge|lowest|highest|pickup time|per hour"
+    ):
+        return None
+    ix = Index()
+    sites = data.rows("site")
+    add_sites(ix, sites)
+    hits, frame = ix.search(req, req.frame("catalog", "list"))
+    if not hits.keys() & {"city", "place", "feature"} and req.prior.topic == "catalog":
+        return None
+    search = Search(data, req, [], sites, hits, frame, None, 1)
+    return location(search), search.frame
+
+
+def location(search: Search):
+    req = search.req
+    places = search.places()
+    require(
+        places
+        and (
+            search.hits.keys() & {"place", "city", "feature"}
+            or req.has(_SITE_WORDS + "|where|open|closes?|counter|desk")
+        )
+    )
+    require(
+        not req.has(
+            "nearest|closest|near me|my location|maps?|distance|directions|route|owner|manager|employee|my address|staff number|who|whose|handled|used for|for this|last week|footfall"
+        )
+    )
+    op = search.frame.operation
+    metric = _metric(req, search.frame)
+    asks = _features(search)
+    deliberate = req.has("active|inactive|enabled|disabled|operational|in operation")
+    inactive = req.has("inactive|disabled|not active|not operational")
+    if req.has(
+        "that (?:site|store|branch|hub|shop|cinema|location|station)|there too|that one|this (?:store|location|branch)"
+    ) and not search.hits.keys() & {"place", "city"}:
+        raise Missing()
+    if (
+        not metric
+        and deliberate
+        and req.has("is (?:it|that|this|the)|still|currently")
+        and not req.has("what about")
+    ):
+        op = "list"
+    if asks and not req.has("time|open|closing|hour|phone|call"):
+        op = "list"
+    if req.has("which|where|list|show|which ones|any") and not req.has(
+        "phone|call|what time|when|hour|opens?|closing|contact"
+    ):
+        op = "list"
+    search.frame = search.frame.edit(site_detail=metric or None)
+    extra = _EXTRA | {noun(w) for name, _ in asks for w in name.split()}
+    extra.update(noun(w) for w in req.parts if w.endswith(("am", "pm")) and w[0].isdigit())
+    if op == "hours":
+        extra.update(
+            {
+                "next",
+                "on",
+                "shut",
+                "opens",
+                "till",
+                "tomorrow",
+                "yesterday",
+                "holiday",
+                "open",
+                "close",
+                "around",
+                "late",
+                "early",
+                "weekend",
+                "tonight",
+                "morning",
+                "pm",
+                "am",
+                "kal",
+                "every",
+                "usually",
+                "from",
+                "until",
+                "hour",
+                "timing",
+                "business",
+                "regular",
+                "timings",
+                "status",
+                "waqt",
+                "h",
+                "public",
+                "kya",
+            }
+        )
+        extra.update(v.casefold() for v in [*month_abbr, *month_name])
+    if miss := _unknown_city(search, extra):
+        return miss
+    specific = bool(search.hits.keys() & {"place", "city"} and len(places) == 1)
+    if deliberate:
+        require(
+            all(
+                r.field("enabled") or r.field("disabled") or r.has("status", "listing_status")
+                for r in places
+            )
+        )
+    chosen = [r for r in places if r.active() != inactive]
+    if not chosen:
+        if specific:
+            site = one(places)
+            if metric in {"city", "postcode", "region", "established"} and not deliberate:
+                return reply(_pretty(site, metric) + ". This location is currently inactive")
+            if inactive and site.active():
+                return reply(f"No. {site_label(site)} is active")
+            prefix = "No. " if deliberate else ""
+            return reply(f"{prefix}{site_label(site)} is currently inactive")
+        return reply(f"No {'inactive' if inactive else 'active'} locations match that request")
+    places = chosen
+    if metric == "surcharge":
+        if req.has("without|no surcharge|zero|none"):
+            search.frame = search.frame.edit(surcharge_filter="0")
+        elif m := re.search(r"\b(\d+(?:\.\d+)?)\s*(?:percent(?:age)?|surcharge)\b", req.q):
+            search.frame = search.frame.edit(surcharge_filter=m[1])
+        elif req.has("lowest|highest|minimum|maximum|smallest|largest|what is|how much|percentage at"):
+            search.frame = search.frame.edit(surcharge_filter=None)
+        if (amount := search.frame.get("surcharge_filter")) is not None:
+            places = [r for r in places if surcharge(r) == number(amount)]
+            if not places and len(chosen) <= 3:
+                state = "inactive" if inactive else "active"
+                names = ". ".join(_pretty(row, metric) for row in chosen)
+                return reply(
+                    f"No {state} location in this selection has a {qty(amount)}% surcharge. {names}"
+                )
+    if metric in {"screens", "surcharge", "capacity"} and req.has(
+        "highest|most|minimum|lowest|maximum|fewest|least|smallest|largest"
+    ):
+        if places:
+            extreme = min if req.has("lowest|fewest|minimum|least|smallest") else max
+            value = extreme(_site_field(r, metric) for r in places)
+            places = [r for r in places if _site_field(r, metric) == value]
+    if asks:
+
+        def meets(r):
+            found = []
+            for (_, negative), fields in asks.items():
+                flags = [r.fields[f] for f in fields if f in r.fields]
+                flag = one(set(flags))
+                require(isinstance(flag, bool))
+                found.append(flag != negative)
+            return any(found) if req.has("or|either") else all(found)
+
+        places = [r for r in places if meets(r)]
+        if not places:
+            wanted = " and ".join(("without " if neg else "") + name for name, neg in asks)
+            if len(chosen) == 1 and len(asks) == 1:
+                name, neg = one(asks)
+                verb = "has" if neg else "does not have"
+                return reply(f"No. {site_label(one(chosen))} {verb} {text(name)}")
+            return reply(f"No matching location offers {text(wanted)}")
+    if req.has("weekends?") and req.has("which|list|any|where|show"):
+        places = [r for r in places if _weekend(search.db, r)]
+    if not places:
+        return reply("No listed location matches all those conditions")
+    if metric:
+        return reply(". ".join(sorted(_pretty(r, metric) for r in places)))
+    if op == "hours":
+        return opening.hours(search, places)
+    if op == "phone":
+        r = one(places)
+        contact = r.pick(
+            "public_extension",
+            "extension",
+            "public_phone",
+            "support_phone",
+            "business_phone",
+            "public_contact",
+        )
+        return reply(f"{site_label(r)} can be reached at {text(contact)}")
+    require(op in {"list", "count", "stock", ""})
+    names = ", ".join(sorted(site_label(r) for r in places))
+    if op == "count":
+        return reply(f"There are {len(places)} matching locations. " + names)
+    if deliberate and specific and not asks:
+        return reply(f"Yes. {names} is {'inactive' if inactive else 'active'}")
+    if asks:
+        if len(asks) == 1:
+            name, neg = one(asks)
+            verb = (
+                ("does not have" if len(places) == 1 else "do not have")
+                if neg
+                else ("has" if len(places) == 1 else "have")
+            )
+            return reply(f"Yes. {names} {verb} {text(name)}")
+        joiner = " or " if req.has("either|or") else " and "
+        features = joiner.join(("without " if neg else "") + name for name, neg in asks)
+        return reply(f"Matching locations for {features} include {names}")
+    return reply("Yes. " + names)

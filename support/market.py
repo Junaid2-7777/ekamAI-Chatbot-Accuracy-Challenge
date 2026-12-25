@@ -7,7 +7,6 @@ from support.evidence import Missing, money, number, one, qty, reply, require, t
 from support.language import Limit, Request, as_number, boundary
 from support.matching import Hit, Index
 from support.reader import Data, Row
-from support.structure import label
 
 
 @dataclass(eq=False, slots=True)
@@ -65,12 +64,12 @@ def offerings(data: Data) -> list[Offer]:
         if row.oid in parents:
             continue
         chain = [row]
-        while len(chain) <= 4:
-            extra = [r for r in data.related(chain[-1], "offer") if r not in chain]
-            if not extra:
-                break
-            chain.append(one(extra))
-        require(len(chain) <= 5)
+        for current in chain:
+            for parent in data.related(current, "offer"):
+                require(parent is not row)
+                if parent not in chain:
+                    chain.append(parent)
+                    require(len(chain) <= 8)
         result.append(Offer(tuple(chain)))
     return result
 
@@ -320,54 +319,6 @@ class Search:
         return reply(prefix + ". ".join(cards))
 
     def locations(self):
-        places = self.places()
-        require(places)
-        op = self.frame.operation
-        require(
-            self.hits.keys() & {"city", "place", "feature"}
-            or self.req.has(
-                "stores?|branches|locations?|outlets?|office|shop|counter|desks?|where|open|closes?"
-            )
-        )
-        if self.req.has("wheelchair|step free|accessible|accessibility|ramp"):
-            total = places
-            require(all(isinstance(r.get("accessibility"), bool) for r in total))
-            places = [r for r in total if r.get("accessibility")]
-            if not places:
-                return reply("No. None of those locations lists wheelchair access.")
-        if "feature" in self.hits:
-            feature = self.hits["feature"].utterance
+        from support.locations import location
 
-            def feature_on(row):
-                for field, value in row.fields.items():
-                    if label(feature) == field.removeprefix("has_").removeprefix("is_") and isinstance(
-                        value, bool
-                    ):
-                        return value
-                raise Missing()
-
-            places = [r for r in places if feature_on(r)]
-            if not places:
-                return reply(f"No matching location offers {text(feature)}.")
-        if op == "hours":
-            from support.opening import hours
-
-            return hours(self, places)
-        if op == "phone":
-            r = one(places)
-            number_ = r.pick(
-                "public_extension",
-                "extension",
-                "public_phone",
-                "support_phone",
-                "business_phone",
-                "public_contact",
-            )
-            return reply(f"{site_label(r)} can be reached at {text(number_)}")
-        require(op in {"list", "count", "stock"})
-        if op == "count":
-            return reply(
-                f"There are {len(places)} matching locations. "
-                + ", ".join(sorted(site_label(r) for r in places))
-            )
-        return reply("Yes. " + ", ".join(sorted(site_label(r) for r in places)))
+        return location(self)

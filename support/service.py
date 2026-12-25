@@ -8,6 +8,7 @@ from support import (
     comparison,
     faq,
     hire,
+    locations,
     policy,
     relevance,
     terms,
@@ -73,6 +74,8 @@ async def answer(conn, cat, req: Request) -> tuple[Reply, Frame]:
         return timetable.journey(data, req)
     stock = req.operation == "stock" or req.prior.operation == "stock"
     await data.public(conn, stock=stock)
+    if scoped := locations.locate(data, req):
+        return scoped
     if req.has(r"late fees?|fine|overdue") and req.has("cost|charge|fine|fee|fees|pay"):
         return faq.overdue(data, req), Frame("policy", "late_fee")
     if req.operation not in {
@@ -117,6 +120,9 @@ async def answer(conn, cat, req: Request) -> tuple[Reply, Frame]:
         return special, search.frame
     if not search.subjects and (
         search.hits
+        or req.has(
+            "branches|stores|any shop|any branch|which shop|which hub|any (?:active |inactive )?(?:branch|shop|location|store|station|outlet)"
+        )
         or not search.offers
         or (not search.limit and op not in {"minimum", "maximum", "count"})
     ):

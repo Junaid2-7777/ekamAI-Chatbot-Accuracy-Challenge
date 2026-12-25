@@ -86,6 +86,15 @@ def _get(data, site, weekday, when):
         if weekday is None:
             return sorted(weekly, key=_desk_day), False
         return one(r for r in weekly if _desk_day(r) == weekday), False
+    regular = [
+        r
+        for r in rows
+        if r not in dated
+        and not r.has(*_DAY)
+        and (r.field("open") or r.field("close") or r.has("open_24_hours", "is_24h", "open_all_day"))
+    ]
+    if regular:
+        return one(regular), False
     return site, False
 
 
@@ -107,6 +116,16 @@ def _line(site, row, weekday, when, times, special):
         and parts(label(row.shape.relation.name)) & {"closure", "holiday"}
         and not row.field("open")
     ):
+        closed = True
+    weekend = row.pick(
+        "is_weekend_open",
+        "weekend_open",
+        "open_on_weekends",
+        "open_weekends",
+        "open_weekend",
+        "weekend_service",
+    )
+    if not special and weekend is False and weekday in {5, 6}:
         closed = True
     weekly_off = site.get("off")
     off = set()
@@ -146,6 +165,8 @@ def _line(site, row, weekday, when, times, special):
         and str(weekly_off).casefold() not in {"none", "na", "n/a", "never", "-", "no", "open daily"}
     ):
         line += f", closed on {text(weekly_off)}"
+    if weekend is False and weekday is None:
+        line += ", closed on weekends"
     return line
 
 

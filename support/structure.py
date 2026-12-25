@@ -822,6 +822,8 @@ def allowed(column: Column, kind: str) -> bool:
         return False
     if kind == "order" and name in {"consignee_city", "sender_city", "recipient_city", "receiver_city"}:
         return True
+    if kind == "site" and name in {"pin_code", "pincode", "postcode", "postal_code", "zip", "zip_code"}:
+        return True
     if tokens & _PRIVATE_FIELD:
         return kind == "site" and name in {
             "public_phone",
