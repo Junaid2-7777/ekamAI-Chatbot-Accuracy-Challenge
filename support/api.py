@@ -12,6 +12,7 @@ from starlette.responses import JSONResponse
 from starlette.types import ASGIApp, Receive, Scope, Send
 
 from support.contracts import REFER, Chat, Connect, Connected, Reply
+from support.language import blocked
 from support.network import InvalidSource, Network
 from support.sources import Busy, Registry
 
@@ -152,11 +153,13 @@ def create_app(
         session = source.session(body.session_id)
         async with session.lock:
             if continuity:
-                session.frame = await continuity.read(body.source_id, body.session_id, session.frame)
+                session.frame, session.version = await continuity.latest(
+                    body.source_id, body.session_id, session.frame, session.version
+                )
             previous = session.frame
             result = await respond(registry, source, session, body.message, interpreter)
-            if continuity and (session.frame != previous or session.frame is None):
-                await continuity.write(body.source_id, body.session_id, session.frame)
+            if continuity and (session.frame != previous or blocked(body.message)):
+                await continuity.publish(body.source_id, body.session_id, session)
             return result
 
     return app

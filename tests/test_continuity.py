@@ -186,3 +186,28 @@ async def test_regional_library_client_can_run_without_printing(capsys, monkeypa
     assert await cache.get("key") is None
     await cache.set("key", "value", 1000)
     assert capsys.readouterr() == ("", "")
+
+
+async def test_eventual_read_cannot_roll_back_a_subject_change_or_a_privacy_reset():
+    from support.sources import Session
+
+    cache = Temporary()
+    continuity = instance(cache=cache)
+    h = "one"
+    sid = "alice"
+    state = Session(frame=Frame("catalog", "price").edit(match_subject="original"))
+    assert await continuity.publish(h, sid, state)
+    delayed = dict(cache.data)
+    state.frame = state.frame.edit(match_subject="replacement")
+    assert await continuity.publish(h, sid, state)
+    changed = dict(cache.data)
+    cache.data = delayed
+    assert await continuity.latest(h, sid, state.frame, state.version) == (state.frame, state.version)
+    cache.data = changed
+    assert await continuity.latest(h, sid, None, 0) == (state.frame, state.version)
+    state.frame = None
+    assert await continuity.publish(h, sid, state)
+    assert await continuity.latest(h, sid, Frame("stale"), 0) == (None, state.version)
+    cache.data = changed
+    assert await continuity.latest(h, sid, None, state.version) == (None, state.version)
+    assert await continuity.latest(h, "different", None, 0) == (None, 0)

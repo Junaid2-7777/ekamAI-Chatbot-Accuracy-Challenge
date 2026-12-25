@@ -8,7 +8,7 @@ import os
 import re
 import secrets
 from dataclasses import astuple
-from time import time
+from time import time, time_ns
 
 from cryptography.hazmat.primitives.ciphers.aead import AESGCM
 
@@ -31,6 +31,10 @@ def _decoded(s: str):
 
 class RegionalCache:
     """Use only the regional runtime cache. Never place application state in the HTTP cache."""
+
+    # Immediate readback was successful even when another worker got the old
+    # value. Keep the changing turn open through the observed propagation window.
+    propagation_seconds = 1.7
 
     @staticmethod
     def _client():
@@ -98,6 +102,10 @@ class Continuity:
         return b"user-turn-v1\0" + handle.encode("ascii") + b"\0" + session.encode("utf8")
 
     async def read(self, handle, session, local):
+        frame, _ = await self.latest(handle, session, local, 0)
+        return frame
+
+    async def latest(self, handle, session, local, version):
         purpose = self.session(handle, session)
         key = hashlib.sha256(purpose).hexdigest()
         try:
@@ -108,14 +116,25 @@ class Continuity:
                     await asyncio.sleep(0.045)
                     value = await self.cache.get(key)
             if value is None:
-                return local
-            topic, operation, pairs = self.open(purpose, value)
-            return Frame(topic, operation, tuple((k, v) for k, v in pairs)) if topic else None
+                return local, version
+            topic, operation, pairs, *stamp = self.open(purpose, value)
+            # Older deployments signed frames before there was a version field.
+            remote = int(stamp[0]) if stamp else 0
+            if remote < version:
+                return local, version
+            frame = Frame(topic, operation, tuple((k, v) for k, v in pairs)) if topic else None
+            return frame, remote
         except Exception:
-            # A failed remote read cannot supply context. Preserve only the same live session.
-            return local
+            return local, version
 
-    async def write(self, handle, session, frame: Frame | None):
+    async def publish(self, handle, session, state):
+        state.version = max(state.version + 1, time_ns())
+        ok = await self.write(handle, session, state.frame, state.version)
+        if delay := getattr(self.cache, "propagation_seconds", 0):
+            await asyncio.sleep(delay)
+        return ok
+
+    async def write(self, handle, session, frame: Frame | None, version=None):
         purpose = self.session(handle, session)
         key = hashlib.sha256(purpose).hexdigest()
         ttl = int(self.until - time())
@@ -123,7 +142,7 @@ class Continuity:
             return False
         try:
             # A signed empty frame supersedes stale context on a topic or privacy reset.
-            value = self.seal(purpose, astuple(frame or Frame()))
+            value = self.seal(purpose, (*astuple(frame or Frame()), version or time_ns()))
             if len(value) > 32000:
                 return False
             # The SDK can return normally after a failed write. Check the exact

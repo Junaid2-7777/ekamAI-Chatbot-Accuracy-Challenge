@@ -27,6 +27,7 @@ class Busy(Exception):
 class Session:
     lock: asyncio.Lock = field(default_factory=asyncio.Lock)
     frame: "Frame | None" = None
+    version: int = 0
 
 
 @dataclass(slots=True, eq=False, repr=False)
