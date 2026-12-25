@@ -26,49 +26,70 @@ def parts(name: str) -> set[str]:
 
 # Exact aliases are ordered by meaning. A due date and an actual event are separate roles.
 ALIASES = {
-    "name": "name title label display_name public_name item product model service description",
-    "code": "code sku isbn short_code ref reference number identifier",
-    "category": "category category_name type class product_type item_type kind segment family",
-    "colour": "colour color finish shade hue colour_name color_name",
-    "size": "size dimension dimensions option variant variant_name configuration style pack_size",
+    "name": "name title label display_name public_name item product model service description public_title display_title short_name package_name menu_name model_name service_name service_title offering_name item_title activity_name product_title class_title",
+    "code": "code sku isbn short_code ref reference number identifier barcode catalogue_no catalog_no item_no product_no public_code product_sku service_code item_code plan_code part_no product_code part_number model_no model_number batch_code",
+    "category": "category category_name type class product_type item_type kind segment family group_name genre segment_name product_group service_type item_group discipline department cuisine category_label service_category main_category class_type sub_category subcategory",
+    "colour": "colour color finish shade hue colour_name color_name finish_name colourway exterior_color colour_option color_variant",
+    "size": "size dimension dimensions option variant variant_name configuration style pack_size size_label size_name volume_label pack_label variant_label model_variant serving_size option_label option_name portion portion_size size_option option_value",
     "material": "material fabric composition made_of",
     "brand": "brand manufacturer make maker",
-    "price": "sale_price selling_price effective_price offer_price discounted_price final_price current_price special_price price_now price unit_price retail_price unit_cost tariff rate fare fee amount cost charge rent",
-    "original": "mrp list_price original_price retail_price_before_discount regular_price base_price full_price standard_price rrp",
-    "quantity": "quantity qty units count pieces copies pax guests passengers",
-    "stock": "qty_available available_qty stock_qty quantity_available available_quantity available_units available_stock stock_on_hand on_hand in_stock remaining_qty units_left stock inventory seats_left remaining_seats seats_available available_seats slots_left open_slots slots_available free_slots remaining_capacity spots_left places_left balance_qty slots",
-    "capacity": "capacity max_capacity max_people max_guests max_occupancy seats seat_capacity total_seats total_slots capacity_limit seat_limit max_enrolment max_enrollment fits accommodates occupancy_limit places",
-    "taken": "taken booked seats_taken seats_booked booked_seats occupied reserved enrolled filled used",
-    "location": "location branch outlet store facility centre center station desk venue depot branch_name campus_name site_name store_name outlet_name location_name",
-    "city": "city town municipality locality city_name",
+    "price": "sale_price selling_price effective_price offer_price discounted_price final_price current_price special_price price_now price unit_price retail_price unit_cost tariff rate fare fee amount cost charge rent customer_price offer_amount final_amount charge_amount service_fee selling_rate sale_rate selling_amount sell_price unit_rate net_price now_price walk_in_price current_fee fee_amount unit_fee base_fare ticket_price ticket_fee admission_fee base_fee entry_fee base_rate standard_rate per_person_fee per_person_rate rate_per_person fare_per_person price_per_person rate_per_session price_per_session per_unit_price monthly_fee monthly_price monthly_charge cost_per_unit cost_per_person retail_rate rate_in_rupees listed_price menu_price",
+    "original": "mrp list_price original_price retail_price_before_discount regular_price base_price full_price standard_price rrp face_value price_before_discount crossed_price normal_price advertised_price rack_rate retail_mrp",
+    "quantity": "quantity qty units count pieces copies pax guests passengers piece_count units_ordered ordered_qty qty_ordered item_qty unit_count headcount party_size participants num_people pax_count amount_units",
+    "stock": "qty_available available_qty stock_qty quantity_available available_quantity available_units available_stock stock_on_hand on_hand in_stock remaining_qty units_left stock inventory seats_left remaining_seats seats_available available_seats slots_left open_slots slots_available free_slots remaining_capacity spots_left places_left balance_qty slots free_qty spare_seats remaining_slots slots_open remaining_units available_count copies_available open_seats vacancies available_slots available_now units_in_stock in_stock_qty on_hand_qty qty_on_hand available_spots available_places stock_count stock_level available_balance places_available count_on_hand quantity_on_hand inventory_count amount_available tickets_left tickets_available left_qty inventory_qty qty_in_stock quantity_remaining available",
+    "capacity": "capacity max_capacity max_people max_guests max_occupancy seats seat_capacity total_seats total_slots capacity_limit seat_limit max_enrolment max_enrollment fits accommodates occupancy_limit places max_size max_seats seat_count total_capacity max_participants maximum_attendees maximum_capacity total_places class_size max_pax max_group_size max_persons capacity_people total_spots maximum_people tickets_total max_attendees capacity_seats",
+    "taken": "taken booked seats_taken seats_booked booked_seats occupied reserved enrolled filled used bookings_taken taken_seats spots_taken enrolled_count reserved_count held_count reserved_qty booked_count reserved_places seats_reserved seats_sold sold",
+    "location": "location branch outlet store facility centre center station desk venue depot branch_name campus_name site_name store_name outlet_name location_name branch_title service_centre center_name centre_name outlet_label branch_label hub_name airport_name showroom_name venue_name studio_name",
+    "city": "city town municipality locality city_name service_city area_name service_area location_city",
     "region": "region zone state province district area",
-    "open": "opens_at open_time opening_time opening_hour opens open opens_on",
-    "close": "closes_at close_time closing_time closing_hour closes close closes_on",
-    "off": "weekly_off closed_on weekly_closure closed_day day_off weekly_holiday closure_day",
-    "state": "status state stage current_status order_state shipment_status current_state",
-    "enabled": "is_active active is_available available sellable is_sellable sale_enabled enabled is_enabled bookable is_bookable is_listed listed is_published published in_service",
-    "disabled": "discontinued is_discontinued cancelled is_cancelled archived is_archived disabled is_disabled deleted is_deleted",
-    "warranty": "warranty_months warranty_period_months warranty_years warranty_days warranty guarantee_months guarantee_years warranty_period",
+    "open": "opens_at open_time opening_time opening_hour opens open opens_on opening_at opening_times open_hour start_hour open_from opens_time opening_hours operating_from service_start business_start",
+    "close": "closes_at close_time closing_time closing_hour closes close closes_on shutters_at closing_at end_hour close_hour closes_time closing_hours operating_until open_until open_till service_end business_end",
+    "off": "weekly_off closed_on weekly_closure closed_day day_off weekly_holiday closure_day closed_on_day closed_weekday weekly_closed_day closed_days weekly_closed off_day weekly_closing_day",
+    "state": "status state stage current_status order_state shipment_status current_state milestone booking_status delivery_status order_status fulfillment_status job_status current_stage payment_status ticket_status booking_state status_name last_status progress repair_status payment_state reservation_status",
+    "enabled": "is_active active is_available available sellable is_sellable sale_enabled enabled is_enabled bookable is_bookable is_listed listed is_published published in_service is_live live is_open_for_booking enabled_for_sale for_sale is_current is_offered current is_enabled_for_sale bookable_online is_visible on_menu is_on_menu on_sale_now is_orderable is_purchasable",
+    "disabled": "discontinued is_discontinued cancelled is_cancelled archived is_archived disabled is_disabled deleted is_deleted has_ended is_canceled canceled archived_at is_out_of_service is_removed is_retired is_expired sold_out is_sold_out",
+    "warranty": "warranty_months warranty_period_months warranty_years warranty_days warranty guarantee_months guarantee_years warranty_period warranty_in_months warranty_duration_months warranty_in_years warranty_period_years warranty_in_days parts_warranty_months",
     "currency": "currency currency_code currency_iso ccy money_unit",
-    "timezone": "timezone time_zone business_timezone tz local_timezone",
-    "asof": "as_of as_of_date as_of_time as_of_ts business_date snapshot_date current_date today snapshot_at clock now reference_date reference_time current_time current_timestamp now_at",
+    "timezone": "timezone time_zone business_timezone tz local_timezone zone_id tz_name iana_timezone tzid",
+    "asof": "as_of as_of_date as_of_time as_of_ts business_date snapshot_date current_date today snapshot_at clock now reference_date reference_time current_time current_timestamp now_at snapshot_on snapshot_datetime today_date as_of_datetime simulated_now local_now business_today business_time current_datetime as_at reference_timestamp now_ts",
     "basis": "basis pricing_basis billing_unit rate_basis price_basis per_unit fare_basis charge_basis",
-    "heading": "policy_key heading topic subject title key policy_name rule_name policy_type rule_type question category name",
-    "body": "policy_text rule_text policy_body text body terms policy rule content details answer description instructions value",
-    "total": "order_total grand_total total_amount total_due invoice_total amount_total booking_total bill_total total full_amount amount",
-    "paid": "paid_amount amount_paid paid_paise paid_cents payment_amount amount_received paid",
-    "paid_time": "paid_at paid_on payment_date payment_at payment_time received_payment_at settled_at paid_date",
-    "ordered": "order_date ordered_at ordered_on placed_on placed_at booked_at booking_date created_at created_on",
-    "promised": "promised_delivery promised_delivery_date promised_date expected_delivery estimated_delivery expected_arrival delivery_due estimated_arrival expected_by estimated_delivery_date eta scheduled_delivery promised_by delivery_eta",
-    "delivered": "delivered_on delivered_at delivered_date actual_delivery delivery_completed_at actual_delivery_date received_at received_on received_date",
-    "shipped": "shipped_on shipped_at dispatched_on dispatched_at dispatch_date shipped_date",
-    "due": "due_date due_at due_on due return_by payment_due deadline",
-    "renewal": "renewal renewal_date renews_on next_renewal next_renewal_date expires_on expires_at expiry_date",
-    "start": "departure_time departs_at departure_at departure leaves_at departure_ts dep_time departure_datetime start_at starts_at start_time starts scheduled_at event_at show_time curtain_at start_date",
-    "end": "arrival_time arrives_at arrival_at arrival end_time ends_at end_at end_date ends",
-    "origin": "origin source start_location from_city from_stop origin_city departure_city from_station departure_station boarding_point start_point origin_name from",
-    "destination": "destination to_city to_stop arrival_city destination_city to_station arrival_station drop_point end_point destination_name dest to",
-    "reference": "tracking_number tracking_no tracking_code tracking_id order_no order_number order_id booking_ref confirmation_code booking_code booking_id ticket_no ticket_id reservation_id reference_number reference_no reference_code ref_no public_id ref reference code number id",
+    "heading": "policy_key heading topic subject title key policy_name rule_name policy_type rule_type question category name subject_line section topic_name intent category_key code label faq_title rule_key topic_key clause_name heading_text",
+    "body": "policy_text rule_text policy_body text body terms policy rule content details answer description instructions value policy_description rule_description faq_answer answer_text answer_body public_text public_answer response response_text clause_text description_text terms_text terms_conditions conditions_text conditions explanation copy guidance provision statement wording policy_details body_text",
+    "total": "order_total grand_total total_amount total_due invoice_total amount_total booking_total bill_total total full_amount amount paid_total amount_due invoice_amount final_total total_price due_total total_charge net_amount net_total billed_amount payable order_value total_cost bill_amount quoted_total quoted_price",
+    "paid": "paid_amount amount_paid paid_paise paid_cents payment_amount amount_received paid settled_paise received_amount paid_value settled_amount payment_value paid_total amount_charged settled_cents collected_amount",
+    "paid_time": "paid_at paid_on payment_date payment_at payment_time received_payment_at settled_at paid_date cleared_at completed_at succeeded_at paid_ts settled_on processed_at transaction_time payment_timestamp collection_time collected_at",
+    "ordered": "order_date ordered_at ordered_on placed_on placed_at booked_at booking_date created_at created_on booked_on booked_date order_time order_timestamp placed_date checked_out checkout_date checked_out_on issued_on admitted_on submitted_on opened_at created",
+    "promised": "promised_delivery promised_delivery_date promised_date expected_delivery estimated_delivery expected_arrival delivery_due estimated_arrival expected_by estimated_delivery_date eta scheduled_delivery promised_by delivery_eta due_delivery expected_on scheduled_arrival planned_arrival expected_date expected_at expected_delivery_on delivery_by estimated_completion scheduled_for estimate_due eta_date promised_at delivery_deadline promised_on promised_delivery_on target_date promise_date expected_completion_date",
+    "delivered": "delivered_on delivered_at delivered_date actual_delivery delivery_completed_at actual_delivery_date received_at received_on received_date delivery_date actual_delivery_on delivered_time delivery_at delivery_timestamp completed_at arrived_at completed_on fulfilled_at collected_at",
+    "shipped": "shipped_on shipped_at dispatched_on dispatched_at dispatch_date shipped_date sent_at departure_at dispatched_date dispatch_on ship_date shipment_date pickup_date picked_up_at",
+    "due": "due_date due_at due_on due return_by payment_due deadline due_back due_back_on due_back_at return_date_due expected_return expected_return_date return_due planned_return dropoff_date due_by",
+    "renewal": "renewal renewal_date renews_on next_renewal next_renewal_date expires_on expires_at expiry_date next_cycle next_due renew_on next_renewal_on valid_until expiry valid_through end_on next_billing_date",
+    "start": "departure_time departs_at departure_at departure leaves_at departure_ts dep_time departure_datetime start_at starts_at start_time starts scheduled_at event_at show_time curtain_at start_date curtain_up slot_start show_start schedule_start date_time starts_on start_datetime event_date begins_at start_ts check_in check_in_time checkin_at",
+    "end": "arrival_time arrives_at arrival_at arrival end_time ends_at end_at end_date ends slot_end end_datetime arrives_on ends_on check_out check_out_time checkout_at finish_time finishes_at",
+    "origin": "origin source start_location from_city from_stop origin_city departure_city from_station departure_station boarding_point start_point origin_name from start_city pickup_city pickup_location source_city from_location from_name sender_city departing_from",
+    "destination": "destination to_city to_stop arrival_city destination_city to_station arrival_station drop_point end_point destination_name dest to consignee_city delivery_city receiver_city to_location drop_location drop_city arriving_at to_name",
+    "reference": "tracking_number tracking_no tracking_code tracking_id order_no order_number order_id booking_ref confirmation_code booking_code booking_id ticket_no ticket_id reservation_id reference_number reference_no reference_code ref_no public_id ref reference code number id waybill awb awb_number docket_no tracking_ref tracking_key ticket_number reservation_code invoice_no order_code order_ref reference_id booking_number booking_no order_reference ref_id claim_no loan_no member_no member_id subscription_no request_no job_no job_id repair_ref ticket_ref sale_no",
+    "tier": "membership_tier tier tier_name plan_level member_tier level plan_name grade membership_level",
+    "expires": "valid_until valid_through expires_on expires_at expiry_date expiration_date expires expiry valid_to membership_end",
+    "recurring": "monthly_fee monthly_rate recurring_fee monthly_price recurring_amount",
+    "method": "payment_rail payment_method payment_mode pay_method tender method",
+    "freight": "freight_charge shipment_fee courier_fee delivery_fee shipping_fee delivery_charge postage postage_fee shipping_charge shipping_cost shipping_charges freight delivery_cost transport_fee",
+    "weight": "weight_kg weight_in_kg shipment_weight_kg kg weight_g grams weight",
+    "party": "party_size people_count pax guest_count attendees participants num_seats ticket_count passenger_count booked_seats number_of_guests headcount number_of_people guests persons",
+    "voided": "voided_on cancellation_date cancelled_at cancelled_on canceled_at canceled_on voided_at cancelled_date",
+    "returned": "checked_in checked_in_on checkin_date actual_return_date returned_on returned_at return_date actual_return",
+    "penalty": "levy fine_amount late_fee overdue_fee late_fine fine penalty penalty_amount",
+    "renewals": "renewals_left remaining_renewals extensions_remaining extensions_left",
+    "shelf": "shelf shelf_mark shelf_no shelf_location rack shelf_code aisle location_code",
+    "author": "author writer author_name author_fullname creator written_by",
+    "publisher": "publisher imprint publishing_house published_by",
+    "accessibility": "step_free wheelchair_accessible wheelchair_access has_wheelchair_access is_accessible accessible",
+    "admission": "admission_fee entrance_fee entry_fee ticket_price adult_price",
+    "duration": "duration_minutes duration_mins duration_min duration_hours duration_days length_minutes run_time_minutes turnaround_hours turnaround_days hours_required service_duration_minutes duration",
+    "description": "public_description description short_description summary overview",
+    "availability": "is_available available available_now in_stock bookable is_bookable is_sellable sellable",
+    "updated": "updated_at modified_at last_updated last_update recorded_at occurred_at event_time status_time changed_at logged_at scanned_at scan_time time_stamp timestamp event_at updated_on",
+    "reference_price": "historical_unit_price price_at_order price_at_booking unit_price_at_purchase unit_price_at_sale unit_price_at_order agreed_price sold_price purchase_price unit_sale_price sale_unit_price billed_unit_price paid_unit_price charged_price unit_price price_paid historic_price price_each",
 }
 _PRIVATE_TABLE = set(
     """customer client user memberprofile patron person patient contact address employee staff
@@ -83,14 +104,14 @@ _PRIVATE_FIELD = set(
                     debug admin metadata payload customername client owner patron staff buyer costprice""".split()
 )
 _SITES = set(
-    "store shop branch location outlet site counter office hub lab centre center depot venue terminal station campus facility showroom".split()
+    "store shop branch location outlet site counter office hub lab centre center depot venue terminal station campus facility showroom kiosk studio gallery salon spa restaurant cafe garage hotel hostel property museum cinema theatre theater park office pickup desk stall point".split()
 )
 _ORDERS = set(
     """order reservation booking ticket membership subscription hire contract job repair purchase
-             transaction shipment parcel delivery consignment loan rental appointment sale receipt request""".split()
+             transaction shipment parcel delivery consignment loan rental appointment sale receipt request admission hire enrolment repairwork workorder reservation voucher returnrequest stay dispatch waybill docket""".split()
 )
 _EVENTS = set(
-    "payment bill invoice event enrollment enrolment hold registration return tracking history scan log entry movement allocation".split()
+    "payment bill invoice event enrollment enrolment hold registration return tracking history scan log entry movement allocation update progress installments instalment collection payout log entry renewal".split()
 )
 _TRIPS = set(
     "sailing departure bus train flight trip ride journey voyage service timetable ferry schedule".split()
@@ -99,7 +120,7 @@ _OFFER = set(
     """product item offering variant option sku model plan pack package room equipment title edition
              book class course program session test service vehicle pass seat catalog menu material category
              genre activity fare rate tariff package workshop class event route price tier inventory listing
-             attraction destination property addon facility copy unit movie film performance show""".split()
+             attraction destination property addon facility copy unit movie film performance show menu dish beverage drink session class membership roomtype treatment rental machine tool bicycle instrument supply plan batch training offering membershiptype lesson locker equipment catalog catalogue bundle course activity exhibit tour experience program activity type good vehicle car bike access pass entry tickettype session screening workshop class category admission package salon service tarif menu food meal medical therapy subscriptiontype service jobtype repairtype labtest charge rulebook deliveryzone grade size flavour flavor ingredient tag amenity finish priceband pricelist""".split()
 )
 
 
@@ -107,9 +128,37 @@ def family(table: Relation) -> str:
     table_name = label(table.name)
     names = {label(c.name) for c in table.columns}
     words = parts(table_name)
-    if words & _PRIVATE_TABLE or parts(label(table.schema)) & {"private", "internal", "auth", "audit"}:
+    is_class_session = bool(
+        words & {"session"}
+        and names
+        & {
+            "course_id",
+            "class_id",
+            "workshop_id",
+            "activity_id",
+            "class_title",
+            "venue_id",
+            "fee_inr",
+            "seat_limit",
+        }
+    )
+    if words & (_PRIVATE_TABLE - ({"session"} if is_class_session else set())) or parts(
+        label(table.schema)
+    ) & {"private", "internal", "auth", "audit"}:
         return "hidden"
-    if words & {"policy", "rule", "faq", "guideline", "condition", "regulation", "procedure"}:
+    if words & {
+        "policy",
+        "rule",
+        "faq",
+        "guideline",
+        "condition",
+        "regulation",
+        "procedure",
+        "clause",
+        "instruction",
+        "guidance",
+        "provision",
+    }:
         return "rule"
     if words & {
         "setting",
@@ -124,8 +173,58 @@ def family(table: Relation) -> str:
         return (
             "setting" if not names & {"policy_text", "rule_text", "body", "content", "terms"} else "rule"
         )
-    if words & {"line", "detail", "item", "content", "component"} and (
-        words & _ORDERS
+    if names & {
+        "day_of_week",
+        "weekday",
+        "week_day",
+        "day_name",
+        "dow",
+        "closed_date",
+        "holiday_date",
+        "special_date",
+        "exception_date",
+    } and (
+        names
+        & {
+            "closed",
+            "is_closed",
+            "weekday",
+            "opens_at",
+            "open_time",
+            "closed_date",
+            "closed_on",
+            "holiday_date",
+            "opens",
+            "closes",
+            "open_at",
+            "opening_time",
+        }
+        or words & {"hour", "holiday", "exception", "closure", "opening", "schedule", "timing"}
+    ):
+        return "hours"
+    if words & {"holiday", "closure", "exception", "timing", "hours", "hour"} and names & {
+        "day",
+        "date",
+        "day_of_week",
+        "holiday_on",
+        "closed_on",
+        "weekday_name",
+        "closed_date",
+        "on_date",
+    }:
+        return "hours"
+    if words & {
+        "line",
+        "detail",
+        "item",
+        "content",
+        "component",
+        "product",
+        "service",
+        "part",
+        "work",
+    } and (
+        (words & _ORDERS and "repair" not in words and ("service" not in words or "booking" in words))
         or words & _EVENTS
         or names & {"order_id", "booking_id", "invoice_id", "transaction_id"}
     ):
@@ -137,9 +236,18 @@ def family(table: Relation) -> str:
         "item_name",
     }:
         return "stock"
-    if words & _TRIPS and (
-        names & set(ALIASES["start"].split())
-        or names & {"trip", "journey_date", "travel_date", "service_date", "departure_date"}
+    if (
+        words & _TRIPS
+        and (
+            words
+            & {"flight", "bus", "train", "sailing", "voyage", "journey", "trip", "ferry", "departure"}
+            or names & set(ALIASES["origin"].split()) | names & set(ALIASES["destination"].split())
+            or "route" in names
+        )
+        and (
+            names & set(ALIASES["start"].split())
+            or names & {"trip", "journey_date", "travel_date", "service_date", "departure_date"}
+        )
     ):
         return "trip"
     if (
@@ -148,6 +256,76 @@ def family(table: Relation) -> str:
         and not names & {"title", "name", "start_time", "event_name"}
     ):
         return "event"
+    if words & {
+        "receipt",
+        "transaction",
+        "payment",
+        "invoice",
+        "status",
+        "history",
+        "log",
+        "tracking",
+    } and names & {
+        "order_id",
+        "booking_id",
+        "job_id",
+        "membership_id",
+        "reservation_id",
+        "loan_ref",
+        "order_ref",
+        "booking_ref",
+        "membership_ref",
+        "repair_id",
+        "parcel_id",
+        "subscription_id",
+    }:
+        return "event"
+    if words & {
+        "plan",
+        "tier",
+        "rate",
+        "tariff",
+        "type",
+        "price",
+        "catalog",
+        "catalogue",
+        "service",
+        "option",
+        "package",
+        "bundle",
+        "menu",
+        "class",
+        "category",
+    } and not names & {
+        "order_id",
+        "booking_id",
+        "transaction_id",
+        "job_id",
+        "booking_ref",
+        "job_ref",
+        "ticket_no",
+        "reservation_id",
+        "appointment_id",
+        "member_id",
+        "order_ref",
+    }:
+        return "offer"
+    if names & {
+        "tracking_number",
+        "waybill",
+        "booking_ref",
+        "job_ref",
+        "order_ref",
+        "order_total",
+        "membership_no",
+        "reservation_no",
+        "booking_number",
+        "job_number",
+        "order_number",
+        "ticket_number",
+        "repair_code",
+    }:
+        return "order"
     if words & _ORDERS and not (
         words & {"rental", "hire", "service", "delivery"}
         and words & {"rate", "fee", "zone", "equipment", "item", "type", "option", "plan", "service"}
@@ -164,6 +342,27 @@ def family(table: Relation) -> str:
         "service",
         "rate",
         "test",
+        "dish",
+        "membership",
+        "seat",
+        "pass",
+        "workshop",
+        "package",
+        "treatment",
+        "show",
+        "event",
+        "plan",
+        "facility_type",
+        "option",
+        "class",
+        "amenity",
+        "activity",
+        "batch",
+        "exam",
+        "screening",
+        "performance",
+        "vehicle",
+        "slot",
     }:
         return "site"
     if names & {"policy_text", "rule_text", "faq_answer"} or {"heading", "body"} <= names:
@@ -275,12 +474,26 @@ def describe(table: Relation) -> Shape:
         candidates = []
         for word in spec.split():
             candidates.extend(n for n in (word, f"{noun}_{word}") if n in fields)
-        if role in {"price", "original", "paid", "total"}:
+        if role in {
+            "price",
+            "original",
+            "paid",
+            "total",
+            "freight",
+            "recurring",
+            "reference_price",
+            "penalty",
+            "admission",
+        }:
             for suffix in (
                 "inr",
                 "usd",
                 "eur",
                 "paise",
+                "paisa",
+                "rupees",
+                "amount",
+                "per_session",
                 "cents",
                 "rs",
                 "per_hour",
@@ -307,12 +520,67 @@ def describe(table: Relation) -> Shape:
                 if n.endswith(("_name", "_title", "_label"))
                 and n not in {"city_name", "category_name", "colour_name", "color_name"}
             )
+        if role == "name" and "description" in candidates and len(set(candidates)) > 1:
+            candidates = [n for n in candidates if n != "description"]
         if role == "reference":
             candidates.extend(
                 n for n in names if n.endswith(("_ref", "_reference", "_code", "_no", "_number"))
             )
-            candidates.extend(label(n) for n in table.pk if label(n) in fields)
-        if role in {"enabled", "disabled"}:
+            candidates.extend(
+                label(n)
+                for n in table.pk
+                if label(n) in fields
+                and (len(table.pk) == 1 or label(n) in {"id", "code", "ref", "number"})
+            )
+            if kind == "order":
+                # An external reference supersedes an unrelated numeric surrogate.
+                candidates = [
+                    n
+                    for n in candidates
+                    if not n.startswith(
+                        (
+                            "asset_",
+                            "site_",
+                            "product_",
+                            "item_",
+                            "service_",
+                            "receipt_item_",
+                            "store_",
+                            "branch_",
+                            "category_",
+                            "postal_",
+                            "route_",
+                            "variant_",
+                            "sku_",
+                            "region_",
+                            "city_",
+                            "location_",
+                            "depot_",
+                            "package_",
+                            "discount_",
+                            "promo_",
+                            "payment_",
+                            "coupon_",
+                            "code_type_",
+                            "plan_",
+                            "bus_",
+                            "flight_",
+                            "copy_",
+                            "department_",
+                            "vehicle_",
+                            "trip_",
+                        )
+                    )
+                ]
+                if any(
+                    n.endswith(("_ref", "_number", "_no", "_code", "_reference"))
+                    or n in {"waybill", "ref", "code", "number", "awb", "reference"}
+                    for n in candidates
+                ):
+                    candidates = [n for n in candidates if not n.endswith("_id") and n != "id"]
+        if role in {"stock", "quantity", "capacity", "taken", "renewals", "party"}:
+            candidates = [n for n in candidates if fields[n].numeric]
+        if role in {"enabled", "disabled", "accessibility", "availability"}:
             candidates = [n for n in candidates if fields[n].kind == "bool"]
         roles[role] = tuple(dict.fromkeys(candidates))
     return Shape(table, kind, fields, roles)

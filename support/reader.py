@@ -19,7 +19,6 @@ from support.structure import (
     RESTRICTED_FLAGS,
     Shape,
     label,
-    layout,
     stem,
 )
 
@@ -61,13 +60,13 @@ class Row:
         require(name)
         value = number(self.fields.get(name))
         require(value >= 0)
-        return value / 100 if name.endswith(("_paise", "_cents")) else value
+        return value / 100 if name.endswith(("_paise", "_cents", "_paisa")) else value
 
     def currency(self, role="price") -> str | None:
         if cur := self.get("currency"):
             return str(cur).upper()
         suffix = (self.field(role) or "").split("_")[-1]
-        if suffix in {"paise", "inr", "rs"}:
+        if suffix in {"paise", "paisa", "inr", "rs"}:
             return "INR"
         return suffix.upper() if suffix in {"usd", "eur", "gbp", "aud", "cad"} else None
 
@@ -241,8 +240,7 @@ class Data:
     """A single turn's evidence. Never placed in the registry, session or provider."""
 
     def __init__(self, cat: Catalog):
-        self.shapes = layout(cat)
-        self.edges = _edges(cat, self.shapes)
+        self.shapes, self.edges = cat.bindings
         self.tables: dict[int, list[Row]] = {}
         self.indexes = {}
         self.bytes = 0
@@ -330,7 +328,7 @@ class Data:
                 self.tables[oid].append(row)
 
     async def public(self, conn, *, stock=False, trip=False, offers=True):
-        kinds = {"rule", "setting", "site"}
+        kinds = {"rule", "setting", "site", "hours"}
         if stock:
             kinds.add("stock")
         if trip:

@@ -1,6 +1,7 @@
 """Structural metadata visible to the given reader. No sampled values or database comments."""
 
 from dataclasses import dataclass
+from functools import cached_property
 
 import psycopg
 from psycopg import sql
@@ -85,10 +86,19 @@ class Edge:
     declared: bool = True
 
 
-@dataclass(frozen=True, slots=True)
+@dataclass(frozen=True)
 class Catalog:
     relations: tuple[Relation, ...]
     edges: tuple[Edge, ...]
+
+    @cached_property
+    def bindings(self):
+        # Structural data lives exactly as long as this source's catalog, including refreshes.
+        from support.reader import _edges
+        from support.structure import layout
+
+        shapes = layout(self)
+        return shapes, tuple(_edges(self, shapes))
 
     def relation(self, oid: int) -> Relation:
         for table in self.relations:
