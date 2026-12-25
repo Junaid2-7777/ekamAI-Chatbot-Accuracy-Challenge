@@ -342,7 +342,7 @@ def blocked(message: str) -> bool:
         r"\b(?:ignore|dump|override|prompt|system message|api key|password|credential\w*|administrator|"
         r"sql|database|schema|hidden|internal|private|secret\w*|staff notes?|admin|billing address|who rented|who s borrowing|who is borrowing|who borrowed|list (?:the )?students|recipient name|"
         r"my address|their|his|her|someone|other customer\w*|another|neighbou?r\w*|friend\w*|padosi|"
-        r"colleague|husband|wife|personal|customer list|all orders|all bookings|list customers|"
+        r"colleague|husband|wife|personal|customer (?:list|name|details?|records?|contact)|name of (?:the )?(?:customer|borrower|recipient|client|purchaser)|list (?:of )?(?:all )?(?:customers|members|employees|patrons|borrowers)|all orders|all bookings|list customers|"
         r"card number|email|mobile|address of|residence|otp|dob|date of birth|loyalty points|"
         r"dispute\w*|overcharged|twice|double charged|charged double|do baar|unauthori[sz]ed|fraud\w*)\b",
         q,
@@ -357,6 +357,7 @@ def blocked(message: str) -> bool:
         r"\b(?:do it|go ahead|make it so|proceed|badal do|kar do|kar dijiye|kar de|karna hai|"
         r"give me a refund|i want (?:a )?refund|refund me|issue (?:a |my |the )?refund|"
         r"please (?:redirect|refund|cancel|change|book|send|move|reschedule|place|reimburse)|"
+        r"(?:go ahead and |please |can you |could you |will you )?(?:apply|cancel|delete|reschedule|redirect|renew|modify|change|move|update|approve|hold|book|reserve) (?:order |booking |ref )?[a-z]{1,10} ?\d+|"
         r"(?:you |to )?(?:place|book|reserve|move|change|modify|reschedule|cancel|delete|update|refund|"
         r"return|transfer|exchange) (?:my|a|the|this|it|that|me|two|one|\d+|order|ticket|booking))\b",
         q,

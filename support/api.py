@@ -41,6 +41,12 @@ class Ingress:
 
         async def guarded_send(message):
             nonlocal sent
+            if message["type"] == "http.response.start":
+                message["headers"] = [
+                    *message.get("headers", []),
+                    (b"cache-control", b"private, no-store"),
+                    (b"x-content-type-options", b"nosniff"),
+                ]
             sent = True
             await send(message)
 

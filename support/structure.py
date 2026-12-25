@@ -72,14 +72,14 @@ ALIASES = {
 }
 _PRIVATE_TABLE = set(
     """customer client user memberprofile patron person patient contact address employee staff
-                     credential admin password session auth secret audit log internal private payroll owner
+                     credential admin password confidential privileged session auth secret audit log internal private payroll owner
                      supplier vendor review feedback message raw driver courier profile token account card""".split()
 )
 _PRIVATE_FIELD = set(
     """customer user person passengername employee agent student borrower recipient sender card cvv iban account
                     email mail phone telephone fax mobile cell whatsapp address street postcode zip postal
                     resident contact birth dob gender salary commission margin profit password token secret ip
-                    hash salt credential auth login keyfile internal private note remark comment personal
+                    hash salt credential auth login keyfile internal private note remark comment personal confidential secretkey manager bank pin
                     debug admin metadata payload customername client owner patron staff buyer costprice""".split()
 )
 _SITES = set(
@@ -180,9 +180,22 @@ def family(table: Relation) -> str:
     return "other"
 
 
+# Visibility is evidence for filtering only. Never index or render access-control flags.
+PUBLIC_FLAGS = frozenset(
+    "public is_public customer_visible is_customer_visible published is_published publicly_visible visible_to_customers".split()
+)
+RESTRICTED_FLAGS = frozenset(
+    "is_private private staff_only is_internal internal_only is_internal_only is_confidential confidential is_hidden hidden for_staff_only is_draft".split()
+)
+ACCESS_FIELDS = frozenset({"visibility", "audience", "access_level"})
+PUBLIC_AUDIENCES = ("public", "everyone", "customer", "customers", "all", "external", "customer-facing")
+
+
 def allowed(column: Column, kind: str) -> bool:
     name = label(column.name)
     tokens = parts(name)
+    if name in PUBLIC_FLAGS | RESTRICTED_FLAGS | ACCESS_FIELDS:
+        return False
     if kind == "hidden" or not name or not re.fullmatch(r"[a-z0-9_]+", name):
         return False
     if name in {
@@ -245,6 +258,8 @@ class Shape:
 
 def describe(table: Relation) -> Shape:
     kind = family(table)
+    if any(label(c.name) in PUBLIC_FLAGS | RESTRICTED_FLAGS and c.kind != "bool" for c in table.columns):
+        return Shape(table, "hidden", {}, {})
     fields = {}
     for c in table.columns:
         if allowed(c, kind):

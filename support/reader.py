@@ -12,7 +12,16 @@ from psycopg import sql
 
 from support.catalog import Catalog, Edge
 from support.evidence import number, one, require
-from support.structure import Shape, label, layout, stem
+from support.structure import (
+    ACCESS_FIELDS,
+    PUBLIC_AUDIENCES,
+    PUBLIC_FLAGS,
+    RESTRICTED_FLAGS,
+    Shape,
+    label,
+    layout,
+    stem,
+)
 
 
 @dataclass(eq=False, slots=True, repr=False)
@@ -144,7 +153,18 @@ class Projection:
             require(predicates)
             clauses.append(sql.SQL("({})").format(sql.SQL(" AND ").join(predicates)))
         require(s.kind not in {"order", "event", "line"} or clauses)
-        where = sql.SQL("WHERE ") + sql.SQL(" OR ").join(clauses) if clauses else sql.SQL("")
+        filters = [sql.SQL("({})").format(sql.SQL(" OR ").join(clauses))] if clauses else []
+        for c in s.relation.columns:
+            name = label(c.name)
+            col = sql.Identifier(c.name)
+            if name in PUBLIC_FLAGS:
+                filters.append(sql.SQL("{} IS TRUE").format(col))
+            elif name in RESTRICTED_FLAGS:
+                filters.append(sql.SQL("{} IS FALSE").format(col))
+            elif name in ACCESS_FIELDS:
+                filters.append(sql.SQL("lower(btrim({}::text)) = ANY(%s::text[])").format(col))
+                args.append(list(PUBLIC_AUDIENCES))
+        where = sql.SQL("WHERE ") + sql.SQL(" AND ").join(filters) if filters else sql.SQL("")
         args.extend([cap + 1, byte_cap])
         query = sql.SQL("""
             (SELECT {index}, CASE WHEN sum(octet_length(j)) OVER (ROWS UNBOUNDED PRECEDING) <= %s

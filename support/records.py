@@ -36,6 +36,7 @@ def references(req: Request) -> tuple[str, ...]:
     if (
         req.prior.topic == "record"
         and req.prior.get("ref")
+        and not req.has(r"polic\w*|terms?|rules?|generally|in general|different|another|new order")
         and (req.short or req.operation in _RECORDOPS or req.has(_NOUN))
     ):
         return (req.prior.get("ref"),)
@@ -236,7 +237,9 @@ class Purchase:
 
     async def resolve(self, conn):
         op = self.frame.operation
-        if self.req.has("who|phone|address|agent|driver|redirect|recipient|sender|contact|whose|owner"):
+        if self.req.has(
+            "who|name|customer|phone|address|agent|driver|redirect|recipient|sender|contact|whose|owner"
+        ):
             raise Missing()
         if op == "due":
             return reply(f"{self.title} is due on {_render_date(self.data, self.header.get('due'))}.")
