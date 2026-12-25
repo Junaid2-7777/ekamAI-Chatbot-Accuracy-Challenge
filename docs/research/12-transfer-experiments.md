@@ -152,6 +152,32 @@ This test used two `psql` connections with a deterministic barrier after the fir
 
 The negative figure never existed as a row state. Every input was real. Clamping to zero would produce a second false answer. Prefer computing the difference in one statement. Where several dependent statements are necessary, use one short, consistent snapshot and open a fresh one next turn. [PostgreSQL's isolation documentation](https://www.postgresql.org/docs/18/transaction-iso.html) explains the difference. Avoid a transaction spanning user think time or a hosted model call.
 
+## Cross-session check for the sailing experiment
+
+The temporary tables above are session-local. An API connection pool cannot see tables created in the fixture loader's temporary namespace. The billing unit and business timezone in experiment 2 are also part of the problem description, absent from its original DDL. Passing those assumptions to a chatbot through its test harness would overstate its ability to discover them.
+
+I repeated the purchase calculation using a committed, ordinary copy of `sailings` and a separate `terms(route, timezone, basis)` table populated with D, Asia/Kolkata and per passenger. A separate non-owner login received schema usage and SELECT on those two tables. The grant listing showed SELECT only and an attempted no-op update was denied. The following projection ran in a fresh, read-only repeatable-read transaction on each test. Its constants represent the requested route, local day and group size in this synthetic experiment.
+
+```sql
+WITH choices AS (
+  SELECT trip, starts AT TIME ZONE t.timezone AS dep, fare * 2 AS total,
+         dense_rank() OVER (ORDER BY fare) AS rk
+  FROM rehearsal.sailings s JOIN rehearsal.terms t USING (route)
+  WHERE s.route='D' AND NOT s.cancelled AND s.seats>=2
+    AND t.basis='per passenger'
+    AND (s.starts AT TIME ZONE t.timezone)::date='2027-01-07'
+)
+SELECT trip, dep, total FROM choices WHERE rk=1 ORDER BY dep, trip;
+```
+
+| Change committed by the separate fixture owner | Result from the restricted login | Implication |
+|---|---|---|
+| Initial data and terms | Trips 2 and 3 at 200 each for the group | Tied local-day choices survive an independent connection. |
+| Seats on trip 2 reduced to one | Only trip 3 at 200 | A new request must read the latest committed availability. |
+| Original seats restored and terms removed | Zero result rows, while all six sailings still existed | An empty join can reflect **missing evidence about the query itself**. Check the rule and unit prerequisites independently before saying there are no departures. |
+
+The separate owner removed the test tables, schema and temporary login. The experiment used PostgreSQL clients directly. It does not establish HTTP or model behavior.
+
 ## What these results change
 
 A query can be syntactically valid, return plausible values and violate scope, time or completeness. Test at least two states for every important claim. Require both sensitivity to the right change and stability under an irrelevant change. These four examples belong in development, since anyone who reads them has already seen the answer key. Reserve different business structures for blind validation.

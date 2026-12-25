@@ -44,4 +44,6 @@ An independent search widened the vocabulary to ComWise, Turrant, Grihastha, Eka
 
 ## How to update the finding
 
+**23:03 IST recheck, 25 December.** A final pass over the same date-scoped repositories, commits and public code results found no attributable entry. With a push-date filter instead of a creation-date filter, the three API markers together found two older, unrelated projects. The four public code queries for the practice stem, event title, fictional business with handoff, and product-location pair with handoff returned zero each. The index also omitted this repository's published evidence, so zero is a weak negative.
+
 Before the freeze, re-run exact event, pack, date and API-shape queries. Exclude this repository and obvious forks or directory listings. Check a self-described entry against the date and event ID before adding a row with URL, time, evidence, artifact type and uncertainty. Retain only public claims, never implementation details or sample dumps. Keep later notes outside the frozen repository. Rank or approach comparisons require public, comparable evidence. No target in the plan should be justified by a guessed competitor score.

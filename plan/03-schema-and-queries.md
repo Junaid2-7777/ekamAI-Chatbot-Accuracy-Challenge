@@ -85,7 +85,7 @@ Use decimal operations for money and clear conversion evidence for paise, cents,
 
 ## 5. Test competing explanations
 
-Choose a cheap check that would change if the proposed path were wrong. Test it within the same snapshot. For joins, compare the number of unique subject keys before and after expansion. For a total, compare parent scope and grouped child scope. For a minimum, ask whether another eligible row has a lower amount or ties it. For a negative, first show that the subject, filter values and relevant attribute actually exist.
+Choose a cheap check that would change if the proposed path were wrong. Test it within the same snapshot. For joins, compare the number of unique subject keys before and after expansion. For a total, compare parent scope and grouped child scope. For a minimum, ask whether another eligible row has a lower amount or ties it. For a negative, first establish the search domain, interpret the filters and verify independent prerequisites. A missing configuration join can hide an entire timetable. In the [separate-reader test](../docs/research/12-transfer-experiments.md), removing the pricing and time-zone settings returned zero rows while all six departures still existed. Test an absent requested variant against its complete parent set, without requiring the variant itself to exist.
 
 A second path may be more informative than a second model vote. Test a second path only to resolve a concrete ambiguity and only if time remains. A model-majority vote or an identical number cannot overrule an incompatible unit, time anchor or subject. If two plausible paths still disagree and no rule chooses between them, stop. Query timeout, truncated evidence and the absence of an attribute are never proof of a negative.
 

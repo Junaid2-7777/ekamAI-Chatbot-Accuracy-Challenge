@@ -1,11 +1,15 @@
 # Ekam AI Build Sprint
 
-Research and design for the [Chatbot Accuracy Challenge](https://unstop.com/hackathons/ekam-ai-build-sprint-chatbot-accuracy-challenge-ekamapps-1870094).
+Research and implementation plan for the [Chatbot Accuracy Challenge](https://unstop.com/hackathons/ekam-ai-build-sprint-chatbot-accuracy-challenge-ekamapps-1870094). Submission and code freeze are **28 December 2026 at 18:00 IST**.
 
-The goal is a customer-support API that can read an unfamiliar PostgreSQL database, answer in plain language and involve a person when the evidence runs out. The proposed design separates understanding the request from calculating and verifying the answer. Adaption Labs will help interpret requests. Database work and factual checks stay local to the service.
+The proposed service discovers an unfamiliar PostgreSQL database through `/connect` and answers support questions through `/chat`. Adaption Labs will help interpret eligible language. The service resolves the customer’s request against live data, checks each fact locally and refers missing information or actions to a person.
 
-Start with the [event and rules](docs/01-event.md) and the [API contract](docs/02-contract.md). This is a research checkpoint. No deployed service or competition score is claimed.
+## Start here
 
-The organizer’s files are excluded. Registered participants can obtain the case pack from the Build Weekend round on Unstop.
+- [Research dossier](docs/README.md) covers the event, host, judging, public participants, papers, patents, video transcripts, repositories and datasets.
+- [Build plan](plan/README.md) covers the schedule, design, Adaption integration, testing, deployment and submission.
+- [Contract](docs/02-contract.md), [30 practice cases](docs/04-case-audit.md) and [PostgreSQL experiments](docs/research/12-transfer-experiments.md) explain the scoring and common failure modes.
+
+This checkpoint contains research and planning. There is no deployed service or competition score. Registered participants can obtain the excluded practice pack from the Build Weekend round on Unstop.
 
 [Educational reading and understanding only](LICENSE). This repository is publicly visible and carries a restrictive license.
