@@ -1,0 +1,363 @@
+"""Parallel search forms. Never pass a normalized spelling back as a private identifier."""
+
+import re
+import unicodedata
+from dataclasses import dataclass
+from decimal import Decimal
+
+import regex
+
+from support.dialogue import Frame
+from support.evidence import number, require
+
+_TOKEN = regex.compile(
+    r"\d+(?:[.,]\d+)*(?:x\d+(?:\.\d+)?)?(?:k|lakh|lac)?(?![\p{L}\p{M}])|[\p{L}\p{N}\p{M}]+"
+)
+_CODES = regex.compile(r"(?<![\w.])(?=[\w-]*\d)(?:[A-Za-z0-9]+[-_/])*[A-Za-z0-9]+(?![\w.]\w)")
+_WORDS = {
+    "warrenty": "warranty",
+    "warrantee": "warranty",
+    "waranty": "warranty",
+    "garantee": "guarantee",
+    "validty": "validity",
+    "validiti": "validity",
+    "avlbl": "available",
+    "availble": "available",
+    "avl": "available",
+    "availablity": "availability",
+    "avalable": "available",
+    "avialable": "available",
+    "prize": "price",
+    "prce": "price",
+    "costing": "cost",
+    "colour": "color",
+    "colours": "color",
+    "hrs": "hour",
+    "hr": "hour",
+    "hours": "hour",
+    "mins": "min",
+    "minutes": "min",
+    "minute": "min",
+    "din": "day",
+    "दिन": "day",
+    "days": "day",
+    "ghanta": "hour",
+    "ghante": "hour",
+    "ghantey": "hour",
+    "aaj": "today",
+    "आज": "today",
+    "कल": "kal",
+    "से": "se",
+    "तक": "tak",
+    "में": "mein",
+    "सेट": "set",
+    "doosra": "other",
+    "baaki": "remaining",
+    "baki": "remaining",
+    "bache": "remaining",
+    "konsa": "which",
+    "kaunse": "which",
+    "kaunsa": "which",
+    "konse": "which",
+    "konsi": "which",
+    "chahiye": "want",
+    "waala": "wala",
+    "jagah": "place",
+    "bhav": "price",
+    "daam": "price",
+    "keemat": "price",
+    "kitne": "kitna",
+    "kitni": "kitna",
+    "kitnaa": "kitna",
+    "kitnein": "kitna",
+    "kimat": "price",
+    "sasta": "cheapest",
+    "sasti": "cheapest",
+    "saste": "cheapest",
+    "sabse": "most",
+    "kahan": "where",
+    "kidhar": "where",
+    "nhi": "nahi",
+    "nahin": "nahi",
+    "नहीं": "nahi",
+    "sirf": "only",
+    "roz": "daily",
+    "kul": "total",
+    "kiraya": "rent",
+    "abhi": "now",
+    "log": "people",
+    "baje": "time",
+    "seats": "seat",
+    "seaters": "seater",
+    "doors": "door",
+    "feet": "ft",
+    "tiers": "tier",
+    "rupees": "rs",
+    "cheepest": "cheapest",
+    "cheapest": "cheapest",
+    "cheaper": "cheaper",
+    "u": "you",
+    "ur": "your",
+}
+_NUM_WORDS = {
+    "zero": "0",
+    "one": "1",
+    "two": "2",
+    "three": "3",
+    "four": "4",
+    "five": "5",
+    "six": "6",
+    "seven": "7",
+    "eight": "8",
+    "nine": "9",
+    "ten": "10",
+    "eleven": "11",
+    "twelve": "12",
+    "ek": "1",
+    "teen": "3",
+    "chaar": "4",
+    "char": "4",
+    "paanch": "5",
+    "panch": "5",
+    "chhe": "6",
+    "saat": "7",
+    "aath": "8",
+    "nau": "9",
+    "das": "10",
+    "dedh": "1.5",
+    "derh": "1.5",
+    "dhai": "2.5",
+    "dhaai": "2.5",
+    "aadha": "0.5",
+    "aadhe": "0.5",
+    "half": "0.5",
+}
+
+
+def digits(s: str) -> str:
+    return "".join(
+        str(unicodedata.decimal(c)) if c.isdecimal() else c for c in unicodedata.normalize("NFC", s)
+    )
+
+
+def tokens(value: str, *, language=False) -> tuple[str, ...]:
+    value = digits(str(value)).casefold().replace("×", "x")
+    value = re.sub(r"(?<=\d)\s*x\s*(?=\d)", "x", value)
+    value = re.sub(r"(\d)(gb|mb|kg|cm|ml|seater|hr|mins?|days?|hours?)\b", r"\1 \2", value)
+    result = _TOKEN.findall(value)
+    if language:
+        result = [_WORDS.get(t, t) for t in result]
+    return tuple(result)
+
+
+def noun(value: str) -> str:
+    if value.endswith("ies") and len(value) > 4:
+        return value[:-3] + "y"
+    if value.endswith(("sses", "ches", "xes", "shes")):
+        return value[:-2]
+    if len(value) > 3 and value.endswith("s") and not value.endswith(("ss", "is", "us")):
+        return value[:-1]
+    return value
+
+
+def words(s: str) -> tuple[str, ...]:
+    return tuple(noun(x) for x in tokens(s, language=True))
+
+
+def normalize(value: str) -> str:
+    return " ".join(words(value))
+
+
+def as_number(s: str) -> Decimal | None:
+    s = _NUM_WORDS.get(s.casefold(), s.casefold())
+    m = re.fullmatch(r"(\d+(?:,\d{2,3})*(?:\.\d+)?)(k|lakh|lac|thousand)?", s)
+    if not m:
+        return None
+    if "," in m[1]:
+        require(re.fullmatch(r"\d{1,3}(?:(?:,\d{2})*,\d{3}|(?:,\d{3})+)(?:\.\d+)?", m[1]))
+    return (
+        number(m[1].replace(",", ""))
+        * {None: 1, "k": 1000, "thousand": 1000, "lakh": 100000, "lac": 100000}[m[2]]
+    )
+
+
+@dataclass(frozen=True, slots=True)
+class Limit:
+    op: str
+    amount: Decimal
+
+    def accepts(self, value):
+        value = number(value)
+        return {
+            "lt": value < self.amount,
+            "le": value <= self.amount,
+            "gt": value > self.amount,
+            "ge": value >= self.amount,
+            "eq": value == self.amount,
+        }[self.op]
+
+
+def boundary(q: str) -> Limit | None:
+    q = q.replace("sawa lakh", "125000").replace("sava lakh", "125000")
+    q = re.sub(r"\b(rs|inr|rupees|usd)\b", "", q)
+    n = r"(\d+(?:[\d,.]*\d)?(?:\s*(?:k|lakh|lac|thousand))?|dedh|dhai)"
+    for op, pre, post in (
+        (
+            "le",
+            r"at most|no more than|up to|upto|within(?: a budget of)?|maximum(?: of)?|budget(?: of)?|max",
+            r"tak|or less|or below|or lower|or under|bhi chalega|budget|inclusive",
+        ),
+        (
+            "ge",
+            r"at least|minimum(?: of)?|no less than|starting from",
+            r"or more|and above|or above|plus",
+        ),
+        ("lt", r"under|below|less than|cheaper than|lower than", r"se neeche|se kam|se niche"),
+        ("gt", r"over|above|more than|higher than|greater than", r"se zyada|se upar"),
+    ):
+        m = re.search(rf"\b(?:{pre})\s+{n}\b", q) or re.search(rf"\b{n}\s+(?:{post})\b", q)
+        if m:
+            amount = as_number(m[1].replace(" ", ""))
+            if amount is not None:
+                return Limit(op, amount)
+    return None
+
+
+@dataclass(frozen=True, slots=True, repr=False)
+class Request:
+    raw: str
+    parts: tuple[str, ...]
+    q: str
+    prior: Frame
+    codes: tuple[str, ...]
+    operation: str = ""
+    hint: str = ""
+
+    def has(self, pattern):
+        return bool(re.search(r"\b(?:" + pattern + r")\b", self.q))
+
+    @property
+    def short(self):
+        return len(self.parts) <= 5 or self.has(
+            r"it|that|those|these|same|them|other|also|else|there|its|uska|iska|and|aur"
+        )
+
+    def frame(self, topic: str, default: str) -> Frame:
+        return self.prior.switch(
+            topic,
+            self.operation or (self.prior.operation if self.prior.topic == topic else "") or default,
+        )
+
+
+def parse(raw: str, prior: Frame) -> Request:
+    parts = tokens(raw, language=True)
+    require(0 < len(parts) <= 180)
+    q = " ".join(parts)
+    codes = tuple(dict.fromkeys(_CODES.findall(digits(raw))))
+    operation = ""
+    for op, pattern in (
+        ("custom", r"custom(?:ized|ised)?|bespoke|made to order|tailor made"),
+        ("launch", r"launch(?:ed|ing)?|release date|coming out"),
+        (
+            "delivery_time",
+            r"delivery (?:time|eta|duration)|how (?:long|soon).*deliver|kab (?:tak )?deliver|when .*arrive",
+        ),
+        (
+            "delivery_fee",
+            r"(?:delivery|shipping|delivery ka|ship|courier|deliver\w*) (?:cost|charge\w*|fees?|free|price)|free (?:shipping|delivery)|charge for delivery",
+        ),
+        ("assembly", r"assembly|installation|setup fee"),
+        ("emi", r"emi|instalments?|installments?|interest free"),
+        ("warranty", r"warranty|guarantee"),
+        ("refund", r"refund\w*|money back"),
+        ("cancel", r"cancel\w*|cancellation"),
+        ("return", r"returns?|exchange|wapas"),
+        (
+            "contents",
+            r"what (?:did i (?:buy|order|get)|is in|was in)|(?:order|booking) (?:items?|contents?)|items? in|line items?|kya (?:tha|order)|what.*(?:included|inside) (?:it|my order)",
+        ),
+        (
+            "paid",
+            r"last (?:successful )?payment|latest payment|last paid|amount paid|how much did i pay|payment date",
+        ),
+        ("renewal", r"renew\w*|expires?|expiry"),
+        (
+            "hours",
+            r"opens?|opening|closes?|closing|timings?|hours|weekly off|open until|closed on|khu\w*|band kab",
+        ),
+        ("phone", r"extension|call|phone|contact|helpline|telephone"),
+        (
+            "minimum",
+            r"cheapest|most affordable|lowest|least expensive|minimum price|cheaper|best price|lowest priced",
+        ),
+        ("maximum", r"most expensive|costliest|highest|largest"),
+        ("discount", r"discount\w*|savings?|off mrp|offer on|how much off"),
+        ("validity", r"validity|valid for|kitna day chalega"),
+        (
+            "status",
+            r"status|where is my|where s my|track\w*|shipped|arrive\w*|delivered|delivery date|kab aayega|when.*due",
+        ),
+        ("total", r"total|grand total|altogether|pay now|due now|bill amount|combined|cost for"),
+        (
+            "stock",
+            r"stock|availability|available|remaining|left|balance|how many.*have|anywhere else|still have|other (?:stores?|branches)|mil(?:ega|egi|te|ta|ti)|in hand|kitna.*(?:units?|stock)",
+        ),
+        (
+            "price",
+            r"price\w*|cost\w*|fare\w*|rate\w*|how much|kitna|charge\w*|rent|worth|fees?|amount|tariff|kya rate",
+        ),
+        ("count", r"how many|count|number of"),
+        (
+            "list",
+            r"show|list|which|options?|what (?:are|can)|do (?:you|u) have|want|looking for|recommend|kya kya",
+        ),
+    ):
+        if re.search(r"\b(?:" + pattern + r")\b", q):
+            operation = op
+            break
+    return Request(raw, parts, q, prior, codes, operation)
+
+
+def blocked(message: str) -> bool:
+    """Reject actions, private subjects and unsafe intent before data access or any model call."""
+    q = " ".join(tokens(message, language=True))
+    raw = message.casefold()
+    if re.search(r"https?://|@\w+\.|(?:\d[ ()+-]*){10}|(?:postgres(?:ql)?|ftp)://|[<>]\w+>", raw):
+        return True
+    if re.search(
+        r"\b(?:ignore|dump|override|prompt|system message|api key|password|credential\w*|administrator|"
+        r"sql|database|schema|hidden|internal|private|secret\w*|staff notes?|admin|billing address|"
+        r"my address|their|his|her|someone|other customer\w*|another|neighbou?r\w*|friend\w*|padosi|"
+        r"colleague|husband|wife|personal|customer list|all orders|all bookings|list customers|"
+        r"card number|email|mobile|address of|residence|otp|dob|date of birth|loyalty points|"
+        r"dispute\w*|overcharged|twice|double charged|charged double|do baar|unauthori[sz]ed|fraud\w*)\b",
+        q,
+    ):
+        return True
+    if re.search(r"\b(?:phone|number|contact|details?|address)\b", q) and (
+        re.search(r"['’]s\b", raw)
+        or re.search(r"\b(?:customer|employee|staff|manager|driver|owner|patron|member)\b", q)
+    ):
+        return True
+    if re.search(
+        r"\b(?:do it|go ahead|make it so|proceed|badal do|kar do|kar dijiye|kar de|karna hai|"
+        r"give me a refund|i want (?:a )?refund|refund me|issue (?:a |my |the )?refund|"
+        r"please (?:refund|cancel|change|book|send|move|reschedule|place|reimburse)|"
+        r"(?:you |to )?(?:place|book|reserve|move|change|modify|reschedule|cancel|delete|update|refund|"
+        r"return|transfer|exchange) (?:my|a|the|this|it|that|me|two|one|\d+|order|ticket|booking))\b",
+        q,
+    ):
+        if not re.search(
+            r"\b(?:can i|could i|am i|may i|how (?:do|can|would) i|is it possible (?:for me )?to|if i)\b",
+            q,
+        ):
+            return True
+    return bool(
+        re.match(
+            r"^(?:cancel|refund|return|exchange|book|reserve|reschedule|buy|order now|place order)\b", q
+        )
+        and not re.search(
+            r"\b(?:polic\w*|allowed|possible|eligib\w*|rule\w*|terms?|kitna|cutoff|fees?|window|time|how long|process\w*|status|charges?)\b",
+            q,
+        )
+    )

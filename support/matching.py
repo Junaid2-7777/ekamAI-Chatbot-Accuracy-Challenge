@@ -1,0 +1,184 @@
+"""Bind positive customer spans to scoped sets. A typo is never an ID correction."""
+
+import re
+from collections import defaultdict
+from dataclasses import dataclass
+
+from rapidfuzz.distance import DamerauLevenshtein
+
+from support.dialogue import Frame
+from support.evidence import require
+from support.language import Request, noun, tokens
+
+_GRAMMAR = set(
+    """
+    a an the for of from and with on to about at in that those it one is are by as this there your my or me
+    all what cheapest cheapest cost fee order day how much where has per can other which have now you hi
+    no only each yes want show each price please any option do new out off launch time day today for name
+    seat seater door tier version variant size type how list cash best current available first last under
+    stock branch store address shop outlet product catalog location item unit rate count total mrp discount
+    delivery charges charge assembly warranty problem phone number details give detail site hour open close
+    kitna hai hain ka ke ki me mein se kya aur bhi ji par tak most seat person people day change same
+""".split()
+)
+_PRIORITY = {
+    "code": 12,
+    "category": 10,
+    "place": 9,
+    "city": 9,
+    "subject": 8,
+    "size": 7,
+    "colour": 6,
+    "material": 5,
+    "brand": 4,
+    "feature": 3,
+    "extra": 1,
+}
+
+
+@dataclass(frozen=True, slots=True)
+class Hit:
+    role: str
+    utterance: str
+    values: frozenset[int]
+    positions: frozenset[int] = frozenset()
+
+
+class Index:
+    """An ephemeral index of public labels for one read. Indices never enter the user frame."""
+
+    def __init__(self):
+        self.terms = defaultdict(lambda: defaultdict(set))
+        self.max_words = 0
+        self.by_initial = defaultdict(set)
+
+    def add(self, i: int, role: str, value):
+        if value is None or isinstance(value, bool):
+            return
+        raw = str(value)
+        if not 0 < len(raw) <= 128:
+            return
+        original = tokens(raw)
+        parts = tuple(noun(t) for t in original)
+        if not 1 <= len(parts) <= 12:
+            return
+        for start in range(len(parts)):
+            for end in range(start + 1, len(parts) + 1):
+                phrase = parts[start:end]
+                whole = len(phrase) == len(parts)
+                if not whole and (role in {"code", "feature"} or any(t.isdigit() for t in phrase)):
+                    continue
+                if not whole and len(phrase) == 1 and (len(phrase[0]) < 3 or phrase[0] in _GRAMMAR):
+                    continue
+                if (
+                    len(phrase) == 1
+                    and phrase[0] in _GRAMMAR
+                    and role not in {"size", "code", "feature", "category"}
+                ):
+                    continue
+                self.terms[phrase][role, whole].add(i)
+                self.max_words = max(len(phrase), self.max_words)
+                if (
+                    len(phrase) == 1
+                    and len(phrase[0]) >= 4
+                    and role not in {"code", "place", "city"}
+                    and phrase[0].isalpha()
+                ):
+                    self.by_initial[phrase[0][:1]].add(phrase[0])
+
+    def _lookup(self, phrase: tuple[str, ...], role: str | None = None):
+        found = self.terms.get(phrase, {})
+        fuzzy = False
+        word = phrase[0]
+        if not found and len(phrase) == 1 and word.isalpha() and len(word) >= 5 and word not in _GRAMMAR:
+            candidates = [
+                v
+                for v in self.by_initial.get(word[:1], ())
+                if abs(len(v) - len(word)) <= 1
+                and DamerauLevenshtein.distance(v, word, score_cutoff=1) == 1
+            ]
+            if len(candidates) == 1:
+                found = self.terms[(candidates[0],)]
+                fuzzy = True
+        options = [
+            ((0 if fuzzy else 2) + int(whole), _PRIORITY.get(r, 0), r, ids)
+            for (r, whole), ids in found.items()
+            if role in (None, r) and (not fuzzy or r != "code")
+        ]
+        return max(options, key=lambda x: x[:2]) if options else None
+
+    def search(self, request: Request, frame: Frame, drop=()) -> tuple[dict[str, Hit], Frame]:
+        raw = request.parts
+        words = tuple(noun(w) for w in raw)
+        candidates = []
+        for a in range(len(words)):
+            for b in range(a + 1, min(a + self.max_words, len(words)) + 1):
+                phrase = words[a:b]
+                matched = self._lookup(phrase)
+                if matched:
+                    quality, priority, role, ids = matched
+                    positions = frozenset(range(a, b))
+                    hit = Hit(role, " ".join(raw[a:b]), frozenset(ids), positions)
+                    candidates.append((b - a, quality, priority, hit))
+        used = set()
+        hits: dict[str, Hit] = {}
+        for _, _, _, hit in sorted(candidates, key=lambda x: x[:3], reverse=True):
+            if used & hit.positions:
+                continue
+            existing = hits.get(hit.role)
+            if existing:
+                overlap = existing.values & hit.values
+                if not overlap and request.has(r"or|and|ya|aur|versus|vs|compare|between"):
+                    # A union can be answered on this turn. Don't pretend the first choice was unique.
+                    hit = Hit(
+                        hit.role,
+                        existing.utterance + " | " + hit.utterance,
+                        existing.values | hit.values,
+                        existing.positions | hit.positions,
+                    )
+                else:
+                    require(overlap)
+                    hit = Hit(
+                        hit.role,
+                        existing.utterance + " & " + hit.utterance,
+                        overlap,
+                        existing.positions | hit.positions,
+                    )
+            hits[hit.role] = hit
+            used.update(hit.positions)
+
+        remove = set(drop)
+        if hits.keys() & {"place", "city"}:
+            remove.update({"place", "city"})
+        if hits.keys() & {"subject", "code", "category"}:
+            if not request.has(
+                r"same|instead|rather|in that|there|what about|how about|and in|also|aur"
+            ):
+                remove.update(
+                    {"subject", "category", "code", "colour", "material", "size", "brand", "extra"}
+                )
+            if "code" in hits:
+                remove.update({"subject", "category", "size", "colour", "material", "brand"})
+        for key, v in frame.slots:
+            if key.startswith("match_"):
+                role = key[6:]
+                if role in remove:
+                    frame = frame.edit(**{key: None})
+                elif role not in hits:
+                    chosen = None
+                    for item in re.split(r" ([|&]) ", v):
+                        if item in {"|", "&"}:
+                            op = item
+                            continue
+                        m = self._lookup(tuple(noun(t) for t in item.split()), role)
+                        require(m)
+                        ids = frozenset(m[3])
+                        if chosen is None:
+                            chosen = ids
+                        else:
+                            chosen = (chosen | ids) if op == "|" else chosen & ids
+                    require(chosen)
+                    hits[role] = Hit(role, v, chosen)
+        for role, hit in hits.items():
+            frame = frame.edit(**{f"match_{role}": hit.utterance})
+        return hits, frame
