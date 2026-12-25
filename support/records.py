@@ -152,11 +152,15 @@ def _record_name(record: Row):
     return "Reference"
 
 
+class PrivateSubject(Missing):
+    """Do not retain or reuse a transaction after an ownership challenge."""
+
+
 def check_subject(req: Request):
     if req.has(
         r"that person|another person|someone|their|belongs to|on behalf|person who|someone else|third party|not mine|not my|who|customer|phone|address|agent|driver|redirect|recipient|sender|contact|whose|owner|student|employee|borrower|my friend|guest name|client|requester|contact|learner|why"
     ) or (req.has("name") and not req.has("product name|plan name|site name|course name")):
-        raise Missing()
+        raise PrivateSubject()
     if (
         req.has("details of|attendee|patient|account|by whom|belongs to")
         or re.search(
@@ -169,7 +173,7 @@ def check_subject(req: Request):
             req.raw,
         )
     ):
-        raise Missing()
+        raise PrivateSubject()
 
 
 @dataclass(slots=True)

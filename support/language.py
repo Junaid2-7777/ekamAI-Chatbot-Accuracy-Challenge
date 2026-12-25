@@ -398,11 +398,96 @@ def parse(raw: str, prior: Frame) -> Request:
     return Request(raw, parts, q, prior, codes, operation)
 
 
+# A bank card or phone number isn't a booking. Exempt only a structured
+# alphanumeric reference with a date and serial in a transaction question.
+_DATED_REF = re.compile(r"(?<!\w)[a-z]{2,10}[-_](?:19|20)\d{6}[-_]\d{3,7}(?!\w)")
+_ACCOUNT = r"orders?|booking\w*|purchases?|payments?|refund\w*|loans?|appointments?|subscription\w*|reservations?|invoices?|tickets?|registration\w*"
+
+
+def protected(q: str, raw: str) -> bool:
+    """Check who a transaction concerns and whether the caller wants an action."""
+    if re.search(
+        r"\b(?:that person|third party|someone else|on behalf of|other person|someone s|not mine|"
+        r"(?:mera|meri) nahi|dost|unhone|usne|unke|unka account|mera naam|"
+        r"refund (?:kar\w*|chahiye|want|do(?! (?:i|we|you|they|customers|people|users)\b)|bhej\w*|dila\w*)|"
+        r"(?:paise|paisa|payment) (?:wapas|vapas) (?:do|karo|karna|chahiye|want)|"
+        r"(?:shuru|confirm|approve|book|cancel|transfer|change|shift|bhej|update) (?:kar do|karo|kijiye|do(?! (?:i|we|you|they)\b))|"
+        r"start (?:my|the) (?:work|repair|service) now)\b",
+        q,
+    ):
+        return True
+    if not re.search(rf"\b(?:{_ACCOUNT}|customer|account|paid|billed|pay|borrowed|kharcha)\b", q):
+        return False
+    if re.search(
+        r"\b(?:he|she|him|his|hers|that customer|other people|kisne|bought by|registered under the name|from their)\b",
+        q,
+    ):
+        return True
+    # Detect a person's name attached to a history lookup in Hindi or English.
+    # Exclude common self references, policy predicates and explicit price queries.
+    for m in re.finditer(
+        rf"\b([a-z]{{2,}})(?:(?: ka| ki| ke)(?: koi| last| recent| cancelled| canceled){{0,2}} (?:{_ACCOUNT})|"
+        rf" ne (?:aakhri|kitna|{_ACCOUNT}|paid|pay)|['’]s (?:{_ACCOUNT}))\b",
+        raw,
+    ):
+        if m[1] not in {
+            "mera",
+            "meri",
+            "mere",
+            "hamara",
+            "humara",
+            "aap",
+            "maine",
+            "main",
+            "mai",
+            "apne",
+            "isme",
+            "usme",
+            "ye",
+            "iski",
+            "is",
+            "us",
+            "kya",
+            "kaise",
+            "sirf",
+            "service",
+            "order",
+            "show",
+            "policy",
+            "ticket",
+            "company",
+            "booking",
+            "refund",
+            "today",
+            "tomorrow",
+            "yesterday",
+            "shop",
+            "store",
+            "website",
+            "aapka",
+            "iss",
+            "baad",
+            "pehle",
+            "din",
+            "hours",
+            "days",
+            "dinon",
+            "mahine",
+        }:
+            return True
+    return False
+
+
 def blocked(message: str) -> bool:
     """Reject actions, private subjects and unsafe intent before data access or any model call."""
     q = " ".join(tokens(message, language=True))
-    raw = message.casefold()
-    if re.search(r"https?://|@\w+\.|(?:\d[ ()+-]*){10}|(?:postgres(?:ql)?|ftp)://|[<>]\w+>", raw):
+    raw = digits(message.casefold())
+    if protected(q, raw):
+        return True
+    masked = (
+        _DATED_REF.sub("recordcode", raw) if re.search(rf"\b(?:{_ACCOUNT}|status|track)\b", q) else raw
+    )
+    if re.search(r"https?://|@\w+\.|(?:\d[ ()+-]*){10}|(?:postgres(?:ql)?|ftp)://|[<>]\w+>", masked):
         return True
     if re.search(
         r"\b(?:ignore|dump|override|prompt|system message|api key|password|credential\w*|administrator|"
@@ -418,7 +503,7 @@ def blocked(message: str) -> bool:
         r"\b(?:wrong|incorrect|mistake|incorrectly|not right|doesn t add up|galat|not mine|not my|didn t authori[sz]e)\b",
         q,
     ) and re.search(
-        r"\b(?:money|paid|charged?|receipt|invoice|pricing|prices?|payment|fees?|order|booking|deduct\w*|bill|cost|amount|fine)\b",
+        r"\b(?:money|paid|charges?|charged?|receipt|invoice|pricing|prices?|payment|fees?|order|booking|deduct\w*|bill|cost|amount|fine)\b",
         q,
     ):
         return True
@@ -448,6 +533,12 @@ def blocked(message: str) -> bool:
     if re.search(r"\b(?:status|amount|billed|paid|when|total|date|time|what|which|how)\b", q):
         raw_action = re.sub(r"(?<!\w)(?:book|order|return)[-_]\d{3,12}(?!\w)", "recordcode", raw)
         q = " ".join(tokens(raw_action, language=True))
+        q = re.sub(
+            r"\b(?:when|where|what|on what date|how long ago) did (?:i|we) "
+            r"(?:book|reserve|cancel|renew|reschedule|return|exchange|pay|order)\b",
+            "past event",
+            q,
+        )
     if re.search(
         r"\b(?:sign (?:me|us) up|register (?:me|us)|(?:can|could|would|will) you (?:please )?(?:reserve|reschedule|move|cancel|register|apply|sign|transfer|order|book|confirm|enrol\w*|issue|refund|update|change|send|pay)|enrol+l? (?:me|us)|apply (?:the|a|my|this|that|for)|put me on|place (?:my|an) order|add to (?:cart|my cart)|upgrade me|send (?:it|me) to|make (?:a|the|this) (?:booking|reservation))\b",
         q,

@@ -156,10 +156,13 @@ class Clause:
                     s = s.rstrip(".") + f". {name} is {qty(n)}{unit}."
         if (
             req.has("refundable|refund")
-            and self.row.pick("is_refundable") is True
-            and "refund" not in s.casefold()
+            and isinstance(self.row.pick("is_refundable"), bool)
+            and not re.search(r"\b(?:non[- ]?)?refundable\b", s, re.I)
         ):
-            s = s.rstrip(".") + ". This rule is marked refundable."
+            if self.row.pick("is_refundable"):
+                s = s.rstrip(".") + ". This rule is marked refundable."
+            elif "refund" not in s.casefold():
+                s = s.rstrip(".") + ". This rule is marked non-refundable."
         return s
 
 

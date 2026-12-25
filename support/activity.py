@@ -12,6 +12,46 @@ from support.language import Request
 from support.ledger import names, render_date
 from support.structure import label, parts
 
+_STAY_DATES = {
+    "in": ("check_in_date", "checkin_date", "arrival_date"),
+    "out": ("check_out_date", "checkout_date", "departure_date"),
+}
+
+
+def _stay(data, header, req):
+    """A reservation date alone is not evidence of an arrival or departure."""
+    if not (header.has(*_STAY_DATES["in"]) and header.has(*_STAY_DATES["out"])):
+        return None
+    which = [k for k in _STAY_DATES if req.has(rf"check(?:ed)? ?{k}")]
+    if not which and req.has("dates|what date|which date|what days|which days|for when"):
+        which = list(_STAY_DATES)
+    if not which or req.has(r"cancel\w*|refund\w*|cutoff|charge\w*|booked on|policy"):
+        return None
+    start, end = [header.pick(*fields) for fields in _STAY_DATES.values()]
+    require(start and end and start <= end)
+    parts = []
+    for k in which:
+        planned = header.pick(*_STAY_DATES[k])
+        actual = header.pick(
+            f"actual_check_{k}",
+            f"actual_check{k}",
+            f"actual_check_{k}_date",
+            f"actual_check_{k}_at",
+            f"checked_{k}_at",
+            f"checked_{k}_on",
+        )
+        state = label(str(header.get("state") or ""))
+        done = state in {"checked_out", "completed"} or (k == "in" and state == "checked_in")
+        if req.has("actual|actually|did i|did we|what time did"):
+            require(actual or (done and not req.has("actual|actually|time")))
+        if req.has("what time|kitna time|kis time|time of") and len(str(actual)) <= 10:
+            raise Missing()
+        parts.append(f"Booked check-{k} date is {render_date(data, planned)}")
+        if actual:
+            require(state not in {"pending", "cancelled", "canceled"})
+            parts.append(f"Recorded check-{k} was {render_date(data, actual)}")
+    return parts
+
 
 def _times(data, header, events, req):
     kind = ""
@@ -100,8 +140,12 @@ def _times(data, header, events, req):
             )
 
         fields = keys(("planned", "scheduled", "expected", "estimated", "promised", "original"))
-        recorded = keys(("actual", "real")) + tuple(
-            f"{k}{s}" for k in aliases for s in ("_at", "_time", "_on", "_date")
+        fields += tuple(f"{k}_scheduled_for" for k in aliases)
+        recorded_suffixes = tuple(f"{k}_completed_at" for k in aliases)
+        recorded = (
+            keys(("actual", "real"))
+            + recorded_suffixes
+            + tuple(f"{k}{s}" for k in aliases for s in ("_at", "_time", "_on", "_date"))
         )
         if kind == "delivery":
             # The full status renderer also validates dates against the header state.
@@ -363,7 +407,9 @@ async def report(conn, purchase):
         "penalty",
         "monthly",
     }:
-        if not req.has("actual|planned|energy|amount paid|status|invoice|tax"):
+        if not req.has(
+            "actual|planned|energy|amount paid|status|invoice|tax|grand total|total charge|check in|check out"
+        ):
             return None
     if (
         req.operation == "refund"
@@ -438,6 +484,12 @@ async def report(conn, purchase):
     facts = [*linked, *_details(data, header, req)]
     if (
         roles
+        and req.operation == "ordered"
+        and req.has("ordered|booked|did i book|order date|booking date|placed")
+    ):
+        facts.append("Booked on " + render_date(data, header.get("ordered")))
+    if (
+        roles
         or payment_state
         or req.has(
             "invoice|receipt|bill|status|actual|planned|scheduled|latest|tracking|when|time|delay|pickup|collection|was it paid|last update"
@@ -448,7 +500,9 @@ async def report(conn, purchase):
         events = data.related(header, "event", parents=False) if header.kind == "order" else []
     else:
         events = []
-    if req.has(
+    if stay := _stay(data, header, req):
+        facts.extend(stay)
+    elif req.has(
         "start\\w*|end\\w*|pick ?up|collect\\w*|deliver\\w*|check ?in|check ?out|completion|finish\\w*|drop ?off|arrival"
     ):
         facts += _times(data, header, events, req)

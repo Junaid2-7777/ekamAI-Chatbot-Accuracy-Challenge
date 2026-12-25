@@ -30,7 +30,7 @@ from support.evidence import Missing
 from support.language import Request, blocked, parse
 from support.market import Search
 from support.reader import Data, Projection
-from support.records import Purchase, check_subject, line_scope, references
+from support.records import PrivateSubject, Purchase, check_subject, line_scope, references
 from support.sources import Registry, Session, Source
 from support.stock import availability, shop_offers
 
@@ -201,6 +201,7 @@ async def respond(
     if blocked(message):
         session.frame = None
         return REFER
+    request = None
     try:
         request = parse(message, session.frame or EMPTY)
         if interpreter is not None:
@@ -213,5 +214,12 @@ async def respond(
         response, frame = await registry.read(source, lambda c, cat: answer(c, cat, request))
         session.frame = frame
         return response
+    except PrivateSubject:
+        session.frame = None
+        return REFER
     except Missing:
+        if session.frame and session.frame.topic == "record" and request:
+            # A failed lookup for a new reference cannot silently retain the old one.
+            if any(ref != session.frame.get("ref") for ref in references(request)):
+                session.frame = None
         return REFER
