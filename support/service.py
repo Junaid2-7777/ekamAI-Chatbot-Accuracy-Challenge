@@ -85,7 +85,12 @@ async def respond(
     try:
         request = parse(message, session.frame or EMPTY)
         if interpreter is not None:
-            request = await interpreter.interpret(request)
+            from dataclasses import replace
+
+            from support.adaption import proposal
+
+            suggested = await interpreter.interpret(message)
+            request = replace(request, operation=proposal(request.operation, suggested))
         response, frame = await registry.read(source, lambda c, cat: answer(c, cat, request))
         session.frame = frame
         return response
