@@ -1,3 +1,4 @@
+import httpx
 import pytest
 
 from evaluation.postgres import cluster
@@ -25,3 +26,9 @@ def live(pg):
     with server(pg.port) as app:
         yield app
         assert not app.log.read_bytes(), "Runtime emitted output"
+
+
+@pytest.fixture(scope="module")
+def client(live):
+    with httpx.Client(base_url=live.origin, trust_env=False, timeout=60) as c:
+        yield c

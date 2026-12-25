@@ -330,7 +330,7 @@ _PRIVATE_FIELD = set(
     postal resident contact birth dob gender salary commission margin profit password token secret
     ip hash salt credential auth login keyfile internal private note remark comment personal
     confidential secretkey manager bank pin debug admin metadata payload customername client owner
-    patron staff buyer costprice""".split()
+    patron staff buyer costprice learner pupil attendee passenger guestname contactname username visitor consumer""".split()
 )
 _SITES = set(
     """store shop branch location outlet site counter office hub lab centre center depot venue
@@ -367,6 +367,27 @@ def family(table: Relation) -> str:
     table_name = label(table.name)
     names = {label(c.name) for c in table.columns}
     words = parts(table_name)
+    # Keep transaction-like data out of the public search graph even for unconventional names.
+    order_keys = {
+        n
+        for n in names
+        if re.fullmatch(
+            r"(?:order|booking|reservation|job|repair|claim|appointment|invoice|membership|subscription|ticket|admission|loan|ticket|sale|registration|transaction|shipment|parcel|hire|rental|session|return|request)_(?:id|ref|no|number|code|reference)",
+            n,
+        )
+    }
+    public_facts = names & {
+        "status",
+        "state",
+        "current_status",
+        "booking_status",
+        "job_status",
+        "milestone",
+        "order_total",
+        "total_amount",
+        "reference",
+        "order_ref",
+    }
     is_class_session = bool(
         words & {"session"}
         and names
@@ -381,9 +402,37 @@ def family(table: Relation) -> str:
             "seat_limit",
         }
     )
-    if words & (_PRIVATE_TABLE - ({"session"} if is_class_session else set())) or parts(
-        label(table.schema)
-    ) & {"private", "internal", "auth", "audit"}:
+    excluded = set()
+    if is_class_session or (words & {"charging", "usage", "ride", "parking", "rental"} and order_keys):
+        excluded.add("session")
+    if order_keys and words & (_ORDERS | _EVENTS | {"workflow", "timeline", "activity", "billing"}):
+        excluded.add("log")
+        if public_facts:
+            excluded.add("customer")
+    if (
+        words & (_PRIVATE_TABLE - excluded)
+        or (
+            words
+            & {
+                "learner",
+                "patient",
+                "student",
+                "pupil",
+                "individual",
+                "partner",
+                "attendee",
+                "guest",
+                "consumer",
+                "visitor",
+                "passenger",
+            }
+            and not (
+                words & {"rule", "policy", "price", "fee", "rate", "type", "plan", "ticket", "category"}
+                or order_keys
+            )
+        )
+        or parts(label(table.schema)) & {"private", "internal", "auth", "audit"}
+    ):
         return "hidden"
     if words & {
         "policy",
@@ -452,6 +501,101 @@ def family(table: Relation) -> str:
         "on_date",
     }:
         return "hours"
+    if (
+        words & {"price", "pricing", "tariff", "rate"}
+        and words & {"history", "period", "revision", "version", "change"}
+        and not order_keys
+    ):
+        return "tariff"
+    if (
+        words & {"bundle", "package", "kit", "offer"}
+        and words & {"item", "component", "part", "content", "inclusion", "mapping", "detail"}
+        and not order_keys
+    ):
+        return "component"
+    if (
+        names & {"price_delta", "extra_cost", "price_adjustment", "surcharge", "additional_price"}
+        and words & {"option", "addon", "choice", "extra"}
+        and not order_keys
+    ):
+        return "adjustment"
+    if words & {"schedule", "hour", "timing", "opening"} and names & {
+        "opens_at",
+        "open_time",
+        "opening_time",
+    }:
+        return "hours"
+    if words & {"session"} and "session" in excluded and not is_class_session:
+        return "order"
+    if words & {"payment", "bill", "invoice", "billing", "refund", "return", "receipt"} and words & {
+        "item",
+        "line",
+        "component",
+    }:
+        return "line"
+    if order_keys and words & {
+        "change",
+        "adjustment",
+        "tracking",
+        "workflow",
+        "timeline",
+        "payment",
+        "billing",
+        "invoice",
+        "receipt",
+        "history",
+        "log",
+        "movement",
+        "event",
+        "milestone",
+        "settlement",
+        "refund",
+        "update",
+        "scan",
+        "attempt",
+    }:
+        return "event"
+    if (
+        order_keys
+        and words
+        & {
+            "return",
+            "registration",
+            "admission",
+            "enrollment",
+            "enrolment",
+            "subscription",
+            "claim",
+            "signup",
+            "hire",
+            "rental",
+        }
+        and not words & {"item", "line", "component"}
+        and not names & {"seats", "class_id", "course_id"}
+    ):
+        return "order"
+    if (
+        order_keys
+        and words
+        & {
+            "addon",
+            "extra",
+            "detail",
+            "component",
+            "line",
+            "item",
+            "part",
+            "service",
+            "product",
+            "option",
+            "charge",
+            "breakdown",
+        }
+        and ("on" in words or not words & {"service", "product"} or not public_facts)
+    ):
+        return "line"
+    if order_keys and words & {"add", "on"} == {"add", "on"}:
+        return "line"
     if words & {
         "line",
         "detail",
@@ -489,6 +633,34 @@ def family(table: Relation) -> str:
         )
     ):
         return "trip"
+    if (
+        words & {"charging", "service"}
+        and words & {"point", "pointtype"}
+        and names & {"plug_code", "plug_type", "service_type", "rate_per_unit", "service_id"}
+    ):
+        return "offer"
+    if words & {
+        "screen",
+        "batch",
+        "departure",
+        "slot",
+        "screening",
+        "class",
+        "tour",
+        "performance",
+    } and not (
+        order_keys
+        or words
+        & {"hold", "enrollment", "enrolment", "event", "reservation", "inventory", "booking", "payment"}
+    ):
+        return "offer"
+    if words & {"billing", "invoice", "receipt", "bill", "payment"} and not words & {
+        "method",
+        "policy",
+        "plan",
+        "type",
+    }:
+        return "event"
     if (
         words & _EVENTS
         and not words & {"ticket", "show", "performance"}
@@ -709,7 +881,30 @@ def describe(table: Relation) -> Shape:
     names = tuple(fields)
     noun = stem(label(table.name).split("_")[-1])
     roles = {}
+
+    contextual = {
+        "basis": "unit_type billing_basis pricing_unit charge_unit priced_per",
+        "weight": "actual_weight_kg weight_in_grams weight_gm",
+        "currency": "base_currency default_currency",
+        "timezone": "default_timezone report_timezone timezone_name local_tz business_tz",
+        "state": "batch_status show_status change_status request_status repair_status service_status delivery_state state_name",
+        "total": "total_billed total_paid total_charge total_billed_amount total_fare total_charged",
+        "paid": "total_paid amount net_amount collected_amount actual_amount net_paid charged_amount",
+        "ordered": "booking_datetime order_datetime booked_on registration_date registered_on created_date",
+        "promised": "planned_delivery planned_delivery_date promised_delivery_time expected_delivery_at",
+        "delivered": "actual_delivery actual_delivery_time",
+        "capacity": "seats_total max_visitors pax_limit attendee_limit class_capacity",
+        "party": "num_tickets tickets seats guests party_count",
+        "start": "depart_time depart_date schedule_date show_date batch_start_date class_time",
+        "end": "return_date return_time actual_end planned_end",
+        "enabled": "is_functional is_operational functional operational is_enforced",
+        "quantity": "units_count no_of_units ticket_qty",
+        "heading": "topic_name",
+        "reference": "inv_id session_id session_ref request_code payment_code awb_no bill_id registration_id return_id invoice_id",
+        "price": "base_charge base_price menu_price pass_fee monthly_cost selling_fee base_tariff ticket_cost entry_price charge_per_unit price_each list_price",
+    }
     for role, spec in ALIASES.items():
+        spec += " " + contextual.get(role, "")
         candidates = []
         for word in spec.split():
             candidates.extend(n for n in (word, f"{noun}_{word}") if n in fields)
@@ -761,6 +956,15 @@ def describe(table: Relation) -> Shape:
             )
         if role == "name" and "description" in candidates and len(set(candidates)) > 1:
             candidates = [n for n in candidates if n != "description"]
+        if role == "code" and kind in {"offer", "site", "adjustment"}:
+            candidates.extend(
+                label(k)
+                for k in table.pk
+                if len(table.pk) == 1
+                and label(k) in fields
+                and fields[label(k)].kind in {"text", "varchar", "bpchar"}
+                and label(k) not in roles.get("name", ())
+            )
         if role == "reference":
             candidates.extend(
                 n for n in names if n.endswith(("_ref", "_reference", "_code", "_no", "_number"))
@@ -771,7 +975,7 @@ def describe(table: Relation) -> Shape:
                 if label(n) in fields
                 and (len(table.pk) == 1 or label(n) in {"id", "code", "ref", "number"})
             )
-            if kind == "order":
+            if kind in {"order", "event"}:
                 # An external reference supersedes an unrelated numeric surrogate.
                 candidates = [
                     n
@@ -798,7 +1002,7 @@ def describe(table: Relation) -> Shape:
                             "package_",
                             "discount_",
                             "promo_",
-                            "payment_",
+                            "payment_mode_",
                             "coupon_",
                             "code_type_",
                             "plan_",
@@ -808,6 +1012,25 @@ def describe(table: Relation) -> Shape:
                             "department_",
                             "vehicle_",
                             "trip_",
+                            "seat_",
+                            "screen_",
+                            "film_",
+                            "session_type_",
+                            "charge_type_",
+                            "batch_",
+                            "program_",
+                            "tour_",
+                            "learner_",
+                            "departure_",
+                            "country_",
+                            "area_",
+                            "shop_",
+                            "zone_",
+                            "hub_",
+                            "point_",
+                            "class_",
+                            "course_",
+                            "standard_",
                         )
                     )
                 ]
@@ -816,7 +1039,19 @@ def describe(table: Relation) -> Shape:
                     or n in {"waybill", "ref", "code", "number", "awb", "reference"}
                     for n in candidates
                 ):
-                    candidates = [n for n in candidates if not n.endswith("_id") and n != "id"]
+                    candidates = [
+                        n
+                        for n in candidates
+                        if n not in {"id", "serial_id", "row_id"}
+                        and (
+                            not n.endswith("_id")
+                            or (
+                                len(table.pk) == 1
+                                and n == label(table.pk[0])
+                                and fields[n].kind in {"text", "varchar", "bpchar"}
+                            )
+                        )
+                    ]
         if role in {"stock", "quantity", "capacity", "taken", "renewals", "party"}:
             candidates = [n for n in candidates if fields[n].numeric]
         if role in {"enabled", "disabled", "accessibility", "availability"}:

@@ -10,6 +10,7 @@ from typing import Any
 import psycopg
 from psycopg import sql
 
+from support import terms
 from support.catalog import Catalog, Edge
 from support.evidence import number, one, require
 from support.structure import (
@@ -133,6 +134,11 @@ class Projection:
         # Bound each text field before serialization. An oversize value invalidates the
         # projection instead of turning into a silently truncated policy or a false zero.
         expressions = []
+        key = (
+            next((s.fields[k] for k in terms.KEYS if k in s.fields), None)
+            if s.kind == "setting"
+            else None
+        )
         for f in s.fields.values():
             column = sql.Identifier(f.name)
             expr = column
@@ -140,12 +146,18 @@ class Projection:
                 expr = sql.SQL(
                     "CASE WHEN octet_length({0}::text)>8192 THEN chr(1) ELSE {0}::text END"
                 ).format(column)
+            if key and label(f.name) in terms.VALUES:
+                # A mixed key/value relation can include credentials. Discard unrecognized
+                # values in PostgreSQL, even on a row carrying a shared reference date.
+                expr = sql.SQL("CASE WHEN lower(btrim({}::text)) = ANY({}::text[]) THEN {} END").format(
+                    sql.Identifier(key.name), sql.Literal(list(terms.PUBLIC_KEYS)), expr
+                )
             expressions.append(expr)
         args = []
         clauses = []
-        for terms in self.scope:
+        for clause in self.scope:
             predicates = []
-            for name, value in terms:
+            for name, value in clause:
                 field = s.fields[name]
                 predicates.append(sql.SQL("{}::text = %s").format(sql.Identifier(field.name)))
                 args.append(str(value))
@@ -277,15 +289,15 @@ class Data:
     def currency(self, *rows: Row, role="price") -> str | None:
         units = {x for r in rows if (x := r.currency(role))}
         if not units:
-            units = {x for r in self.rows("setting") if (x := r.currency())}
+            units = {x} if (x := terms.currency(self)) else set()
         if not units:
             # A single explicit currency across public monetary terms is usable contextual evidence.
             for r in self.rows("rule"):
                 body = str(r.get("body") or "")
-                for found in re.findall(r"(?:₹|\b(?:Rs\.?|INR|USD|EUR|GBP))\s*(?=\d)", body, re.I):
+                for found in re.findall(r"(?:â‚¹|\b(?:Rs\.?|INR|USD|EUR|GBP))\s*(?=\d)", body, re.I):
                     units.add(
                         "INR"
-                        if found.strip().casefold() in {"₹", "rs", "rs.", "inr"}
+                        if found.strip().casefold() in {"â‚¹", "rs", "rs.", "inr"}
                         else found.strip().upper()
                     )
         return one(units) if units else None
@@ -334,8 +346,15 @@ class Data:
         if trip:
             kinds.add("trip")
         if offers:
-            kinds.add("offer")
-        await self.load(conn, [Projection(s) for s in self.shapes.values() if s.kind in kinds])
+            kinds.update(("offer", "tariff", "component", "adjustment"))
+        await self.load(
+            conn,
+            [
+                Projection(s)
+                for s in self.shapes.values()
+                if s.kind in kinds and s.oid not in self.tables
+            ],
+        )
 
     async def records(self, conn, refs: tuple[str, ...]):
         require(0 < len(refs) <= 6)

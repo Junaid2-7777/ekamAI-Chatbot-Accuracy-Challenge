@@ -7,7 +7,6 @@ predicate, a known unit and every decisive local operand.
 import re
 from datetime import UTC, date, datetime, timedelta
 from decimal import Decimal
-from zoneinfo import ZoneInfo
 
 from dateutil.relativedelta import relativedelta
 
@@ -15,6 +14,8 @@ from support.evidence import Missing, date_label, day, money, number, one, qty, 
 from support.language import Request, as_number, noun, tokens
 from support.market import Offer, Search
 from support.reader import Data, Row
+from support.terms import reference as reference
+from support.terms import timezone as timezone
 
 _TOPICS = {
     "refund": r"refund\w*|money back",
@@ -31,21 +32,8 @@ _TOPICS = {
     "deposit": r"deposit\w*",
     "change": r"change\w*|modification\w*|swap\w*",
 }
-_AMOUNT = r"(?:rs\.?|inr|₹|USD|\$|EUR|€|GBP|£)\s*([\d][\d,]*(?:\.\d+)?)"
+_AMOUNT = r"(?:rs\.?|inr|â‚¹|USD|\$|EUR|â‚¬|GBP|Â£)\s*([\d][\d,]*(?:\.\d+)?)"
 _NUM = r"(\d+|one|two|three|four|five|six|seven|eight|nine|ten|eleven|twelve)"
-
-
-def reference(data: Data) -> datetime | date | None:
-    clocks = {r.get("asof") for r in data.rows("setting") if r.get("asof")}
-    if not clocks:
-        return None
-    raw = one(clocks)
-    return datetime.fromisoformat(raw) if len(raw) > 10 else day(raw)
-
-
-def timezone(data: Data) -> ZoneInfo | None:
-    zones = {r.get("timezone") for r in data.rows("setting") if r.get("timezone")}
-    return ZoneInfo(one(zones)) if zones else None
 
 
 def local_date(data: Data, value) -> date:
@@ -117,7 +105,7 @@ def rules(data: Data, topic: str, *, required=True, context: tuple[Row, ...] = (
         ):
             continue
         if topic == "delivery_fee" and not re.search(
-            r"free|charge|fee|cost|₹|rs\b|price|\d+\s*per", clause, re.I
+            r"free|charge|fee|cost|â‚¹|rs\b|price|\d+\s*per", clause, re.I
         ):
             continue
         if clause not in result:

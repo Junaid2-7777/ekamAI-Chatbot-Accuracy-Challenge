@@ -1,12 +1,12 @@
 """Turn coordinator. Only validated facts or explicit user constraints can affect follow-ups."""
 
-from support import allowances, attributes, capacity, faq, hire, policy, relevance, timetable
+from support import allowances, attributes, capacity, faq, hire, policy, relevance, terms, timetable
 from support.contracts import REFER, Reply
 from support.dialogue import EMPTY, Frame
 from support.evidence import Missing
 from support.language import Request, blocked, parse
 from support.market import Search
-from support.reader import Data
+from support.reader import Data, Projection
 from support.records import Purchase, references
 from support.sources import Registry, Session, Source
 from support.stock import availability
@@ -15,6 +15,10 @@ from support.stock import availability
 async def answer(conn, cat, req: Request) -> tuple[Reply, Frame]:
     data = Data(cat)
     refs = references(req)
+    if not refs and (roles := terms.requested(req)):
+        await data.load(conn, [Projection(s) for s in data.shapes.values() if s.kind == "setting"])
+        if found := terms.answer(data, roles):
+            return found
     if refs and any(s.kind == "order" for s in data.shapes.values()):
         order = await Purchase.bind(conn, data, req, refs)
         await data.public(
