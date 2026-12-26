@@ -22,7 +22,7 @@ _GRAMMAR = set(
 """.split()
 )
 _FRAGMENT = set(
-    """session bundle garage spa lodging lodge hotel villa resort apartment room property gym factory showroom resort retreat print restaurant depot terminal salon club point station hub shop center centre city region school hospital restaurant cafe mall supermarket office campus college workshop venue academy hall house institute clinic cinemas cinema market theater theatre service desk plan studio course tour charging pack packet box bag bottle zone package hospital library facility movie film travel ticket registration trip program screen language park plaza center store program batch system road street building tower centre school seat power site weekly daily""".split()
+    """session bundle garage spa lodging lodge hotel villa resort apartment room property gym factory showroom resort retreat print restaurant depot terminal salon club point station hub shop center centre city region school hospital restaurant cafe mall supermarket office campus college workshop venue academy hall house institute clinic cinemas cinema market theater theatre service desk plan studio course tour charging pack packet box bag bottle zone package hospital library facility movie film travel ticket registration trip program screen language gsm ml kg gm gram litre sheet park plaza center store program batch system road street building tower centre school seat power site weekly daily""".split()
 )
 # Comparator words like "least" are not typos in unrelated public names.
 _NO_AUTOCORRECT = _GRAMMAR | set(
@@ -198,6 +198,36 @@ class Index:
                         )
                     ):
                         continue
+                    if (
+                        a
+                        and role in {"size", "subject"}
+                        and phrase[0]
+                        in {
+                            "g",
+                            "gm",
+                            "gram",
+                            "kg",
+                            "ml",
+                            "litre",
+                            "liter",
+                            "inch",
+                            "gb",
+                            "gsm",
+                            "sheet",
+                        }
+                        and re.fullmatch(r"\d+(?:\.\d+)?", words[a - 1])
+                    ):
+                        continue
+                    if (
+                        role == "place"
+                        and quality < 3
+                        and len(phrase) == 1
+                        and not (a and words[a - 1] in {"in", "at", "from", "near", "the"})
+                        and not (b < len(words) and words[b] in {"store", "shop", "branch", "outlet"})
+                        and (alt := self._lookup(phrase, "subject"))
+                        and alt[0] >= quality
+                    ):
+                        quality, priority, role, ids = alt
                     if a and phrase == ("heavy",) and words[a - 1] == "how":
                         continue
                     if (
@@ -284,6 +314,7 @@ class Index:
                         "audience",
                         "fit",
                         "season",
+                        "pack_unit",
                         "edition",
                         "level",
                         "region",
@@ -305,6 +336,7 @@ class Index:
                         "audience",
                         "fit",
                         "season",
+                        "pack_unit",
                         "edition",
                         "level",
                         "region",

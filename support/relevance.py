@@ -76,6 +76,21 @@ def check(search, extra=()):
     ):
         require(False)
     extra = set(extra)
+    if "label_size" in search.hits or (
+        req.has("packs?")
+        and search.subjects
+        and all(
+            str(o.pick("sell_unit", "unit_name")).casefold() in {"per_pack", "pack"}
+            for o in search.select(eligible=False)
+        )
+    ):
+        extra.update({"pack", "packet"})
+    if req.has("lo") and req.has("entha"):
+        extra.update({"lo", "entha"})
+    if req.has("sellable|buyable") and any(
+        s.kind == "offer" and s.candidates("enabled") for s in search.db.shapes.values()
+    ):
+        extra.update({"sellable", "buyable"})
     if req.has("pick up") and req.has("cost|price|total"):
         extra.add("pick")
     if req.has("available for purchase|available for new orders"):

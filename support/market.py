@@ -3,7 +3,7 @@
 from dataclasses import dataclass
 from datetime import date, datetime
 
-from support import grain, period
+from support import grain, labels, period
 from support.dialogue import Frame
 from support.evidence import Missing, money, number, one, qty, reply, require, text
 from support.language import Limit, Request, as_number, boundary, noun
@@ -52,7 +52,7 @@ class Offer:
             if value and str(value).casefold() not in " ".join(values).casefold():
                 values.append(text(value))
         require(values)
-        return " ".join(values)
+        return labels.supplement(self, " ".join(values))
 
     def price(self):
         row = self.for_role("price") or self.for_role("original")
@@ -131,6 +131,7 @@ def add_sites(index: Index, sites: list[Row]):
         for key in (
             "area",
             "area_label",
+            "city_area",
             "area_locality",
             "locality",
             "neighborhood",
@@ -160,6 +161,8 @@ def add_offers(index: Index, offers: list[Offer], *, skip_label=None):
                 elif name in {"female", "women", "women's", "womens", "f"}:
                     for v in ("women", "female", "womens"):
                         index.add(i, "audience", v)
+            if r.has("variant_label") and (unit := r.pick("unit_name")):
+                index.add(i, "pack_unit", unit, exact=True)
             if fit := r.pick("fit_type", "fit_name"):
                 index.add(i, "fit", fit)
                 index.add(i, "fit", f"{fit} fit")
@@ -240,6 +243,7 @@ class Search:
         )
         previous = frame.get("match_place") or frame.get("match_city")
         hits, frame = index.search(req, frame, {"place", "city"} if expand else ())
+        frame = labels.constrain(offers, req, hits, frame)
         if (
             req.operation == "list"
             and req.has("do (?:you|u) have|have you got")
@@ -463,6 +467,11 @@ class Search:
             return f"{title} costs {money(price, unit)} each. {self.count} × {money(price, unit)} = {money(price * self.count, unit)}"
         if details and o.for_role("original"):
             r = o.for_role("original")
+            if o.for_role("price") and o.for_role("price") is not r:
+                # A family-level base price is not a previous selling price
+                # for a specific child size, edition or accessory.
+                require(self.frame.operation != "discount")
+                return value
             original = r.amount("original")
             require(r.currency("original") in {None, unit})
             if original > price:

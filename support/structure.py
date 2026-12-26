@@ -1602,8 +1602,8 @@ def describe(table: Relation) -> Shape:
     if kind == "offer":
         contextual["enabled"] += " is_supported is_currently_supported"
         contextual["state"] += " lifecycle_state availability_state"
-        if "variant_label" in fields:
-            contextual["name"] = "family_name"
+    if kind == "site":
+        contextual["city"] = "city_center city_centre"
     for role, spec in ALIASES.items():
         spec += " " + contextual.get(role, "")
         candidates = []
@@ -1683,6 +1683,8 @@ def describe(table: Relation) -> Shape:
                 return (not main, n.endswith("_label"), n.startswith(("short_", "display_")), n)
 
             candidates.extend(sorted(fallback, key=title_rank))
+            if kind == "offer" and "family_name" in candidates and candidates[0] == "variant_label":
+                candidates.insert(0, "family_name")
         if role == "name" and "description" in candidates and len(set(candidates)) > 1:
             candidates = [n for n in candidates if n != "description"]
         if role == "code" and kind in {"offer", "site", "adjustment"}:

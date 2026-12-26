@@ -20,6 +20,7 @@ from support import (
     extras,
     faq,
     hire,
+    labels,
     locations,
     measures,
     menu,
@@ -299,6 +300,7 @@ async def answer(conn, cat, req: Request) -> tuple[Reply, Frame]:
     if op == "warranty" and search.subjects:
         return policy.warranty_list(search), search.frame
     for handler in (
+        labels.sheet_count,
         assets.listing,
         stockcells.inspect,
         measures.scalar,

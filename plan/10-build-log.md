@@ -410,3 +410,9 @@ All 11 changes in the last row picked the shorter product name in the presence o
 
 - Require a product for inventory questions even if the city resolves. Bind a neighbourhood label on a branch to carry location across English and Hindi questions about separate facilities. Keep forecasts of reopening and rescheduling, and claims for personal compensation on missing goods, separate from ordinary published hours and general policy questions.
 - 16 targeted tests passed on PostgreSQL and language checks. A direct run through 131 existing location, policy and session probes also passed.
+
+## Retail labels and descriptive questions
+
+- Match fit and season even when the descriptive fields live in separate parents. Apply lifecycle and support status to every row of the selected product. A family base price is not evidence that a particular selling price is discounted.
+- Compare quantities in the same physical dimension, including quantities printed on variant labels and independent specifications like gsm and sheet count. Reselect siblings from the current database on a size change. Preserve only the customer's words. If another family's size or a different dimension would be needed, refer.
+- Direct PostgreSQL checks passed 327 existing and new assertions on selection and context plus 22 checks covering the new dimension logic. The 34-test HTTP subset including the private practice set, its mutations, paired language and development scenarios passed.
