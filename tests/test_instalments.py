@@ -112,3 +112,28 @@ def test_strict_reconciliation(pg, client):
     )
     d.deny(q)
     d.ask("Which installment is paid on order FO-2025-7767?", "15000", "19 Aug", "paid")
+
+
+def test_numbered_exact_keys_need_independent_reconciliation(pg, client):
+    d = Desk(
+        pg,
+        client,
+        _DDL.replace(" references enrolment_orders", "")
+        + """
+        create table referral_credits(credit_ref text primary key, order_ref text, credit_inr numeric, credited_on date);
+        insert into referral_credits values ('CR-801','FO-2025-7703',214,'2025-09-10');
+        create table reward_ledger(entry_id text primary key,order_ref text,points_earned numeric,balance_after numeric);
+        insert into reward_ledger values('RW-57','FO-2025-7703',414,702);
+        """,
+    )
+    d.ask("How much is pending on order FO-2025-7703?", "16600", "15400", avoid=["214", "414", "702"])
+    d.ask("First instalment kab due thi?", "1 Sep", "12000", same=True)
+    d.deny("First instalment kab due thi?")
+    d.deny("Pehli instalment pay ho gayi?")
+    d.change("delete from instalment_plans where plan_ref='RL-303'")
+    d.deny("How much have I paid on order FO-2025-7703?")
+    d.deny("First instalment due for order FO-2025-7703?")
+    d.change(
+        "insert into instalment_plans values ('RH-33','FO-2025-7703',3,'2025-11-01',30000,0,null,'Pending')"
+    )
+    d.deny("How much do I owe for order FO-2025-7703?")

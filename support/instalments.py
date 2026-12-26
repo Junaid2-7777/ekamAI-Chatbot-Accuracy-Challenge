@@ -5,6 +5,7 @@ from dataclasses import dataclass
 
 from support import ledger
 from support.evidence import number, one, reply, require, text
+from support.structure import label
 
 _SEQ = (
     "instalment_no",
@@ -154,7 +155,20 @@ async def report(conn, purchase):
     if not edges:
         return None
     e = one(edges)
-    require(e.declared and e.validated)
+    if e.declared:
+        require(e.validated)
+    else:
+        # Absent FK metadata, the header's PK must be the exact same
+        # named reference, and the linked instalments must independently
+        # reconcile in full, even for an individual payment question.
+        require(
+            len(e.source) == 1
+            and e.source == e.target == header.shape.relation.pk
+            and label(e.source[0]).endswith(("_ref", "_number", "_reference", "_code", "_id", "_no"))
+            and data.shapes[e.child].relation.pk
+            and not header.shape.relation.rls
+            and not data.shapes[e.child].relation.rls
+        )
     require(
         not req.has(
             r"refund\w*|cancel\w*|credit\w*|transfer\w*|can i|allow\w*|i want|apply|make|initiate|pay now|reschedule|change|interest|penalty|waive|late|tax|overdue|will|charge|charged|before|after|early|days?|months?|why|if|last|latest|next|first successful"
@@ -182,6 +196,15 @@ async def report(conn, purchase):
     require(rows)
     schedule = sorted((_read(data, r) for r in rows), key=lambda p: p.serial)
     require([p.serial for p in schedule] == list(range(1, len(rows) + 1)))
+    if not e.declared or ordinal is None:
+        require(not ledger.payments([r for r in events if r.oid != e.child]))
+        expected = ledger.amount(data, header, "payable") or ledger.amount(data, header, "total")
+        require(expected and ledger.sum_of(x.planned for x in schedule) == expected)
+        received = ledger.sum_of(x.paid for x in schedule)
+        if direct := ledger.amount(data, header, "paid"):
+            require(received == direct)
+        if not e.declared:
+            require(all(x.planned.value > 0 for x in schedule))
     if ordinal is not None:
         require(1 <= ordinal <= len(rows))
         part = schedule[ordinal - 1]
@@ -192,12 +215,6 @@ async def report(conn, purchase):
         return reply(purchase.title + ". " + part.detail())
 
     require(not req.has("when|kab|what date|kis date|due date|ab tak kab"))
-    require(not ledger.payments([r for r in events if r.oid != e.child]))
-    expected = ledger.amount(data, header, "payable") or ledger.amount(data, header, "total")
-    require(expected and ledger.sum_of(x.planned for x in schedule) == expected)
-    received = ledger.sum_of(x.paid for x in schedule)
-    if direct := ledger.amount(data, header, "paid"):
-        require(received == direct)
     prefix = purchase.title
     if req.has("batch|course|class|plan"):
         parent = one(data.related(header, "offer"))

@@ -135,3 +135,10 @@ def test_delivery_elapsed_time_across_offsets(pg, client):
     d.ask("Did order DM-003 arrive on time?", "arrived on time")
     d.change("update sales_orders set actual_delivery='2025-07-05 05:50Z' where order_ref='DM-001'")
     d.ask("Did order DM-001 arrive early?", "10 minutes", "early")
+
+
+def test_ticket_foreign_key_aliases(pg, client):
+    d = Desk(pg, client, _DDL.replace("order_ref", "order_no").replace("order_status", "current_status"))
+    d.ask("What service was scheduled for order XA-08?", "Hemming", "TI-811", "01:40")
+    d.ask("Was it completed?", "closed", "02:40", same=True)
+    d.ask("Any other ticket for that order?", "no other", "TI-811", same=True)

@@ -60,6 +60,15 @@ async def answer(conn, cat, req: Request) -> tuple[Reply, Frame]:
             raise Missing()
         await data.public(conn, offers=False)
         return excursions.groups(data, req)
+    if (
+        not refs
+        and req.has("install?ments?|emis?")
+        and req.has(
+            r"(?:first|second|third|fourth|last|next|pehl[ai]|doosr[ai]|teesr[ai]|\d+(?:st|nd|rd|th)) (?:install?ment|emi)|already paid|did i pay|kab due|pay ho gay[ai]"
+        )
+        and not req.has("can i|policy|when do i|do you|rule|typically|generally|how do")
+    ):
+        raise Missing()
     if not refs and (public_promo := await promotions.public(conn, data, req)):
         return public_promo
     if not refs and benefits.requested(req):

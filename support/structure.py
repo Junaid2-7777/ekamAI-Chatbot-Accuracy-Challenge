@@ -690,8 +690,10 @@ def family(table: Relation) -> str:
     if (
         "ticket" in words
         and order_keys
-        and names
-        & {"order_id", "order_ref", "order_code", "order_number", "booking_id", "booking_ref", "sale_id"}
+        and any(
+            n.startswith(("order_", "purchase_", "booking_", "sale_", "reservation_"))
+            for n in order_keys
+        )
         and names & {"ticket_id", "ticket_number", "ticket_no", "ticket_ref", "ticket_code"}
         and names
         & {
@@ -727,6 +729,31 @@ def family(table: Relation) -> str:
     if order_keys and (
         ("inspection" in words and names & {"inspected_at", "inspection_date", "inspection_ref"})
         or ("deposit" in words and names & {"held_amount", "released_amount"})
+    ):
+        return "event"
+    # An award, incident or benefit recorded against an order doesn't share
+    # the order's identity. A matching order reference is never a new header.
+    if order_keys and (
+        (
+            words & {"guarantee", "warranty"}
+            and names & {"coverage_type", "valid_until", "is_void", "expiry_date", "warranty_end"}
+        )
+        or (
+            words & {"report", "damage", "incident"}
+            and names & {"charge_inr", "damage_amount", "waiver_applied", "reported_at", "report_id"}
+        )
+        or (
+            words & {"ledger", "reward", "loyalty", "credit"}
+            and names
+            & {
+                "points_earned",
+                "points_redeemed",
+                "credited_on",
+                "balance_after",
+                "points_delta",
+                "points_awarded",
+            }
+        )
     ):
         return "event"
     if order_keys and words & {

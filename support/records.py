@@ -131,7 +131,7 @@ def references(req: Request) -> tuple[str, ...]:
         )
         or (
             req.has(
-                "total for|total of|kitna tha|kitna thi|billed|charged|quoted|inspection|outage|total fee|total cost|paid|paid for|my loan|unpaid|kit details|kitna items|loan ref|bill|tax amount|charge for|billed on"
+                "total (?:amount )?(?:minus|less) discount|total for|total of|kitna tha|kitna thi|billed|charged|quoted|inspection|outage|total fee|total cost|paid|paid for|my loan|unpaid|kit details|kitna items|loan ref|bill|tax amount|charge for|billed on"
             )
             and any(len(k) >= 6 and any(c.isalpha() for c in k) for k in refs)
         )
@@ -477,7 +477,9 @@ class Purchase:
                 description = text(line.pick("item_name", "product_name", "service_name"))
             else:
                 offer = self.line_offer(line)
-                if offer.pick("full_name"):
+                if offer.pick("full_name") or offer.rows[0].has(
+                    "roast_level", "roast_type", "grind_type", "grind_size", "bean_type"
+                ):
                     from support.retail import describe
 
                     description = describe(offer.rows[0])

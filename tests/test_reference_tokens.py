@@ -69,3 +69,17 @@ def test_business_reference_excludes_private_notes_and_promo_codes(pg, client):
     d.deny("What is the status of booking AFF-505?")
     d.deny("What is the status of booking 12345?")
     d.deny("Status of booking BOK-308?")
+
+
+@pytest.mark.postgres
+def test_total_less_discount_binds_exact_record_without_noun(pg, client):
+    d = Desk(
+        pg,
+        client,
+        """
+    create table bookings(booking_code text primary key, total_amount numeric,discount_amount numeric,currency text);
+    insert into bookings values ('ZB-2032-00159',2240,80,'INR'),('ZB-2032-159',450,0,'INR');
+    """,
+    )
+    d.ask("For ZB-2032-00159, what is the total amount minus discount?", "2160", avoid=["450"])
+    d.deny("For ZB-2032-0159, total minus discount?")

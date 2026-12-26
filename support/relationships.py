@@ -2,7 +2,7 @@
 
 A key discovered this way is a hypothesis. Before a lookup the reader must still
 see exactly one parent at the requested key. Inferred edges cannot establish
-coverage or substitute for validated constraints in accounting checks.
+coverage or replace independent reconciliation in accounting checks.
 """
 
 import re
