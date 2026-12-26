@@ -79,7 +79,7 @@ class Row:
             require(self.fields[n] is not None)
         keys = ("status", "listing_status", "product_status", "availability_status")
         if self.shape.kind == "offer":
-            keys += ("lifecycle_state", "availability_state", "class_status")
+            keys += ("lifecycle_state", "availability_state", "class_status", "plan_status")
         states = [self.fields[k] for k in keys if k in self.fields]
         require(None not in states)
         unavailable = {
@@ -96,6 +96,7 @@ class Row:
             "deleted",
             "draft",
             "suspended",
+            "paused",
             "not for sale",
             "out of service",
             "unpublished",

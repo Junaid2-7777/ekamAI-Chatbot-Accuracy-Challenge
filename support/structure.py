@@ -383,7 +383,7 @@ def family(table: Relation) -> str:
         n
         for n in names
         if re.fullmatch(
-            r"(?:order|booking|purchase|reservation|appointment|registration|transaction|invoice|claim|subscription|repair|job|receipt|shipment|checkout)_(?:id|ref|no|number|code|reference|uuid|key)",
+            r"(?:order|booking|purchase|reservation|appointment|registration|transaction|invoice|claim|subscription|membership|repair|job|receipt|shipment|checkout)_(?:id|ref|no|number|code|reference|uuid|key)",
             n,
         )
     }
@@ -412,6 +412,9 @@ def family(table: Relation) -> str:
                 "client_ref",
                 "user_ref",
                 "member_id",
+                "membership_status",
+                "visits_used",
+                "auto_renew",
             }
         ) or any(
             n.startswith(("amount_paid", "total_paid", "refund_amount", "order_total")) for n in names
@@ -425,6 +428,7 @@ def family(table: Relation) -> str:
             "appointment",
             "registration",
             "claim",
+            "membership",
             "receipt",
             "shipment",
         }:
@@ -664,6 +668,38 @@ def _family(table: Relation) -> str:
             for k in names
         )
     )
+    # A session rate catalogue is safe to read only with a strict public
+    # column set. Login sessions and customer bookings remain private.
+    hourly_catalog = (
+        words in ({"session", "type"}, {"session", "catalog"}, {"session", "rate"})
+        and names & {"label", "type_name", "session_type_name", "name", "title"}
+        and names & {"base_rate_per_hour", "hourly_rate", "price_per_hour"}
+        and names & {"is_available", "is_active"}
+        and names
+        <= {
+            "label",
+            "type_name",
+            "session_type_name",
+            "name",
+            "title",
+            "type_id",
+            "type_code",
+            "id",
+            "code",
+            "base_rate_per_hour",
+            "hourly_rate",
+            "price_per_hour",
+            "is_available",
+            "is_active",
+            "currency",
+            "currency_code",
+            "is_public",
+            "min_hours",
+            "minimum_hours",
+        }
+    )
+    if hourly_catalog:
+        excluded.add("session")
     if duration_tariff:
         excluded.add("card")
     if (
@@ -775,6 +811,8 @@ def _family(table: Relation) -> str:
         }
     ):
         return "event"
+    if hourly_catalog:
+        return "offer"
     if enrolled:
         return "event"
     if schedule:
@@ -1096,6 +1134,21 @@ def _family(table: Relation) -> str:
         "opening_time",
     }:
         return "hours"
+    if (
+        not order_keys
+        and "zone" in words
+        and names & {"zone_name", "location_name", "area_name"}
+        and names & {"travel_surcharge", "same_day_allowed", "base_charge"}
+    ):
+        return "site"
+    if (
+        not order_keys
+        and words & {"band", "tier", "slab"}
+        and {"min_qty", "max_qty", "unit_rate"} <= names
+        and names & {"item_code", "product_id", "sku", "material_id"}
+        and not any(parts(k) & (_PRIVATE_FIELD | _PRIVATE_TABLE) for k in names)
+    ):
+        return "tariff"
     if words & {"session"} and "session" in excluded and not is_class_session:
         return "order"
     if (
@@ -1112,7 +1165,15 @@ def _family(table: Relation) -> str:
             "total_billed",
             "scheduled_start",
         }
-        and not names & {"quantity", "qty", "unit_price", "line_total"}
+        and (
+            not names & {"quantity", "qty", "unit_price", "line_total"}
+            or (
+                words & {"booking", "appointment"}
+                and len(table.pk) == 1
+                and label(table.pk[0])
+                in {"booking_ref", "booking_id", "appointment_id", "appointment_ref"}
+            )
+        )
     ):
         return "order"
     if (

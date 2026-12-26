@@ -480,17 +480,19 @@ class Search:
                 continue
             unit = after in {"copies", "packs", "pieces", "units", "bottles", "packets", "pcs"}
             buying = req.has("loon|le|leta|leti|lena|lene|kharidna|kharidta|buying")
+            ordering = after == "order" and req.has("agar|if i") and req.has("total|kitna|price")
             intent = req.has("total|price|cost|kitna|amount|how much|pay") or buying
             value = as_number(word)
             if (
                 word == "do"
-                and (unit or i + 1 in positions or (buying and after in {"le", "loon"}))
+                and (unit or ordering or i + 1 in positions or (buying and after in {"le", "loon"}))
                 and intent
                 and req.has("kitna|ka|ki|ke|loon|lena|hoga|hogi|hai")
             ):
                 value = number(2)
             if value is not None and (
                 (unit and intent)
+                or ordering
                 or (before in {"ke", "ki", "ka"} and after == "want" and intent)
                 or (buying and after in {"le", "loon", "leta", "leti", "lena", "lene"})
                 or (
@@ -501,6 +503,7 @@ class Search:
                 or i == 0
                 or req.parts[i - 1]
                 in {"for", "buy", "buying", "want", "need", "of", "get", "order", "take"}
+                or (before == "book" and intent and req.has("if i|if we"))
                 or (
                     req.parts[i - 1] in {"aur", "and", "instead"}
                     and "size" in hits

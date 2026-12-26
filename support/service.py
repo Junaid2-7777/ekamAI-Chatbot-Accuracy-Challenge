@@ -41,6 +41,7 @@ from support import (
     programs,
     promotions,
     qualifiers,
+    rate_cards,
     rates,
     receipt,
     relevance,
@@ -249,6 +250,10 @@ async def answer(conn, cat, req: Request) -> tuple[Reply, Frame]:
         and not req.has(r"polic\w*|rules?|conditions?|if i|can i|usually|general|what happens.*if")
     ):
         raise Missing()
+    if not refs and rate_cards.supported(data):
+        await data.public(conn)
+        if result := rate_cards.resolve(data, req):
+            return result
     if venues.supported(data):
         await data.public(conn)
         if found := venues.resolve(data, req):

@@ -56,7 +56,8 @@ def server(pgport: int) -> Iterator[Server]:
             )
             try:
                 with httpx.Client(base_url=origin, trust_env=False, timeout=1) as client:
-                    until = time.monotonic() + 20
+                    # Allow for a cold interpreter on busy CI hosts. Request deadlines start after readiness.
+                    until = time.monotonic() + 75
                     while time.monotonic() < until and proc.poll() is None:
                         try:
                             if client.get("/").status_code == 404:

@@ -434,6 +434,20 @@ def scalar(search: Search):
         )
         or (search.limit and req.has("price|fee|cost|budget"))
     )
+    if "base" in fields and search.count > 1:
+        require(fields == ["base"] and len(options) == 1 and req.has("total|how much|cost"))
+        item = options[0]
+        row, key = _key(item, _FACTS["base"])
+        from support.ledger import currency_of
+
+        rate = number(row.pick(key))
+        require(rate >= 0)
+        if key.endswith(("_paise", "_paisa", "_cents")):
+            rate /= 100
+        cur = currency_of(search.db, row, key)
+        return reply(
+            f"{item.describe()}. {search.count} × {money(rate, cur)} = {money(rate * search.count, cur)} base cost"
+        )
     if fields == ["credits"] and req.has("total|sum|combined|together|plus"):
         items = {}
         for o in options:
