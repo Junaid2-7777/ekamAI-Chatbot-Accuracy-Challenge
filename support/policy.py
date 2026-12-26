@@ -377,11 +377,46 @@ def warranty_order(data: Data, record: Row, offer: Offer, title: str):
     return reply(line)
 
 
+def _state_rule(clauses, state):
+    """Match a named order state, with positive and negative rules kept separate."""
+    found = []
+    for clause in clauses:
+        words = clause.casefold().replace("_", " ")
+        m = re.match(
+            r"orders? (?:in|with) (?:the )?([a-z ,]+?) (?:status|state) (can(?:not| not)?|may(?: not)?) be cancel(?:led|ed)\b",
+            words,
+        )
+        require(m)
+        states = re.split(r"(?:, *(?:or |and )?| or | and )", m[1])
+        require(all(states) and not re.search(r"\b(?:except|unless|not in|other than)\b", words))
+        if state in states:
+            found.append((clause, "not" in m[2]))
+    return one(found)
+
+
 def cancellation(data: Data, record: Row):
-    clause = one(rules(data, "cancel", context=(record,)))
+    clauses = rules(data, "cancel", context=(record,))
     state = str(record.get("state") or "").casefold()
     if state in {"cancelled", "canceled"}:
         return reply("This order is already cancelled.")
+    if len(clauses) > 1 or re.match(r"orders? (?:in|with) .+ (?:state|status) ", clauses[0], re.I):
+        clause, negative = _state_rule(clauses, state.replace("_", " "))
+        if not negative:
+            require(record.get("delivered") is None and record.get("shipped") is None)
+            for row in data.related(record, "line", parents=False):
+                if row.has("quantity_shipped", "qty_shipped", "shipped_qty"):
+                    require(number(row.pick("quantity_shipped", "qty_shipped", "shipped_qty")) == 0)
+                require(
+                    not re.search(
+                        r"\b(?:shipped|delivered|dispatched|in transit)\b",
+                        str(row.pick("line_status", "line_state")),
+                        re.I,
+                    )
+                )
+        # Quote any before-dispatch condition. A processing label alone
+        # does not prove that dispatch has not happened.
+        return reply(f"Your order is marked {text(record.get('state'))}. {clause}")
+    clause = one(clauses)
     require(not re.search(r"\b(?:except|unless|non.refundable|only if)\b", clause, re.I))
     if re.search(r"free(?: of charge)? (?:until|before).*(?:ship|dispatch)", clause, re.I):
         if state in {

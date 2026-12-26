@@ -15,6 +15,7 @@ from support import (
     city_rates,
     comparison,
     compatibility,
+    conditions,
     courier,
     crossings,
     delivery,
@@ -99,6 +100,10 @@ async def answer(conn, cat, req: Request) -> tuple[Reply, Frame]:
     if guest_policy(req.q):
         await data.public(conn, offers=False)
         return faq.guest(data, req), Frame("policy", "guest")
+    if key := conditions.topic(req):
+        await data.public(conn, offers=False)
+        if general := conditions.general(data, req, key):
+            return general
     refs = references(req)
     if mobile_product(req.q):
         # A model-price exception to the contact guard can read only a

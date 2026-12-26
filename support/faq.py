@@ -248,11 +248,16 @@ def extra_seats(req: Request):
 
 
 def _general_freight(req: Request):
+    if req.prior.topic not in {"basket", "catalog", "checkout", "delivery_quote"} and re.fullmatch(
+        r"(?:(?:what|how much|kitna)(?: (?:is|are|the|your|for)){0,3} )?(?:standard )?(?:delivery|shipping) (?:fees?|costs?|charges?)(?: (?:kitna|kya|hai|hain|how|much|please))*",
+        req.q,
+    ):
+        return True
     if not req.has("free shipping|free delivery|shipping free|delivery free"):
         return False
     # A basket value, a product or a delivery zone calls for a scoped answer.
     return set(req.parts) <= set(
-        "is it there available do does you your offer have provide can i we get any all on for orders order minimum value spend amount required to cost fee how much what s when the policy rules threshold limit free shipping delivery ship deliver kya milta milti mil sakta sakti hai hota hoti kab h kya kitna kitne pe par se bhi ka ki".split()
+        "is it there available do does you your offer have provide can i we get any all on for orders order minimum value spend amount required to cost fee how much what s when the policy rules threshold limit free shipping delivery ship deliver kya milta milti mil sakta sakti hai hota hoti kab h kya kitna kitne pe par se bhi ka ki ke liye karna hoga".split()
     )
 
 
@@ -805,6 +810,8 @@ def candidate(data: Data, req: Request):
             title.update(concepts(str(prompt)))
         words = concepts(str(body))
         if generic_shipping:
+            if "partial" in title and "delivery" not in title:
+                continue
             if "delivery" not in title | words or not re.search(
                 r"\b(?:free|fees?|charges?|costs?|waiv\w*)\b", str(body), re.I
             ):
@@ -944,7 +951,7 @@ def candidate(data: Data, req: Request):
         paired = [m for m in matches if {"refund", "cancel"} <= (m.heading | m.body)]
         if result := time_rules.refund(req, paired):
             return result
-    if generic_shipping:
+    if generic_shipping and req.has("free"):
         require(any(re.search(r"\b(?:free|waiv\w*)\b", str(c.row.get("body")), re.I) for c in matches))
     best = max(c.score for c in matches)
     winners = [c for c in matches if c.score == best]

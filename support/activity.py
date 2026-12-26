@@ -496,11 +496,23 @@ async def report(conn, purchase):
         raise Missing()
     roles = ledger.metrics(req)
     payment_state = req.has(
-        "payment (?:state|status|received)|settled|has .* been paid|is (?:it|this|that|my .*?) paid|status of (?:my |the )?payment|is payment|payment successful|did .*payment go through"
+        "payment (?:state|status|received)|settled|has .* been paid|is (?:it|this|that|my .*?) paid|status of (?:my |the )?payment|is payment|is the payment|payment (?:successful|hua|hui|ho gay[ai]|completed|done|pending|clear(?:ed)?)|did .*payment go through"
     )
     status = req.has("status|state|tracking") and not payment_state
     if (
+        status
+        and not roles
+        and req.has(r"amount (?:and|aur) status|status (?:and|aur) (?:the )?amount")
+        and not req.has(
+            "refund|return|due|tax|fee|advance|balance|payment|remaining|pending|discount|deposit|interest|late|penalty|reward|settled"
+        )
+    ):
+        roles = ["total"]
+    if payment_state and not roles:
+        purchase.frame = frame = frame.switch("record", "status").edit(measure=None)
+    if (
         not roles
+        and not payment_state
         and frame.get("measure")
         and not req.operation
         and req.codes

@@ -672,6 +672,11 @@ def public_directory(q):
 def _escalation(q):
     """Keep actions and disputes out of every retrieval path, even a policy."""
     if re.search(
+        r"\b(?:(?:give|issue|send|grant|approve|process|add|apply) (?:me |my |a |the |some )*(?:store credit|credit note|compensation|reimbursement)|credit (?:my|the) (?:account|wallet)|(?:store credit|credit note) (?:do|de do|dilao|dena|chahiye))\b",
+        q,
+    ):
+        return True
+    if re.search(
         r"\b(?:what (?:s |is )?(?:the )?(?:problem|issue|hold up)|kya (?:problem|issue|dikkat|gadbad|pareshani)|(?:problem|issue|dikkat|gadbad) kya|why (?:hasn t|isn t|wasn t|won t) (?:my|the|it))\b",
         q,
     ) or (
@@ -764,6 +769,13 @@ def blocked(message: str) -> bool:
         q = q.replace("their ", "the ")
     if guest_policy(q):
         q = re.sub(r"\b(?:dost|friend)\b", "guest", q)
+    # The complete question asks how much notice avoids a fee. Keep "cancel
+    # karna hai" and imperatives subject to the ordinary action check.
+    if re.fullmatch(
+        r"(?:cancellation|cancel) (?:fee|charge|penalty) se bachne ke liye kitna (?:time )?(?:pehle|pahle) cancel karna hoga",
+        q,
+    ):
+        q = q.removesuffix(" cancel karna hoga")
     if _escalation(q) and not arithmetic_follow_up(raw):
         return True
     if protected(q, raw):

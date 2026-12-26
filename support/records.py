@@ -761,6 +761,11 @@ class Purchase:
         if op == "return":
             return policy.returns(self.data, self.header, self.purchased(), self.title)
         if op == "cancel":
+            require(
+                self.req.has(r"cancel\w*|what about|and|how about|aur|instead")
+                and not self.req.has("payment|paid|invoice|cost|quantity|price")
+            )
+            await self.data.children(conn, [self.header], "line")
             return policy.cancellation(self.data, self.header)
         if op == "paid":
             await self.data.children(conn, [self.header], "event")

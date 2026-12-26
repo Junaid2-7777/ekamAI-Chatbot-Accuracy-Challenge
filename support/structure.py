@@ -176,7 +176,7 @@ ALIASES = {
         "code label faq_title rule_key topic_key clause_name heading_text policy_title rule_title policy_topic question_text"
     ),
     "body": (
-        "policy_text rule_text policy_body text body terms policy rule content details answer "
+        "policy_text rule_text policy_body rule_statement policy_statement text body terms policy rule content details answer "
         "description instructions value policy_description rule_description faq_answer "
         "answer_text answer_body public_text public_answer response response_text clause_text "
         "description_text terms_text terms_conditions conditions_text conditions explanation "
@@ -586,6 +586,57 @@ def _family(table: Relation) -> str:
         )
     )
     excluded = set()
+    # Some directories call the general public terms "customer policies".
+    # Allow only an unscoped policy sheet. Any identifying or unexplained
+    # column keeps a person-specific policy table out of public retrieval.
+    if (
+        words in ({"customer", "policy"}, {"customer", "faq"}, {"customer", "rule"})
+        and names & {"policy_text", "rule_text", "faq_answer", "public_answer", "answer_text"}
+        and names
+        <= (
+            {
+                "id",
+                "policy_id",
+                "faq_id",
+                "rule_id",
+                "policy_code",
+                "rule_code",
+                "question",
+                "policy_text",
+                "rule_text",
+                "faq_answer",
+                "public_answer",
+                "answer_text",
+                "category",
+                "title",
+                "heading",
+                "topic",
+                "policy_name",
+                "rule_name",
+                "policy_title",
+                "faq_title",
+                "policy_type",
+                "rule_type",
+                "is_mandatory",
+                "exception_clause",
+                "conditions_text",
+                "exceptions",
+                "valid_from",
+                "effective_from",
+                "valid_until",
+                "effective_until",
+                "is_active",
+                "active",
+                "enabled",
+                "is_enabled",
+                "status",
+            }
+            | PUBLIC_FLAGS
+            | RESTRICTED_FLAGS
+            | ACCESS_FIELDS
+        )
+    ):
+        excluded.add("customer")
     # "Rate card" can be a duration tariff. Retain the card exclusion
     # everywhere else, including any mixed table with personal columns.
     duration_tariff = (

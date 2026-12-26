@@ -48,6 +48,10 @@ def _amount(q):
 
 
 def match(data: Data, req: Request):
+    if req.has(
+        r"kitna (?:bachega|bachta|bachenge)|how much (?:do|will|would|can) i save|amount saved|calculate my savings"
+    ):
+        require(_amount(" ".join(tokens(req.raw.replace("₹", " INR "), language=True))))
     selected = _level(req.q)
     require(len(selected) <= 1)
     statements = []

@@ -69,6 +69,7 @@ _BASICS = {
     "tax": "tax_rate tax_percentage tax_percent tax_pct gst_rate gst_percent gst_pct gst_percentage default_gst_rate sales_tax_rate service_tax_rate vat_rate vat_percent gst_rate_percent gst_rate_pct vat_rate_percent tax_rate_percent",
     "basis": ALIASES["basis"] + " pricing_unit unit_basis fare_unit",
     "adult": "default_adult_rate default_adult_fee default_adult_price standard_adult_rate",
+    "express": "express_delivery_enabled express_shipping_enabled express_delivery_available express_shipping_available",
     "cod_enabled": "cod_allowed cod_enabled allow_cod is_cod_allowed accepts_cod cash_on_delivery_enabled cash_on_delivery_allowed",
     "booking": "booking_window_days booking_open_days booking_horizon_days advance_booking_days max_advance_booking_days",
     "opening": "business_hours operating_hours opening_hours store_hours",
@@ -229,7 +230,7 @@ def reference(data):
     return result
 
 
-def _boolean(raw):
+def boolean(raw):
     require(raw.casefold() in {"true", "false", "yes", "no", "1", "0"})
     return raw.casefold() in {"true", "yes", "1"}
 
@@ -271,7 +272,7 @@ def render(data, key):
         value = tax_rate(data)
         return f"The tax rate is {qty(value)}%"
     if key in {"home", "preorder", "cod_enabled"}:
-        flag = _boolean(raw)
+        flag = boolean(raw)
         if key == "cod_enabled":
             return "Cash on delivery is enabled" if flag else "No. Cash on delivery is not available"
         if key == "home":
@@ -371,7 +372,7 @@ def requested(req: Request):
         ("timezone", r"time ?zone|tz"),
         (
             "asof",
-            r"(?:as of|reference|business|snapshot|current) date|what (?:is|s) today s date|as of when",
+            r"(?:as of|reference|business|snapshot|current|reporting) date|what (?:is|s) today s date|as of when",
         ),
         ("area", r"service area|coverage area|service region"),
         (
@@ -470,7 +471,7 @@ def answer(data, roles, req: Request):
             raise Missing()
         return None
     if "cod_enabled" in roles:
-        if _boolean(one(values(data, "cod_enabled"))) and req.has(
+        if boolean(one(values(data, "cod_enabled"))) and req.has(
             r"\d+|orders?|for|with|at|in|only|above|below|to|maximum|minimum|limit|threshold|policy|rules?|conditions?"
         ):
             # A global switch cannot establish eligibility for a particular purchase.
