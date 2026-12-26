@@ -3,7 +3,7 @@
 import pytest
 
 from evaluation.desk import Desk
-from support.basket import _decision
+from support.checkout import _decision
 from support.evidence import Missing, number
 from support.language import Limit
 
@@ -52,6 +52,9 @@ def test_one_quote_for_every_line_and_changed_rates(pg, client):
     d.ask("How much more to reach it?", "1054", "246", "before discount", same=True, avoid=("909",))
     d.ask("Plus one Copper Pan", "1689", "444", "635", same=True)
     d.ask("Delivery charge kitna lagega?", "1689", "meets", "remote", same=True)
+    d.ask("Total with 10% GST?", "1689", "168.9", "1857.9", same=True)
+    d.ask("And the final price?", "1857.9", same=True)
+    d.ask("Total before tax?", "1689", avoid=("1857",), same=True)
     d.change("update products set active=false where product_id='G2'")
     d.deny("Combined total now?", same=True)
     d.deny("Add that to my cart", same=True)

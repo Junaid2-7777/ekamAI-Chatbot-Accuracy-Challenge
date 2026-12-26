@@ -9,7 +9,7 @@ import re
 from dataclasses import dataclass, replace
 from decimal import Decimal
 
-from support import faq, policy, relevance, terms, thresholds
+from support import baskets, faq, policy, relevance, terms, thresholds
 from support.dialogue import Frame
 from support.evidence import Missing, money, number, one, reply, require, text
 from support.language import Limit, as_number, noun, parse
@@ -206,7 +206,7 @@ def _line(data, frame):
 def _frames(frame):
     if frame.topic == "catalog":
         return [frame]
-    require(frame.topic == "basket")
+    require(frame.topic == "checkout")
     return [
         Frame("catalog", "total", tuple((k[2:], v) for k, v in frame.slots if k.startswith(f"{i}_")))
         for i in range(int(frame.get("lines")))
@@ -233,7 +233,7 @@ def _add(data, req):
     frames.append(new.frame)
     unit, price, details = _total(data, frames)
     thresholds.currency_check(req, unit)
-    frame = Frame("basket", "total").edit(lines=len(frames))
+    frame = Frame("checkout", "total").edit(lines=len(frames))
     for i, f in enumerate(frames):
         frame = frame.edit(
             **{
@@ -249,21 +249,37 @@ def _add(data, req):
 def quote(data, req):
     prior = req.prior
     if (
-        prior.topic in {"catalog", "basket"}
+        prior.topic in {"catalog", "checkout"}
         and prior.operation in {"price", "total", "delivery_fee"}
         and re.match(r"^(?:(?:and|also) )?(?:add|plus|include) ", req.q)
-        and not req.has("more|tax|gst|discount|address|my|cart|now|order|coupon|to it|delivery|shipping")
+        and not req.has(
+            "more|tax|gst|vat|discount|address|my|cart|now|order|coupon|to it|delivery|shipping"
+        )
     ):
         return _add(data, req)
-    if prior.topic == "basket" and re.fullmatch(
-        r"(?:(?:what s|and|the|new|combined|now|how much|both|kitna|hua|in) )*total(?: now| kitna hua)?",
-        req.q,
+    if (
+        prior.topic == "checkout"
+        and req.has("total|subtotal|final|vat|gst|tax")
+        and not req.has("delivery|shipping")
     ):
+        require(
+            all(
+                re.fullmatch(
+                    r"and|the|a|new|combined|now|how|much|both|kitna|hua|hoga|in|is|s|of|with|including|add|before|without|after|pre|at|on|to|plus|it|that|those|this|would|be|please|what|amount|cost|price|final|total|subtotal|tax|gst|vat|percent|\d+(?:\.\d+)?",
+                    s,
+                )
+                for s in req.parts
+            )
+        )
+        require(
+            not req.has(r"\d+") or (req.has("tax|gst|vat") and ("%" in req.raw or req.has("percent")))
+        )
         unit, price, details = _total(data, _frames(prior))
-        return reply(details + ". Combined subtotal " + money(price, unit)), prior
+        tail, frame = baskets.tax_quote(data, req, prior, price, unit)
+        return reply(details + ". Combined subtotal " + money(price, unit) + "." + tail), frame
     continuing = prior.operation in {"delivery_fee", "shipping"} and prior.topic in {
         "catalog",
-        "basket",
+        "checkout",
         "delivery_quote",
         "terms",
     }
@@ -277,11 +293,13 @@ def quote(data, req):
     spend = _explicit(req)
     gap = req.has("how much more|short|reach|how far|how much .*add")
     if not spend and not (
-        prior.topic in {"catalog", "basket"} or (prior.topic == "delivery_quote" and gap)
+        prior.topic in {"catalog", "checkout"} or (prior.topic == "delivery_quote" and gap)
     ):
         return None
     if not spend and not (freight or gap):
         return None
+    if prior.topic == "checkout" and prior.get("tax") and not spend:
+        raise Missing()
     rule = _shipping(data)
     if not rule:
         return None

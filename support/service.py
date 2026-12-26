@@ -8,10 +8,10 @@ from support import (
     amendments,
     assets,
     attributes,
-    basket,
     benefits,
     bulk,
     capacity,
+    checkout,
     city_rates,
     comparison,
     compatibility,
@@ -299,7 +299,7 @@ async def answer(conn, cat, req: Request) -> tuple[Reply, Frame]:
         return accessory
     if discount := promotions.quote(data, req):
         return discount
-    if estimate := basket.quote(data, req):
+    if estimate := checkout.quote(data, req):
         return estimate
     if count := staffing.answer(data, req):
         return count

@@ -307,7 +307,11 @@ def requested(req: Request):
         req.q,
     ) and req.has("value|worth|how much"):
         return ["point_value"]
-    if req.prior.topic == "basket" and req.has("tax|gst|vat") and not req.has("rate|percentage"):
+    if (
+        req.prior.topic in {"basket", "checkout"}
+        and req.has("tax|gst|vat")
+        and not req.has("rate|percentage")
+    ):
         return None
     if (
         re.fullmatch(

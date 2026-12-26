@@ -33,6 +33,8 @@ def test_location_attributes_and_unknowns(pg, client):
     d.ask("Is that location active?", "yes", "active", "Gate", same=True)
     d.ask("What is its postal code?", "050910", same=True)
     d.ask("Which city is it in?", "surat", same=True)
+    d.ask("Where is Aster Lane located?", "aster lane", "surat")
+    d.ask("Is this location still active?", "yes", "active", "lane", same=True)
     d.ask("When was Aster Lane opened?", "1 May 2025")
     d.ask("Does Aster Lane have a rooftop?", "no", "rooftop")
     d.deny("Which stores have a swimming pool?")

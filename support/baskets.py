@@ -83,7 +83,7 @@ def _change(shelf, req, lines):
     lines[index] = lines[index].edit(quantity=change.get("quantity"))
 
 
-def _tax(data, req, frame, subtotal, unit):
+def tax_quote(data, req, frame, subtotal, unit):
     if req.has("before tax|before gst|before vat|pre tax|without tax|excluding tax"):
         return "", frame.edit(tax=None)
     if not req.has(_TAX) and not frame.get("tax"):
@@ -190,5 +190,5 @@ def quote(shelf, req, bindings, describe):
         total += extended
         suffix = f" = {money(extended, unit)}" if n > 1 else ""
         rendered.append(f"{qty(n)} × {describe(row)} at {money(row.amount(), unit)}{suffix}")
-    tail, frame = _tax(shelf.db, req, frame, total, unit)
+    tail, frame = tax_quote(shelf.db, req, frame, total, unit)
     return reply(". ".join(rendered) + f". Subtotal {money(total, unit)}." + tail), frame
