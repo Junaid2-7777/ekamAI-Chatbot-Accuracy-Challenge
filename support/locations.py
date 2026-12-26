@@ -113,7 +113,7 @@ def _site_field(r, metric):
 
 
 _DAILY = r"daily (?:order )?capacity|capacity per day|capacity of .* per day|orders? per day|max(?:imum)? orders? (?:a|in a) day"
-_OPENED = r"kab (?:open|opened|establish|established) hu[ai]|opened (?:on|in which|kab)|opening (?:date|year)|when (?:was|were).*opened|when did .* originally open|established"
+_OPENED = r"kab (?:open|opened|establish|established) hu[ai]|opened (?:on|in which|kab)|opening (?:date|year)|when (?:was|were).*opened|when did .* originally open|established|(?:kab|when) (?:start|open) hu[ai]|(?:open|start) (?:kab|when) hu[ai]"
 _ACCEPT = r"orders? (?:accept|le|leta|kar sakta|kar sakti)|taking (?:new )?orders|accept(?:ing|s)? (?:new )?orders|orders? being accepted"
 
 
@@ -122,14 +122,20 @@ def _metric(req, frame):
         return "area"
     if req.has(_DAILY):
         return "daily_capacity"
-    if req.has(_OPENED):
+    if req.has(
+        "(?:centre|center|hub|outlet|store|branch|location|shop|studio) (?:ka )?start date"
+    ) and not req.has("class|event|course|batch|workshop|program|service|booking|order"):
+        return "established"
+    if req.has(_OPENED) or req.has(
+        r"pehle.*(?:open hu[ai]|khul[ai] tha|khul[ai] thi)|first.*opened|oldest|newest"
+    ):
         return "established"
     for key, pattern in (
         ("bays", r"bays?"),
         ("chairs", r"chairs?"),
         ("surcharge", r"surcharge\w*|additional (?:fee|percentage)|markup"),
         ("postcode", r"(?:pin|postal|zip|post) ?code|what(?: s| is) (?:the )?pin"),
-        ("city", r"(?:which|what) (?:is the )?(?:city|town)|city (?:is|of)"),
+        ("city", r"(?:which|what|kis) (?:is the )?(?:city|town)|city (?:is|of)"),
         (
             "area",
             r"(?:which|what|its|the|your) (?:is the )?(?:area|locality|neighbou?rhood|suburb)|area of",
@@ -138,7 +144,7 @@ def _metric(req, frame):
         ("screens", r"screen count|number of screens|total screens|how many screens"),
         (
             "established",
-            r"year.*opened|when.*(?:opened|established)|opening (?:date|year)|opened (?:first|last|earliest|latest)|first opened|newest|oldest|kab se|kab khul[ia]|kab start hu[ai]|since when",
+            r"year.*opened|when.*(?:opened|established)|opening (?:date|year)|opened (?:first|last|earliest|latest)|first opened|kab se|kab khul[ia]|kab start hu[ai]|since when",
         ),
         ("mode", r"mode"),
         ("capacity", r"capacity|how many.*(?:accommodate|hold|fit)"),
@@ -148,7 +154,7 @@ def _metric(req, frame):
     if (
         frame.get("site_detail")
         and req.has(
-            "what about|how about|how much|and (?:in|at|for)|and the|same for|which of|instead|those|other"
+            "what about|how about|how much|and (?:in|at|for)|and the|same for|which of|instead|those|other|(?:unka|unki|unke) kya"
         )
         and not req.has("hours?|what time|city|location|phone|also active|still active")
     ):
@@ -345,6 +351,10 @@ def locate(data, req):
         or req.has(_ACCEPT)
     ):
         return None
+    if req.has("charging points?|chargers?|machines?|pumps?|ports?") and req.has(
+        "functional|working|in service"
+    ):
+        return None
     if req.has(_DAILY) and not any(r.has(*_FIELDS["daily_capacity"]) for r in data.rows("site")):
         return None
     if not (
@@ -353,6 +363,7 @@ def locate(data, req):
         )
         or req.has(_DAILY)
         or req.has(_OPENED)
+        or _metric(req, Frame()) == "established"
         or req.has(_ACCEPT)
         or (req.operation == "hours" and req.has("close|closing|open|timings"))
     ):
@@ -423,11 +434,31 @@ def location(search: Search):
         raise Missing()
     op = search.frame.operation
     metric = _metric(req, search.frame)
+    if req.has("which (?:one|branch|store|shop|location|studio) open first"):
+        # "Opens first" may refer to daily hours. This shortened past
+        # tense requires an earlier list and unambiguous opening dates.
+        require(
+            req.prior.topic == "catalog"
+            and not search.db.rows("hours")
+            and all(not s.field("open") and s.has(*_FIELDS["established"]) for s in places)
+        )
+        metric = "established"
     asks = _features(search)
     deliberate = req.has(
         "active|inactive|enabled|disabled|operational|in operation|operate|operates|operating"
     )
     inactive = req.has("inactive|disabled|not active|not operational")
+    reverse = req.has(
+        "other one|other branch|other location|other store|other wala|other bhi|dusra|dusri|dusre"
+    )
+    if (
+        reverse
+        and search.frame.get("site_order")
+        and deliberate
+        and not req.has("open|opened|date|when|year")
+    ):
+        op = "list"
+        metric = ""
     if req.has(
         "that (?:site|store|branch|hub|shop|cinema|location|station)|there too|that one|this (?:store|location|branch)"
     ) and not search.hits.keys() & {"place", "city"}:
@@ -479,18 +510,46 @@ def location(search: Search):
     if metric == "daily_capacity":
         extra.update("jinki jiska jiske daily per order handle accept maximum limit".split())
     if metric == "established":
-        extra.update("kis originally open na date batao start did established establish".split())
+        extra.update("kis originally open na date batao start did established establish pehle".split())
     if req.has(_ACCEPT):
-        extra.update("accept accepting le leta taking new order kar raha rahi".split())
+        extra.update("accept accepting le leta taking new order kar raha rahi naye naya".split())
         deliberate = True
     if deliberate:
-        extra.update({"operate", "operating", "particular"})
+        extra.update({"operate", "operating", "particular", "unka", "unki", "unke"})
+    if req.has(r"branches running in|stores running in|shops running in"):
+        extra.add("running")
+        deliberate = True
+    if req.has("city|town|region|area|where|located"):
+        extra.update({"yaar", "sahi", "ma"})
+    if req.has("weekends?|open|khule|khulta|band hone ka time"):
+        extra.update({"rehte", "rehti", "hone", "khule"})
+        if req.has("parking n open"):
+            extra.add("n")
+    if req.has("n what about"):
+        extra.add("n")
+    if req.has("chal rah[ai] hai ya band"):
+        extra.add("ya")
+        # An active listing does not establish that the doors are open at this moment.
+        require(all(not p.active() for p in places))
+        deliberate = True
+    if req.has("aur|and") and req.has("total") and metric:
+        extra.update({"wahan", "waha"})
+    if req.has("i e") and req.has("closing time|opening time"):
+        extra.update({"i", "e"})
+    if req.has("dusra|dusri|dusre") and search.frame.get("site_order"):
+        extra.update({"dusra", "dusri", "dusre"})
     if asks:
         extra.update({"allow", "allowed", "support", "accept", "offer", "permit", "provide"})
+        if req.has("ya nahi"):
+            extra.add("ya")
+        if req.has("toh phir"):
+            extra.add("phir")
     if "wide format" not in {name for name, _ in asks}:
         extra.discard("printing")
     if any(key == "walk-ins" for key, _ in asks):
         extra.update({"walk", "in", "ins", "walkin", "accept", "allow", "allowed"})
+        if req.has(r"ya appointment lena (?:hoga|padega)"):
+            extra.update({"ya", "appointment", "padega"})
     extra.update(noun(w) for w in req.parts if w.endswith(("am", "pm")) and w[0].isdigit())
     if op == "hours":
         extra.update(
@@ -598,9 +657,8 @@ def location(search: Search):
     ):
         search.frame = search.frame.edit(site_order=None)
     ranked = search.frame.get("site_order")
-    reverse = req.has("other one|other branch|other location|other store")
-    if metric == "established" and req.has("first|earliest|latest|last|newest|oldest"):
-        ranked = "first" if req.has("first|earliest|oldest") else "last"
+    if metric == "established" and req.has("first|earliest|latest|last|newest|oldest|pehle"):
+        ranked = "first" if req.has("first|earliest|oldest|pehle") else "last"
         search.frame = search.frame.edit(site_order=ranked)
     if ranked and (reverse or metric == "established" or req.has("that one|there|it|its")):
         dates = {r: str(r.pick(*_FIELDS["established"]) or "") for r in places}

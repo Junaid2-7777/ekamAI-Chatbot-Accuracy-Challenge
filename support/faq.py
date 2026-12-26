@@ -371,7 +371,7 @@ def prioritized(req: Request):
     ):
         return True
     return req.has(
-        r"extra bed|polic\w*|rules?|terms?|conditions?|mandatory|allowed|prohibited|are .* permitted|restrictions?|documents?|(?:what|which) (?:happens|fees?|charges?|proof)|can i (?:bring|carry)|(?:minimum|maximum) (?:weight|charge) (?:for|accepted|allowed)|how long can|what if|eligibility criteria|procedur\w*|which circumstances|is it necessary"
+        r"extra bed|polic\w*|rules?|terms?|conditions?|mandatory|allowed|prohibited|are .* permitted|restrictions?|documents?|(?:what|which) (?:happens|fees?|charges?|proof)|can i (?:bring|carry)|(?:minimum|maximum) (?:weight|charge) (?:for|accepted|allowed)|(?:max|maximum) weight (?:kitna )?(?:they )?accept(?:ed)?|how long can|what if|eligibility criteria|procedur\w*|which circumstances|is it necessary"
     ) or req.operation in {"refund", "cancel", "return"}
 
 

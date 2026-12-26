@@ -21,6 +21,9 @@ def test_location_attributes_and_unknowns(pg, client):
     )
     d.ask("Which active branches have both a rooftop and WiFi?", "Gate", avoid=["Mill", "Lane", "Arch"])
     d.ask("Is Wind Mill still active?", "no", "inactive")
+    d.ask("Wind Mill branch abhi chal raha hai ya band hai?", "inactive")
+    d.deny("Aster Gate branch abhi chal raha hai ya band hai?")
+    d.ask("Aster Gate kis city mein hai yaar?", "Surat")
     d.ask("Are there any active branches in Kochi?", "no", "active")
     d.ask("Do you have any branches in Bareilly?", "no", "bareilly")
     d.ask("Bareilly mein koi active branch hai kya?", "no", "bareilly")
@@ -31,6 +34,9 @@ def test_location_attributes_and_unknowns(pg, client):
     d.ask("Which active branches don't have any surcharge?", "Lane", "0%", avoid=["Gate", "Arch"])
     d.ask("Which active branches have zero surcharge?", "Lane", "0%", avoid=["Gate"])
     d.ask("What about inactive branches?", "no", same=True)
+    d.ask("Aur jo branches inactive hain unka kya?", "No", "Wind Mill", "7%", same=True)
+    d.ask("Aur jo branches inactive hain unka kya?", "Wind Mill", avoid=["Gate"])
+    d.ask("Which active branches have zero surcharge?", "Lane", "0%", avoid=["Gate"])
     d.ask("Which active branch has the lowest surcharge?", "Lane", same=True)
     d.ask("Which branch is Aster Gate?", "Aster Gate", "BX-1", "Surat")
     d.ask("What is the branch code of Aster Lane?", "BX-2")
@@ -65,6 +71,14 @@ def test_weekend_on_related_calendar(pg, client):
     d.ask("What time is Valley Road open?", "09:00", "21:00", "closed on weekends")
     d.ask("Is Valley Road open on Sunday?", "closed", avoid=["09:00"])
     d.ask("Which hubs have parking and are open on weekends?", "Violet", avoid=["Valley", "Lake"])
+    d.ask(
+        "Kaunse hubs mein parking hai aur jo weekends pe open rehte hain?",
+        "Violet",
+        avoid=["Valley", "Lake"],
+    )
+    d.ask("Which hubs got parking n open on weekend?", "Violet", avoid=["Valley", "Lake"])
+    d.ask("Violet Centre कब खुलता है?", "10:00", avoid=["09:00"])
+    d.ask("Valley Road band hone ka time kya hai?", "21:00", avoid=["19:00"])
     d.ask("Which hubs are open on the weekend?", "Violet", "Lake", avoid=["Valley"])
     d.ask("Does Lake Tower offer parking?", "no", "parking")
     d.deny("Is Valley Road open now?")
@@ -130,4 +144,44 @@ def test_branch_opened_and_mode(pg, client):
     """,
     )
     d.ask("Winter Garden branch ka mode kya hai aur woh kab khula?", "Hybrid", "6 May 2018")
+    d.ask("Winter Garden centre कब start हुआ था?", "6 May 2018")
+    d.ask("Winter Garden centre ka start date kya hai?", "6 May 2018")
     d.deny("Winter Garden branch ka payment mode kya hai?")
+    d.deny("Winter Garden centre ke batch ka start date kya hai?")
+
+
+def test_opening_date_is_not_daily_opening_and_other_branch_is_specific(pg, client):
+    d = Desk(
+        pg,
+        client,
+        """
+        create table studio_locations(studio_code text primary key,studio_name text,city text,opened_on date,is_active bool);
+        insert into studio_locations values
+          ('ST-C','Rose Room','Calicut','2021-07-10',true),
+          ('ST-B','Jade Hall','Calicut','2020-02-11',true),
+          ('ST-A','Rock Stage','Nagpur','2016-01-07',true);
+    """,
+    )
+    d.ask("Which studios are active in Calicut?", "Rose Room", "Jade Hall", avoid=["Rock Stage"])
+    d.ask(
+        "Inmein se pehle kaunsa open hua tha?",
+        "Jade Hall",
+        "11 Feb 2020",
+        same=True,
+        avoid=["Rose", "Rock Stage"],
+    )
+    d.ask(
+        "Doosra wala bhi active hai kya?",
+        "yes",
+        "Rose Room",
+        "active",
+        same=True,
+        avoid=["Jade", "Rock Stage"],
+    )
+    d.ask("Which studios are active in Calicut?", "Rose Room", "Jade Hall")
+    d.ask("Inmein sabse pehle kaunsa khula tha?", "Jade Hall", "11 Feb", same=True)
+    d.ask("Which studio is oldest and in which city?", "Rock Stage", "Nagpur", "2016", avoid=["Calicut"])
+    d.deny("What time does Rock Stage open on Monday?")
+    d.change("update studio_locations set opened_on='2018-02-11' where studio_code='ST-C'")
+    d.ask("Which studios are active in Calicut?", "Rose Room", "Jade Hall")
+    d.ask("Which one open first?", "Rose Room", "11 Feb 2018", same=True, avoid=["Rock", "Jade"])

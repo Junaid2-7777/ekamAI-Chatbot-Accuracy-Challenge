@@ -428,7 +428,7 @@ def parse(raw: str, prior: Frame) -> Request:
         ("renewal", r"renew\w*"),
         (
             "hours",
-            r"opens?|opening|closes?|closing|shuts?(?: for the day)?|timings?|hours?|weekly off|open until|closed on|khu\w*|band kab|band hota|band hoti|kitna time band",
+            r"opens?|opening|closes?|closing|shuts?(?: for the day)?|timings?|hours?|weekly off|open until|closed on|khu\w*|band kab|band hota|band hoti|band hone ka time|band (?:kab )?hote|kab band|kitna time band",
         ),
         ("phone", r"extension|call|phone|contact|helpline|telephone"),
         (

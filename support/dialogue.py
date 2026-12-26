@@ -98,7 +98,7 @@ def unbound_follow_up(req: "Request") -> bool:
         return False
     if req.has(
         r"uska|iska|uski|iski|uske|iske|usmein|ismein|usme|isme|uspe|inme|inmein|unme|unmein|"
-        r"unke|unki|unka|wahan|woh|wo|doosra|dusra|doosre|dusre|isi|usi|dono|"
+        r"unke|unki|unka|wahan|woh|wo|other wala|other bhi|doosra|dusra|doosre|dusre|isi|usi|dono|"
         r"us (?:order|subscription|branch|job|batch|item|point)|is (?:item|order|branch) ka|"
         r"same|both|those|them|these|its|their|they|the other|that (?:one|total|figure|order|branch|amount|rate|item)|"
         r"this (?:one|total|order|booking|price|item|amount|branch|service)|from which (?:outlet|store|branch)|"

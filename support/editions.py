@@ -15,7 +15,7 @@ _EVENTS = ("holds_events", "hosts_events", "event_host", "supports_events")
 _GENERIC = {
     noun(t)
     for t in """
-supported game edition title copies copy players player people age ages years old children event hold karte hain
+supported game edition title copies copy players player people age ages years old children event hold karte hain conduct
 store shop host site branch available active minimum max maximum minimum support can play comes young saste wala
 do u have list show name names suitable want handle group
 """.split()
@@ -33,9 +33,10 @@ def known(data):
 
 def _events(search):
     req = search.req
-    if not (req.has("events?") and req.has("holds?|hosts?|karte|supports?")) or not any(
-        s.has(*_EVENTS) for s in search.sites
-    ):
+    if not (
+        req.has("events?")
+        and req.has("holds?|hosts?|karte|supports?|event ho sakta|event conduct|events conduct")
+    ) or not any(s.has(*_EVENTS) for s in search.sites):
         return None
     require(
         not search.subjects

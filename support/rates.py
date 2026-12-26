@@ -228,12 +228,17 @@ def resources(search: Search):
         or search.subjects
     ):
         return None
+    if req.has("right now") and (
+        not req.has("functional|operational|working")
+        or req.has("free|available|busy|vacant|in use|empty")
+    ):
+        return None
     all_choices = search.select(eligible=False)
     raw = [o for o in all_choices if o.rows[0].oid in candidates]
     if not raw:
         return None
     if req.has(
-        "when|how soon|fix|maintenance|because|reason|reserved|can i book|availability at|occupied|right now|when.*online|can i use|open|refund|another|phone|contact|hours"
+        "when|how soon|fix|maintenance|because|reason|reserved|can i book|availability at|occupied|when.*online|can i use|open|refund|another|phone|contact|hours"
     ):
         return None
     relevance.check(

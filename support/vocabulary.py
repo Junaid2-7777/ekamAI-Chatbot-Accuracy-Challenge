@@ -23,6 +23,15 @@ hain हैं
 hoon हूं हूँ
 kya क्या
 jahan जहाँ जहां
+wahan वहाँ वहां
+khulta खुलता
+khulti खुलती
+khulte खुलते
+khulne खुलने
+rehte रहते
+naye नए नये
+dusre दूसरे
+dusri दूसरी
 jinke जिनके
 jisme जिसमें
 jiska जिसका
@@ -177,7 +186,6 @@ le ले
 pehle पहले
 pehli पहली
 pehla पहला
-dusri दूसरी
 dusra दूसरा
 teesri तीसरी
 teesra तीसरा
@@ -256,6 +264,13 @@ EQUIVALENTS.update(
         "kaha": "where",
         "idhar": "here",
         "donon": "dono",
+        "doosri": "dusri",
+        "doosre": "dusre",
+        "doosray": "dusre",
+        "wahaan": "wahan",
+        "nayee": "nayi",
+        "rehati": "rehti",
+        "rehate": "rehte",
         "unmein": "unme",
         "inmein": "inme",
         "usmein": "usme",

@@ -42,6 +42,9 @@ insert into support_policies values
 def test_named_title_edition_and_store(pg, client):
     d = Desk(pg, client, DDL)
     d.ask("Pune store mein event hold karte hain?", "upper walk", "does not host")
+    d.ask("Pune store mein event ho sakta hai kya?", "Upper Walk", "does not host")
+    d.ask("क्या Chennai store में event conduct होते हैं?", "East Arcade", "hosts")
+    d.deny("What events are on today at Chennai store?")
     d.ask("Which stores host events?", "East Arcade", avoid=("Upper", "Harbour"))
     d.ask("Price of River Race Deluxe?", "2350", "english")
     d.ask("And Telugu Standard?", "1350", "telugu", avoid=("2350", "1199"), same=True)

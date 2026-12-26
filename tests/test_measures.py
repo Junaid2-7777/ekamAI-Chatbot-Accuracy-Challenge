@@ -114,6 +114,10 @@ def test_individual_resources_and_ratings(pg, client):
         avoid=["M03"],
     )
     d.ask("Is there a functional point at Pearl Mill?", "no", "M03")
+    d.ask("At Pearl Mill, is any charging point functional right now?", "no", "M03", avoid=["M01"])
+    d.ask("At Quartz Park, is any charging point functional right now?", "yes", "M01")
+    d.deny("At Quartz Park, is any charging point free and functional right now?")
+    d.deny("Is the functional charging point at Quartz Park occupied?")
     d.ask("Maximum kW for L8?", "21", "kw")
     d.ask(
         "What is the rate per unit at the station where that plug is used?",
