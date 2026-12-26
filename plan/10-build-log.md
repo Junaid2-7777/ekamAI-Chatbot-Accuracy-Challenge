@@ -297,3 +297,8 @@ One feature search resolved the wrong location and a pending arrival date was mi
 - Support distinctive natural keys and exact same-name references to unique columns, including when the named entity is not the last word in the relation. Alternate suffixes need the entity's name, compatible type, a declared unique key and no competing field. Existing declared references stay authoritative even if a parent is hidden. Reject ambiguous parents, cross-namespace guesses, incompatible keys and overlapping shorter paths. Composite branch inventory and price cells do not imply one is the parent of the other.
 - The no-FK diagnostic now proposes 160 of the 171 visible original links with no observed extra links. Unknown relationships, unverified absence and payment completeness still require caution. This is structural recall on exposed fixtures, not answer accuracy.
 - 52 tests passed including a price and stock update without declared foreign keys, ambiguous parents, duplicate keys, a hidden parent, practice mutations, transaction isolation and permission changes.
+
+## Field perturbations
+
+- Classify relations from the fields that are eligible to answer a question. Hidden staff annotations should never turn a rate into a calendar or an order into a staff record. Recognize partner sites, receipt ledgers and unit prices at purchase separately from current prices.
+- 50 tests passed for field layouts, historical line prices and related flows. Rerun the structural matrix against fresh control replies from this commit, including dropped foreign keys and aliases.

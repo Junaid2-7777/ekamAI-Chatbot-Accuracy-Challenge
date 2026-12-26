@@ -107,3 +107,8 @@ def test_pickup_and_receipt(pg, client):
         "update customer_orders set actual_pickup='2026-08-02 12:04Z',order_status='Complete' where order_ref='ORD-8042'"
     )
     d.ask("What was the pickup and status for order ORD-8042?", "17:34", "Complete", avoid=["no actual"])
+
+
+def test_historical_rate_aliases(pg, client):
+    d = Desk(pg, client, _SALE.replace("unit_price", "price_per_unit"))
+    d.ask("What did order ORD-8831 contain?", "Planes", "760", "Sunset", "200", avoid=["960", "300"])

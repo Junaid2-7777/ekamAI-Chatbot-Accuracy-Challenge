@@ -322,7 +322,7 @@ ALIASES = {
         "historical_unit_price price_at_order price_at_booking unit_price_at_purchase "
         "unit_price_at_sale unit_price_at_order agreed_price sold_price purchase_price "
         "unit_sale_price sale_unit_price billed_unit_price paid_unit_price charged_price "
-        "unit_price price_paid historic_price price_each"
+        "unit_price price_per_unit price_paid historic_price price_each price_at_sale"
     ),
 }
 _PRIVATE_TABLE = set(
@@ -442,6 +442,12 @@ def family(table: Relation) -> str:
                 }
             )
             for k in names
+            # Excluded cost and staff annotation columns supply no public data.
+            if not (
+                k.startswith(("internal_", "staff_"))
+                and parts(k)
+                <= {"internal", "staff", "price", "cost", "note", "comment", "margin", "remark"}
+            )
         )
     )
     excluded = set()
@@ -457,7 +463,15 @@ def family(table: Relation) -> str:
             excluded.add("customer")
     if (
         words & (_PRIVATE_TABLE - excluded)
-        or ("partner" in words and not ("shop" in words and {"shop_id", "shop_name"} <= names))
+        or (
+            "partner" in words
+            and not (
+                words & {"shop", "outlet", "store"}
+                and names & {"shop_id", "store_id", "outlet_id"}
+                and names & {"shop_name", "store_name", "outlet_name"}
+                and not order_keys
+            )
+        )
         or (
             words
             & {
@@ -482,6 +496,23 @@ def family(table: Relation) -> str:
         return "hidden"
     if public_calendar:
         return "calendar"
+    if (
+        not order_keys
+        and words & {"restriction", "exclusion", "limit"}
+        and (
+            words & {"branch", "site", "price", "destination", "drop", "delivery", "service", "safety"}
+            or names
+            & {
+                "restriction_type",
+                "restriction_note",
+                "restriction_text",
+                "limit_type",
+                "rule_text",
+                "max_weight_kg",
+            }
+        )
+    ):
+        return "rule"
     if words & {
         "policy",
         "rule",
@@ -792,9 +823,11 @@ def family(table: Relation) -> str:
     if (
         "inventory" in words
         and not order_keys
-        and names & {"sku", "sku_code", "product_code"}
-        and names & {"unit_price", "list_price", "price", "selling_price"}
-        and names & {"product_type", "product_name", "item_title", "model_name"}
+        and names & {"sku", "sku_code", "sku_id", "product_sku", "product_code"}
+        and names
+        & {"unit_price", "price_per_unit", "per_unit_price", "list_price", "price", "selling_price"}
+        and names
+        & {"product_type", "product_name", "item_name", "product_title", "item_title", "model_name"}
     ):
         return "offer"
     if words & {"inventory", "stock", "balance", "availability"} and not names & {
@@ -997,6 +1030,7 @@ def family(table: Relation) -> str:
         return "order"
     if words & _OFFER or any(
         c.numeric
+        and allowed(c, "offer")
         and (
             "price" in label(c.name)
             or label(c.name) in {"fare", "rate", "fee", "rent"}
@@ -1204,7 +1238,7 @@ def describe(table: Relation) -> Shape:
         and parts(label(table.name)) & {"catalog", "catalogue", "merchandise", "product", "sku"}
         and names & {"sku", "sku_id", "product_sku", "sku_code"}
         and names & {"pack_size_g", "pack_size_grams", "pack_grams", "pack_size_ml", "pack_weight_grams"}
-        and names & {"unit_price", "listed_price", "selling_price", "effective_price"}
+        and names & {"unit_price", "price_per_unit", "listed_price", "selling_price", "effective_price"}
         and names & {"item_name", "product_name", "short_name", "product_title"}
         and not any(
             parts(n)
@@ -1314,7 +1348,9 @@ def describe(table: Relation) -> Shape:
             and kind == "offer"
             and roles.get("price", ())[:1] == ("discounted_price",)
         ):
-            candidates.extend(n for n in ("unit_price", "price") if n in fields and fields[n].numeric)
+            candidates.extend(
+                n for n in ("unit_price", "price_per_unit", "price") if n in fields and fields[n].numeric
+            )
         if role == "name":
             candidates = [
                 n for n in candidates if fields[n].kind in {"text", "varchar", "bpchar", "name", "enum"}

@@ -485,27 +485,15 @@ class Purchase:
                     description = text(offer.pick("full_title") or offer.describe())
             count = number(line.get("quantity"))
             require(count > 0)
-            if line.has(
-                "unit_price",
-                "price_paid",
-                "historic_price",
-                "price_each",
-                "unit_price_paise",
-                "unit_price_inr",
-            ):
-                amount = number(
-                    line.pick(
-                        "unit_price",
-                        "price_paid",
-                        "historic_price",
-                        "price_each",
-                        "unit_price_paise",
-                        "unit_price_inr",
-                    )
-                )
-                if line.has("unit_price_paise"):
-                    amount /= 100
-                currency = self.data.currency(line, self.header)
+            recorded_unit = ledger.amount(self.data, line, "unit")
+            if recorded_unit or line.has("price_paid", "historic_price"):
+                if recorded_unit:
+                    amount = recorded_unit.value
+                    currency = recorded_unit.currency or self.data.currency(line, self.header)
+                else:
+                    amount = number(line.pick("price_paid", "historic_price"))
+                    currency = self.data.currency(line, self.header)
+                require(amount >= 0)
                 units.add(currency)
                 phrase = f"{qty(count)} × {description} at {money(amount, currency)} each"
                 extended = count * amount

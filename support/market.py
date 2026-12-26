@@ -58,7 +58,7 @@ class Offer:
         row = self.for_role("price") or self.for_role("original")
         require(row)
         if row.field("price") == "discounted_price" and row.get("price") is None:
-            require(row.field("original") in {"unit_price", "price"})
+            require(row.field("original") in {"unit_price", "price_per_unit", "price"})
             return row.amount("original")
         return row.amount("price" if row.field("price") else "original")
 

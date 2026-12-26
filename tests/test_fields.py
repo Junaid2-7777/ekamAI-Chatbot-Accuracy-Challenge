@@ -162,3 +162,29 @@ def test_quoted_labels(names):
     from support.structure import label
 
     assert {label(n) for n in names} == {names[0]}
+
+
+@pytest.mark.parametrize(
+    "name,fields,kind",
+    [
+        ("chain_price_limits", "scope_id max_weight", "rule"),
+        ("branch_restrictions", "rule_id branch_code maximum_kg", "rule"),
+        ("sector_annotations", "scope_id max_weight", "other"),
+        ("workshop_sessions", "session_ref sku starts_at seat_capacity", "calendar"),
+        ("inventory_items", "product_sku product_type price_per_unit energy_rating", "offer"),
+        ("partner_shops", "store_id shop_name area_locality", "site"),
+    ],
+)
+def test_internal_columns_do_not_define_public_facts(name, fields, kind):
+    for names in (fields, fields + " internal_price staff_comment"):
+        cols = []
+        for i, k in enumerate(names.split(), 1):
+            t = (
+                "numeric"
+                if k in {"price_per_unit", "internal_price", "seat_capacity", "max_weight"}
+                else "text"
+            )
+            cols.append(Column(k, i, t, t, True))
+        table = describe(Relation(1, "public", name, "r", tuple(cols), (), (), False))
+        assert table.kind == kind
+        assert not table.fields.keys() & {"internal_price", "staff_comment"}

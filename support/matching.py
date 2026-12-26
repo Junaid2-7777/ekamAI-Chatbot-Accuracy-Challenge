@@ -219,7 +219,7 @@ class Index:
                 and hit.role == "subject"
                 and not hit.positions == frozenset(range(len(words)))
                 and request.has(r"is (?:it|that|this)|does (?:it|that|this)")
-                and frame.get("match_subject")
+                and (frame.get("match_subject") or not request.prior.topic)
             ):
                 continue
             if used & hit.positions:
