@@ -36,15 +36,16 @@ def requested(req):
         return False
     if m := _COST.fullmatch(req.q) or _DELIVERY.fullmatch(req.q):
         phrase = one([v for v in m.groups() if v])
+        if re.fullmatch(
+            r"(?:(?:this|that|my|the|our) )?(?:whole |entire )?(?:order|booking|reservation|rental|appointment|subscription|delivery|ticket|shipment|purchase|transaction)",
+            phrase,
+        ):
+            return False
         return phrase not in {
             "it",
             "this",
             "that",
             "those",
-            "that order",
-            "this order",
-            "order",
-            "my order",
             "parcel",
             "shipment",
             "package",

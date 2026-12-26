@@ -110,3 +110,17 @@ def test_order_detail_prices_and_changed_order_scope(pg, client):
     )
     d.ask("How much did the lanterns come to together?", "1590", same=True)
     d.deny("How much did the lanterns come to together?")
+
+
+def test_total_for_the_whole_booking_needs_no_item_lookup(pg, client):
+    d = Desk(
+        pg,
+        client,
+        """
+        create table reservations(booking_ref text primary key,total_charge numeric,status text);
+        insert into reservations values('BX-9920',865,'confirmed');
+    """,
+    )
+    d.ask("My booking BX-9920 status?", "confirmed")
+    d.ask("What did that booking cost in total?", "865", same=True)
+    d.ask("What did the entire reservation cost?", "865", same=True)
