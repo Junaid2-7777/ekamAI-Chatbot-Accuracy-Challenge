@@ -33,6 +33,7 @@ from support import (
     qualifiers,
     rates,
     relevance,
+    rental_stock,
     retail,
     settlements,
     showings,
@@ -111,6 +112,7 @@ async def answer(conn, cat, req: Request) -> tuple[Reply, Frame]:
             or bulk.supported(data)
             or aftercare.line_request(data, req)
             or menu.supported(data)
+            or rental_stock.supported(data)
             or settlements.work(data, req)
             or req.has("per day|daily rate")
             or order.frame.operation in {"contents", "warranty", "return", "assembly"},
@@ -132,6 +134,10 @@ async def answer(conn, cat, req: Request) -> tuple[Reply, Frame]:
         and not req.has(r"polic\w*|rules?|conditions?|if i|can i|usually|general|what happens.*if")
     ):
         raise Missing()
+    if rental_stock.supported(data):
+        await data.public(conn, stock=True)
+        if option := rental_stock.answer(data, req):
+            return option
     if city_rates.supported(data) and not refs:
         await data.public(conn)
         if offer := city_rates.quote(data, req):

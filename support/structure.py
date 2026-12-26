@@ -1382,12 +1382,84 @@ def describe(table: Relation) -> Shape:
             for n in (names - {"full_name"}) | {label(table.name), label(table.schema)}
         )
     )
+    # Street directions only for a named public storefront with a city and
+    # inventory/opening evidence. No order delivery or contact fields.
+    storefront = (
+        kind == "site"
+        and names & {"branch_name", "store_name", "outlet_name", "shop_name", "location_name"}
+        and not names
+        & {
+            "full_name",
+            "legal_name",
+            "contact_name",
+            "billing_address",
+            "shipping_address",
+            "home_address",
+        }
+        and names & {"city", "city_name", "locality"}
+        and names
+        & {
+            "has_camera_inventory",
+            "has_audio_inventory",
+            "open_time",
+            "opens_at",
+            "opening_time",
+            "store_hours",
+            "daily_open",
+        }
+        and names
+        & {
+            "branch_id",
+            "location_id",
+            "outlet_code",
+            "outlet_id",
+            "store_code",
+            "store_id",
+            "branch_code",
+            "shop_id",
+        }
+        and not any(
+            parts(n)
+            & {
+                "buyer",
+                "customer",
+                "employee",
+                "member",
+                "user",
+                "client",
+                "billing",
+                "shipping",
+                "vendor",
+                "contact",
+                "personal",
+                "private",
+                "guest",
+                "owner",
+                "recipient",
+                "passenger",
+                "delivery",
+            }
+            for n in names
+        )
+    )
     fields = {}
     for c in table.columns:
         if (
             allowed(c, kind)
             or (product and label(c.name) in {"gender", "target_gender"})
             or (packaged and label(c.name) == "full_name")
+            or (
+                storefront
+                and label(c.name)
+                in {
+                    "address_line",
+                    "store_address",
+                    "branch_address",
+                    "outlet_address",
+                    "street_address",
+                    "address",
+                }
+            )
         ):
             key = label(c.name)
             if key in fields:

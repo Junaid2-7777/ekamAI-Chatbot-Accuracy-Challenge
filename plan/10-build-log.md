@@ -369,3 +369,9 @@ All 11 changes in the last row picked the shorter product name in the presence o
 
 - Do not extract an independent number from “ref” embedded inside a longer identifier. In the explicit first-person customer-reference format, a supplied account code is an extra equality constraint on an exact transaction request. Its column is never projected. It is not an alternate key, identity proof or authority to read another booking. Require one matching record and reject ambiguous declarations.
 - A follow-up asking for a different personal transaction without a new reference clears the old context. 63 targeted tests passed, including a shorter potentially colliding identifier, conflicting customer code, no reference, private history, third party and practice mutations.
+
+## Hired equipment and returns
+
+- Bind a quote to the product and daily rate. Check maximum days and reconcile branch inventory independently. Discontinued products, explicit zero stock and absent records are three distinct conditions. A waiver exception can override a catalogue flag. Reject duplicate or impossible availability cells.
+- For a single return, use the recorded fee and the actual timestamps. Check grace periods against active policy and settings before explaining lateness. Damage report estimates never substitute for final charges. Keep report descriptions private.
+- 35 direct probes and 59 targeted tests passed, including edits to stock, conflicting grace windows, wrong customer references, unit rates that changed after purchase and a changed subtotal. One generated expected answer claimed a product was unavailable despite four available units at a named branch. Prefer the live joint evidence.

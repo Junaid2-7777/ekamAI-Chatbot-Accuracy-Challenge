@@ -16,6 +16,7 @@ from support import (
     policy,
     promotions,
     receipt,
+    rental_stock,
     returns,
     settlements,
     subscriptions,
@@ -136,6 +137,15 @@ def references(req: Request) -> tuple[str, ...]:
         )
     ):
         return ()
+    if (
+        refs
+        and req.has("rental|rent|hire")
+        and req.has("daily|rent|hire|per day|days?|list|price|deposit|rate|available")
+        and not req.has(
+            "my (?:rental|booking)|order|booked|rented|hired|paid|charged|status|return|payment|refund"
+        )
+    ):
+        return ()
     if refs and (
         req.operation in _RECORDOPS
         or req.has(_NOUN)
@@ -250,6 +260,8 @@ def check_subject(req: Request):
                 q = q.replace("customer ", "", 1)
     if req.has("paper|print|sheets?|gsm|bulk rate|job"):
         q = re.sub(r"\b(?:art card|card stock)\b", "paper", q)
+    if rental_stock.late_explanation(req):
+        q = re.sub(r"\bwhy\b", "", q)
     req = replace(req, q=q)
     if req.has("paid and how|pay and how|how did i pay|how was (?:that|it) paid|how i paid"):
         raise PrivateSubject()
@@ -572,6 +584,10 @@ class Purchase:
 
     async def resolve(self, conn):
         op = self.frame.operation
+        if result := await rental_stock.booking(conn, self):
+            return result
+        if rental_stock.late_explanation(self.req):
+            raise Missing()
         if result := await city_rates.guarantee(conn, self):
             return result
         if result := await menu.receipt(conn, self):
