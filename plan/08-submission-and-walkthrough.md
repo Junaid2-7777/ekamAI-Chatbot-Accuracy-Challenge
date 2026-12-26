@@ -18,9 +18,9 @@
 | Live API URL | The real public HTTPS origin, with no path, query, trailing route, auth challenge or embedded secret | The evaluator must be able to append `/connect` and `/chat`. Test the saved string directly from another network against an owned test source. Preserve registration capacity for scoring. Confirm certificate, outbound access, both deadlines, content type, response keys and session continuity. |
 | Video | A working anyone-with-link Loom, Google Drive or unlisted YouTube URL | Verify the full recording plays signed out on another device. Keep the video 2–3 minutes and show actual practice answers plus the method. Do not require email approval or local software. |
 
-The repository is a research and planning checkpoint until an implementation exists. Never submit a placeholder host, unrecorded video, screenshot-only proof or locally computed expected scores as a live result.
+The repository includes the [service and verification harness](../docs/09-running.md). The public origin is [ekam-support.vercel.app](https://ekam-support.vercel.app). Confirm the live revision separately. Never submit a placeholder host, unrecorded video, screenshot-only proof or locally computed expected scores as a live result.
 
-### Root README budget for the eventual release
+### Root README budget
 
 Keep the entire README below **300 words**, counting headings, commands and links conservatively. Aim for at most 230. Use roughly 30 for purpose, 80 for method, 40 for refusal and data handling, 45 for running a clean local test, and 35 for limitations and deeper links. Link a separate setup document for longer instructions.
 

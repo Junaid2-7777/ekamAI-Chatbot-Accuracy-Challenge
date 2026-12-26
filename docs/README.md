@@ -6,7 +6,7 @@
 
 ## If you have ten minutes
 
-For the proposed implementation and schedule, open the [build plan](../plan/README.md).
+For a reproducible local check, start with [setup and verification](09-running.md). The [build plan](../plan/README.md) and [implementation log](../plan/10-build-log.md) cover the design and changes.
 
 1. Read [the exact wire and scoring contract](02-contract.md). Two POSTs, 60 seconds for a source, 30 per turn. Unreachable services, malformed booleans or an expired handle can erase the benefit of all model work.
 2. Compare [cases 4–5, 10–12, 23–24 and 26–30](04-case-audit.md). A negative backed by a complete result can score two. A correct referral scores one. A plausible number with no support can cost three.
