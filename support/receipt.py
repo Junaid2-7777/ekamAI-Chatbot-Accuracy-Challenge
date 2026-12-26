@@ -1,7 +1,11 @@
 """Counts, priced extras and assigned seats for a single, scoped purchase."""
 
-from support import ledger
+import re
+
+from support import ledger, order_items
 from support.evidence import number, one, qty, reply, require, text
+from support.language import tokens
+from support.market import offerings
 
 _ITEM = r"items?|units?|pieces?|products?|articles?|lines?"
 _COUNT = r"kitna|how many|number of|qty|quantity|count|kitna saaman"
@@ -21,9 +25,29 @@ def contents_requested(req):
         r"|what (?:i (?:bought|buy|got|ordered)|bought|ordered)|what exactly was in"
         r"|(?:isme|usme|usmein|ismein|mein|me) kya kya (?:tha|hai|the)|which (?:items?|products?) (?:the|hai|hain)"
         r"|mujhe kya mila$"
+        r"|(?:me|mein|isme|usme) kya (?:items?|products?) (?:hai|hain|the|tha)"
+        r"|(?:uske |iske |order ke )?andar kya (?:hai|tha|the)"
+        r"|(?:items?|products?|contents?) (?:and|aur) (?:what )?(?:amounts|quantities|status)"
+        r"|(?:status|amounts) (?:and|aur) (?:what )?(?:items?|contents?|what inside)"
+        r"|(?:what|which) (?:all )?(?:is|was|were) (?:included )?(?:inside|in) (?:it|this|that|my order|the order)"
+        r"|what (?:all )?(?:was|is) included (?:on|with|in)"
+        r"|(?:what inside|bought what)$"
         r"|what (?:was bought|all did i (?:order|buy|get)|did i (?:order|buy|get))(?: and| on| in|$)"
         r"|what (?:is|s) inside(?: it| my order|$)|what variant did i buy|what is inside it"
     )
+
+
+def counted_product(req):
+    """Capture the modifier, so 'how many garden tools' is never all lines."""
+    if not (req.codes or req.prior.get("ref")):
+        return None
+    match = re.search(
+        r"\b(?:kitna|how many) (.{1,85}?) (?:cans?|bottles?|rolls?|packets?|packs?|boxes|pieces?|units?) (?:the|hai|hain|tha|were ordered|did i (?:order|buy))$",
+        req.q,
+    )
+    if match and match[1] not in {"total", "different", "distinct", "individual", "separate", "overall"}:
+        return match[1]
+    return None
 
 
 def item_count_requested(req):
@@ -42,6 +66,70 @@ def _integer(v):
     return n
 
 
+def _dispatch(row):
+    ordered = _integer(row.get("quantity"))
+    key = one(
+        row.fields.keys()
+        & {
+            "quantity_shipped",
+            "shipped_quantity",
+            "qty_shipped",
+            "shipped_qty",
+            "units_shipped",
+            "shipped_units",
+            "quantity_dispatched",
+            "dispatched_qty",
+        }
+    )
+    sent = _integer(row.fields[key])
+    require(sent <= ordered)
+    state = (
+        str(row.pick("line_status", "line_state", "fulfilment_status") or "").lower().replace("_", " ")
+    )
+    if state in {"partial", "partly shipped", "partially shipped"}:
+        require(0 < sent < ordered)
+    if state in {"unshipped", "not shipped", "not dispatched"}:
+        require(sent == 0)
+    return sent
+
+
+def _shipped(purchase, rows):
+    require(rows and len({r.oid for r in rows}) == 1)
+    amounts = []
+    for row in rows:
+        ordered = _integer(row.get("quantity"))
+        sent = _dispatch(row)
+        amounts.append((ordered, sent))
+    n = sum(1 for _, sent in amounts if sent)
+    shipped = sum(sent for _, sent in amounts)
+    ordered = sum(v for v, _ in amounts)
+    return reply(
+        f"{purchase.title}. {n} line item{'s' if n != 1 else ''} with shipments. "
+        f"{qty(shipped)} unit{'s' if shipped != 1 else ''} shipped out of {qty(ordered)} ordered"
+    )
+
+
+def _whole_count(purchase):
+    """An unbound modifier may restrict the lines, time or destination."""
+    req = purchase.req
+    literal = " ".join(tokens(purchase.frame.get("ref"), language=True))
+    remainder = re.sub(r"\b" + re.escape(literal) + r"\b", " ", req.q)
+    allowed = set(
+        (
+            "a an the i me my this that in from on at for of there to with it all and "
+            "tell show give check could can you please what is are was were has have did how many bought ordered "
+            "order purchase receipt booking invoice placed get include includes contain contains had got "
+            "item items unit units line lines product products piece pieces article articles quantity qty count "
+            "number total overall individual separate actual actually so far yet already shipped ship dispatched dispatch "
+            "aur meri mera mere us usme isme mein me par pe kitna kharida liya hue hua kiye thi the tha hai hain "
+            "ka ki ke abhi tak ho gaye gaya gayi batao bata do ji"
+        ).split()
+    )
+    if not req.has("ship|shipped|dispatch|dispatched"):
+        allowed.update({"unique", "distinct", "different", "types", "type"})
+    return set(remainder.split()) <= allowed
+
+
 def _count(purchase):
     header, req = purchase.header, purchase.req
     require(
@@ -49,7 +137,25 @@ def _count(purchase):
             "returned|damaged|cancelled|delivered|pending|unpaid|free|extra|remaining|refunded|including|except|excluding|only|apart from"
         )
     )
+    phrase = counted_product(req)
+    require(phrase or _whole_count(purchase))
     rows = purchase.lines()
+    if req.has("ship|shipped|dispatch|dispatched"):
+        require(
+            not req.has(
+                "yet to|not|nahi|still|waiting|left|fully|only|each|per|partly|partial|partially|when|date|tracking|yesterday"
+            )
+        )
+        require(not phrase)
+        return _shipped(purchase, rows)
+    if phrase:
+        rows = order_items.select_lines(purchase, rows, phrase)
+        names = sorted({purchase.line_offer(row).describe() for row in rows})
+        total = sum(_integer(row.get("quantity")) for row in rows)
+        return reply(
+            f"{purchase.title} includes {qty(total)} unit{'s' if total != 1 else ''} of "
+            + ", ".join(names)
+        )
     distinct = req.has("distinct|different|unique|types?")
     if distinct:
         require(rows)
@@ -186,7 +292,7 @@ def _travel(purchase):
 
 async def details(conn, purchase):
     req = purchase.req
-    if item_count_requested(req):
+    if (item_count_requested(req) or counted_product(req)) and not contents_requested(req):
         await purchase.data.children(conn, [purchase.header], "line")
         return _count(purchase)
     if (
@@ -203,3 +309,106 @@ async def details(conn, purchase):
     ):
         return _travel(purchase)
     return None
+
+
+def named_units(req, ref):
+    """Only a fixed question with the complete reference after the public product."""
+    if not req.has("how many"):
+        return None
+    literal = re.escape(" ".join(tokens(ref, language=True)))
+    m = re.fullmatch(
+        rf"how many (?:units|pieces|copies) of (?:the )?(.{{2,110}}?) (?:were |was |have been |have |had been )?(?:actually )?"
+        rf"(ordered|shipped|dispatched|delivered) (?:on|for|from|in) (?:my |the )?(?:order |purchase |receipt )?{literal}",
+        req.q,
+    )
+    if m:
+        return m[2], m[1]
+    if m := re.fullmatch(
+        rf"how many (.{{1,85}}?) (?:were |was |have been |have |had been )?(shipped|dispatched|ordered|delivered) "
+        rf"(?:on|for|from|in) (?:my |the )?(?:order |purchase |receipt )?{literal}",
+        req.q,
+    ):
+        if not re.fullmatch(
+            rf"(?:total |different |distinct |individual |line |overall |unique )?(?:{_ITEM})", m[1]
+        ):
+            return m[2], re.sub(r" (?:items|units|products)$", "", m[1])
+    if m := re.fullmatch(
+        rf"how many (?:units|pieces|copies) of (?:the )?(.{{2,110}}?) "
+        rf"(?:did (?:the |my )?(?:order |purchase |receipt )?{literal} (?:contain|include|have)"
+        rf"|(?:are|were) (?:there )?(?:in|on) (?:the |my )?(?:order |purchase |receipt )?{literal})",
+        req.q,
+    ):
+        return "ordered", m[1]
+
+
+def _titles(offer):
+    return {" ".join(tokens(v, language=True)) for v in [*offer.names(), offer.describe()]}
+
+
+def _describes(offer, phrase):
+    category = offer.get("category")
+    return phrase in _titles(offer) or bool(
+        category and " ".join(tokens(text(category), language=True)) == phrase
+    )
+
+
+def public_product(data, phrase):
+    return any(_describes(o, phrase) for o in offerings(data))
+
+
+def _delivered(purchase, row):
+    direct = row.pick("quantity_delivered", "delivered_quantity", "delivered_qty", "units_delivered")
+    if direct is not None:
+        delivered = _integer(direct)
+        require(delivered <= _integer(row.get("quantity")))
+        if row.has("quantity_shipped", "shipped_quantity", "qty_shipped", "shipped_qty"):
+            require(delivered <= _dispatch(row))
+        return delivered
+    events = [
+        e
+        for e in purchase.data.related(row, "event", parents=False)
+        if e.has(
+            "shipment_status",
+            "delivery_status",
+            "dispatch_status",
+            "actual_delivery_date",
+            "delivered_at",
+        )
+    ]
+    entry = one(events)
+    parent = purchase.data.related(entry, "order")
+    has_parent_key = any(
+        k.startswith(("order_", "purchase_")) and k.endswith(("_id", "_ref", "_code", "_number"))
+        for k in entry.fields
+    )
+    if has_parent_key or parent:
+        require(parent == [purchase.header])
+    state = str(entry.pick("shipment_status", "delivery_status", "dispatch_status") or "").casefold()
+    # A shared tracking number does not mean the entire order arrived.
+    require(state == "delivered")
+    if entry.has("actual_delivery_date", "delivered_at", "actual_delivery_at"):
+        require(entry.pick("actual_delivery_date", "delivered_at", "actual_delivery_at"))
+    sent = _dispatch(row)
+    if entry.has("quantity", "shipped_qty", "quantity_shipped", "units_shipped"):
+        require(
+            _integer(entry.pick("quantity", "shipped_qty", "quantity_shipped", "units_shipped")) == sent
+        )
+    return sent
+
+
+async def quantity_for_product(conn, purchase, operation, phrase):
+    data = purchase.data
+    await data.children(conn, [purchase.header], "line")
+    rows = [line for line in purchase.lines() if _describes(purchase.line_offer(line), phrase)]
+    require(rows and len({r.oid for r in rows}) == 1)
+    name = ", ".join(sorted({purchase.line_offer(line).describe() for line in rows}))
+    if operation == "delivered":
+        await data.children(conn, rows, "event")
+        count = sum(_delivered(purchase, row) for row in rows)
+    elif operation == "ordered":
+        count = sum(_integer(row.get("quantity")) for row in rows)
+    else:
+        count = sum(_dispatch(row) for row in rows)
+    # Preserve the user's record, never the database title.
+    purchase.frame = purchase.frame.switch("record", "status").edit(measure=None)
+    return reply(f"{purchase.title}. {qty(count)} unit{'s' if count != 1 else ''} of {name} {operation}")

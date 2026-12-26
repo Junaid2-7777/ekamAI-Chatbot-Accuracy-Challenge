@@ -42,6 +42,7 @@ from support import (
     promotions,
     qualifiers,
     rates,
+    receipt,
     relevance,
     rental_stock,
     repairs,
@@ -195,6 +196,13 @@ async def answer(conn, cat, req: Request) -> tuple[Reply, Frame]:
         check_subject(req)
         return await comparison.compare(conn, data, req, expr)
     if refs and any(s.kind in {"order", "event"} for s in data.shapes.values()):
+        if len(refs) == 1 and (line_query := receipt.named_units(req, refs[0])):
+            await data.public(conn)
+            if not receipt.public_product(data, line_query[1]):
+                raise PrivateSubject()
+            check_subject(req, catalog_quantity=True)
+            order = await Purchase.bind(conn, data, req, refs)
+            return await receipt.quantity_for_product(conn, order, *line_query), order.frame
         check_subject(req)
         order = await Purchase.bind(conn, data, req, refs)
         await data.public(
@@ -204,6 +212,7 @@ async def answer(conn, cat, req: Request) -> tuple[Reply, Frame]:
             or len(req.codes) > 1
             or activity.needs_catalog(req)
             or order_items.requested(req)
+            or receipt.counted_product(req) is not None
             or statement.requested(data, order.header, req)
             or promotions.requested(req)
             or req.has("batch|course|class|plan")

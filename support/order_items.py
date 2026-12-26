@@ -182,7 +182,7 @@ def describe(purchase, row, *, reconcile=False):
     return Item(phrase, gross, net)
 
 
-def _select(purchase, rows, phrase):
+def select_lines(purchase, rows, phrase):
     require(phrase and len(phrase.split()) <= 12)
     ix = Index()
     add_offers(ix, [purchase.line_offer(row) for row in rows])
@@ -201,7 +201,7 @@ async def follow_up(conn, purchase):
         return None
     if question := PAST_EXCHANGE.fullmatch(req.q):
         await data.children(conn, [header], "event", "line")
-        line = one(_select(purchase, purchase.lines(), question[1]))
+        line = one(select_lines(purchase, purchase.lines(), question[1]))
         original = purchase.line_offer(line).rows[0]
         candidates = []
         for event in data.related(header, "event", parents=False):
@@ -260,7 +260,7 @@ async def follow_up(conn, purchase):
         return None
     require(rows and len({row.oid for row in rows}) == 1)
     if match := delivery or cost:
-        rows = _select(purchase, rows, one([s for s in match.groups() if s]))
+        rows = select_lines(purchase, rows, one([s for s in match.groups() if s]))
     if delivery:
         row = one(rows)
         state = fulfilment(data, row)
@@ -292,7 +292,7 @@ def contents(purchase):
     values = [i.extended for i in items if i.extended]
     subtotal = ledger.sum_of(values) if len(values) == len(items) else None
     require(len({a.currency for a in values}) <= 1)
-    if req.has("price|total|how much|paid|cost|amounts"):
+    if req.has("price|total|how much|paid|cost|amounts|kitna ka|kitna ke"):
         require(subtotal)
     result = f"{purchase.title} includes " + ", ".join(sorted(i.phrase for i in items)) + "."
     if req.has("before discount|before any discounts|before the discount"):

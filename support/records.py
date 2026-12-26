@@ -138,6 +138,14 @@ def references(req: Request) -> tuple[str, ...]:
         )
         and not re.fullmatch(r"\d{4}-\d\d-\d\d|\d{1,2}/\d{1,2}/\d{4}", code)
     )
+    if refs and receipt.named_units(req, refs[-1]):
+        return (refs[-1],)
+    if len(refs) == 1 and (
+        receipt.contents_requested(req)
+        or receipt.counted_product(req)
+        or (receipt.item_count_requested(req) and req.has("shipped|ship|dispatched|ordered"))
+    ):
+        return refs
     if (
         req.has(
             r"batch|product|course|sku|service|plan|tour|workshop|departure|item|model|show|class|route|option|movie|bus|vehicle|trip|fleet"
@@ -176,6 +184,15 @@ def references(req: Request) -> tuple[str, ...]:
         return refs
     if not refs and req.has("point") and req.has("worth|value") and not req.has("order|booking|my"):
         return ()
+    if (
+        not refs
+        and req.has(r"returns?|exchange")
+        and req.has("window|time limit|period")
+        and not req.has(
+            r"this|that|my|it|uska|iska|meri|mera|remaining|left|order|purchase|still|eligible|over|can i|deadline"
+        )
+    ):
+        return ()
     # A past transaction is not a filter on the public listing. Distinguish
     # "how much was my advance?" from a rule about booking in advance.
     if (
@@ -200,7 +217,7 @@ def references(req: Request) -> tuple[str, ...]:
         and req.has("agar|what if|what happens.*if|if i")
         and not req.has("this|that|my booking|my order|it|mera|meri")
         and req.has(
-            "warranty|guarantee|pick ?up|pick nahi|miss.*pick|refund|cancellation|return|exchange|replacement|late.*slot|slot.*late"
+            r"warranty|guarantee|pick ?up|pick nahi|miss.*pick|refund|cancellation|return|exchange|replacement|late.*slot|slot.*late|(?:some|partial|partly).*(?:ship|dispatch)\w*"
         )
     ):
         return ()
@@ -260,7 +277,7 @@ class PrivateSubject(Missing):
     """Do not retain or reuse a transaction after an ownership challenge."""
 
 
-def check_subject(req: Request):
+def check_subject(req: Request, *, catalog_quantity=False):
     if req.has(
         r"(?:other|another|all|previous|next|latest|last|second) (?:bookings?|rentals?|orders?|purchases?|reservations?)"
     ) and not _CODE.search(req.raw):
@@ -323,7 +340,12 @@ def check_subject(req: Request):
             r"\b(?:order|booking|membership|subscription|invoice|ticket|registration|reservation)\s+(?=[\w/-]*\d)[\w/-]+\s+(?:for|by|under|of)\s+(?!(?:the |a |my |me |those |this |that |an |two |both |each |all |these |last |next |today |order |booking |which ))[a-z]{2,}\s+[a-z]{2,}\b",
             req.raw.casefold(),
         )
-        or re.search(r"\b(?:for|by|of|under|to)\s+[A-Z][a-z]{1,20}\s+[A-Z][a-z]{1,20}\b", req.raw)
+        # Only a fully matched "units of <public title> ... for <reference>"
+        # can use the product title here. Other ownership rules still apply.
+        or (
+            not catalog_quantity
+            and re.search(r"\b(?:for|by|of|under|to)\s+[A-Z][a-z]{1,20}\s+[A-Z][a-z]{1,20}\b", req.raw)
+        )
         or re.search(
             r"\b[A-Z][a-z]{1,20}\s+[A-Z][a-z]{1,20}\s+(?:book|booked|order|ordered|purchased?|buy|pay|paid|received?|hired?|returned)\b",
             req.raw,
@@ -774,6 +796,8 @@ class Purchase:
             return reply(
                 f"The renewal date for {self.title} is {_render_date(self.data, self.header.get('renewal'))}."
             )
+        if op in {"price", "total", "status"} and self.req.has("shipped|dispatched|delivered"):
+            require(not self.req.has("how many|number of|qty|quantity|kitna items|kitna units"))
         if op in {"price", "total"}:
             require(
                 not self.req.has(

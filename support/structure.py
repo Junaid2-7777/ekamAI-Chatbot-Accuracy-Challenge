@@ -79,7 +79,7 @@ ALIASES = {
     ),
     "quantity": (
         "quantity qty units count pieces copies pax guests passengers piece_count "
-        "units_ordered ordered_qty qty_ordered qty_value item_qty unit_count headcount party_size "
+        "units_ordered quantity_ordered ordered_quantity ordered_qty qty_ordered qty_value item_qty unit_count headcount party_size "
         "participants num_people pax_count amount_units"
     ),
     "stock": (
@@ -761,6 +761,20 @@ def _family(table: Relation) -> str:
         or parts(label(table.schema)) & {"private", "internal", "auth", "audit"}
     ):
         return "hidden"
+    if (
+        words & {"shipment", "dispatch", "delivery", "consignment"}
+        and any(k.startswith(("order_", "purchase_")) for k in order_keys)
+        and names & {"line_id", "line_code", "line_item_id", "order_line_id", "order_item_id"}
+        and names
+        & {
+            "shipment_status",
+            "dispatch_status",
+            "delivery_status",
+            "delivered_at",
+            "actual_delivery_date",
+        }
+    ):
+        return "event"
     if enrolled:
         return "event"
     if schedule:
