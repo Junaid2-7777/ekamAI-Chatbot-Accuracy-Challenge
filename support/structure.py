@@ -62,7 +62,7 @@ ALIASES = {
     "brand": "brand manufacturer make maker brand_name brand_label",
     "price": (
         "sale_price selling_price effective_price offer_price discounted_price final_price "
-        "current_price special_price price_now override_price markdown_price price unit_price retail_price unit_cost tariff "
+        "current_price special_price price_now override_price markdown_price effective_rate price unit_price retail_price unit_cost tariff "
         "rate fare fee amount cost charge rent customer_price offer_amount final_amount "
         "charge_amount service_fee selling_rate sale_rate selling_amount sell_price unit_rate "
         "net_price now_price walk_in_price current_fee fee_amount unit_fee base_fare "
@@ -75,7 +75,7 @@ ALIASES = {
     "original": (
         "mrp list_price original_price retail_price_before_discount regular_price base_price "
         "full_price standard_price rrp face_value price_before_discount crossed_price "
-        "normal_price advertised_price rack_rate retail_mrp nominal_price"
+        "normal_price advertised_price rack_rate retail_mrp nominal_price list_rate"
     ),
     "quantity": (
         "quantity qty units count pieces copies pax guests passengers piece_count "
@@ -143,7 +143,7 @@ ALIASES = {
         "is_enabled bookable is_bookable is_listed listed is_published published in_service "
         "is_live live is_open_for_booking enabled_for_sale for_sale is_current is_offered "
         "current is_enabled_for_sale bookable_online is_visible on_menu is_on_menu on_sale_now "
-        "is_orderable is_purchasable is_rentable is_currently_listed"
+        "is_orderable is_purchasable is_rentable is_currently_listed is_currently_offered"
     ),
     "disabled": (
         "discontinued is_discontinued cancelled is_cancelled archived is_archived disabled "
@@ -1078,6 +1078,34 @@ def _family(table: Relation) -> str:
         "subscription_id",
     }:
         return "event"
+    if (
+        words & {"branch", "outlet", "desk", "centre", "center", "location"}
+        and "service" in words
+        and not order_keys
+        and not words
+        & (_ORDERS | {"price", "rate", "offering", "fee", "product", "schedule", "appointment"})
+        and names
+        & {"branch_name", "desk_name", "outlet_name", "location_name", "centre_name", "center_name"}
+        and names
+        & {
+            "branch_code",
+            "desk_code",
+            "outlet_code",
+            "centre_id",
+            "center_id",
+            "branch_id",
+            "location_id",
+            "outlet_id",
+            "desk_id",
+        }
+        and names & {"city", "city_name", "area", "area_label", "opens_at", "open_time", "zone"}
+        and not any(
+            parts(n)
+            & {"employee", "agent", "staff", "customer", "client", "owner", "technician", "member"}
+            for n in names
+        )
+    ):
+        return "site"
     if words & {
         "plan",
         "tier",

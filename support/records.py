@@ -20,6 +20,7 @@ from support import (
     receipt,
     rental_stock,
     returns,
+    service_rates,
     settlements,
     subscriptions,
 )
@@ -580,6 +581,8 @@ class Purchase:
         if result := await subscriptions.report(conn, self):
             return result
         if result := await assets.report(conn, self):
+            return result
+        if result := await service_rates.receipt(conn, self):
             return result
         if result := await settlements.details(conn, self):
             return result

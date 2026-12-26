@@ -38,6 +38,7 @@ from support import (
     relevance,
     rental_stock,
     retail,
+    service_rates,
     settlements,
     showings,
     staffing,
@@ -136,6 +137,7 @@ async def answer(conn, cat, req: Request) -> tuple[Reply, Frame]:
             or menu.supported(data)
             or rental_stock.supported(data)
             or settlements.work(data, req)
+            or (service_rates.supports(data) and req.has("itemi[zs]ed|breakdown"))
             or req.has("per day|daily rate")
             or order.frame.operation in {"contents", "warranty", "return", "assembly"},
         )
@@ -232,6 +234,8 @@ async def answer(conn, cat, req: Request) -> tuple[Reply, Frame]:
         and (hours := terms.hours(data, req))
     ):
         return hours
+    if calculation := service_rates.quote(data, req):
+        return calculation
     if fee := thresholds.tier(data, req):
         return fee
     if count := staffing.answer(data, req):
