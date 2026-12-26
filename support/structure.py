@@ -512,6 +512,35 @@ def _family(table: Relation) -> str:
         )
     )
     excluded = set()
+    # "Rate card" can be a duration tariff. Retain the card exclusion
+    # everywhere else, including any mixed table with personal columns.
+    duration_tariff = (
+        words in ({"rate", "card"}, {"price", "card"})
+        and not order_keys
+        and names & {"model_id", "service_id", "offering_code", "vehicle_model_id"}
+        and names & {"plan_label", "plan_name", "rate_name"}
+        and names & {"duration_minutes", "period_minutes", "duration_hours"}
+        and any(
+            re.fullmatch(
+                r"(?:effective_|base_)?(?:fee|rate|price)(?:_inr|_usd|_eur|_cents|_paise)?",
+                label(c.name),
+            )
+            and c.numeric
+            for c in table.columns
+        )
+        and all(
+            re.fullmatch(
+                r"(?:model|vehicle_model|offering|service|plan|rate|tariff)_(?:id|code|label|name)"
+                r"|(?:period|duration)_(?:minutes|hours)"
+                r"|(?:(?:effective_|base_)?(?:fee|rate|price)|discount)(?:_inr|_usd|_eur|_cents|_paise)?"
+                r"|currency(?:_code)?|is_(?:public|active|offered|listed|available)|id",
+                k,
+            )
+            for k in names
+        )
+    )
+    if duration_tariff:
+        excluded.add("card")
     if (
         public_calendar
         or is_class_session
@@ -583,6 +612,8 @@ def _family(table: Relation) -> str:
         or parts(label(table.schema)) & {"private", "internal", "auth", "audit"}
     ):
         return "hidden"
+    if duration_tariff:
+        return "tariff"
     if public_calendar:
         return "calendar"
     if (

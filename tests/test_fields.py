@@ -247,3 +247,32 @@ def test_an_individual_receipt_is_never_a_public_offer(name, key):
             shape = describe(Relation(80, "public", name, "r", cols, pk, (), False))
             assert shape.kind in {"hidden", "order", "other", "event", "line"}
             assert not {"email", "customer_name"} & shape.fields.keys()
+
+
+@pytest.mark.parametrize(
+    "name,extra",
+    [
+        ("rate_cards", ""),
+        ("price_card", ""),
+        ("credit_cards", ""),
+        ("card", ""),
+        ("rate_cards", "card_number"),
+        ("rate_cards", "holder_name"),
+        ("rate_cards", "transaction_id"),
+        ("rate_cards", "staff_note"),
+        ("customer_rate_cards", ""),
+        ("rate_cards", "account_id"),
+        ("rate_cards", "pan"),
+    ],
+)
+def test_card_table_requires_an_unmixed_duration_tariff(name, extra):
+    cols = [
+        Column(n, i, "text", "text", True)
+        for i, n in enumerate(("rate_id model_id plan_label duration_minutes " + extra).split(), 1)
+    ]
+    cols.append(Column("effective_fee", len(cols) + 1, "numeric", "numeric", True))
+    shape = describe(Relation(70, "public", name, "r", tuple(cols), ("rate_id",), (), False))
+    if not extra and name in {"rate_cards", "price_card"}:
+        assert shape.kind == "tariff" and shape.fields["effective_fee"].numeric
+    else:
+        assert shape.kind == "hidden" and not shape.fields
