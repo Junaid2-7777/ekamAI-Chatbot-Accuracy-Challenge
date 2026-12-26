@@ -142,7 +142,7 @@ def _features(search):
         if shape.kind != "site":
             continue
         for k, col in shape.fields.items():
-            if col.kind != "bool" or k in shape.candidates("enabled", "disabled"):
+            if col.kind != "bool" or k == "is_open" or k in shape.candidates("enabled", "disabled"):
                 continue
             info = attributes._phrases(k)
             if not info:
@@ -173,7 +173,7 @@ def _features(search):
             if shape.kind != "site":
                 continue
             for k, col in shape.fields.items():
-                if col.kind != "bool" or k in shape.candidates("enabled", "disabled"):
+                if col.kind != "bool" or k == "is_open" or k in shape.candidates("enabled", "disabled"):
                     continue
                 if (info := attributes._phrases(k)) and info[0] == key:
                     ask.setdefault((key, negative), set()).add(k)
@@ -458,6 +458,26 @@ def location(search: Search):
     if miss := _unknown_city(search, extra):
         return miss
     specific = bool(search.hits.keys() & {"place", "city"} and len(places) == 1)
+    if (
+        req.has("open|closed")
+        and not metric
+        and not req.has(
+            r"when|time|hour|today|tomorrow|yesterday|weekday|weekend|on|before|after|opening|closing|monday|tuesday|wednesday|thursday|friday|saturday|sunday|will|was|next"
+        )
+        and all(r.has("is_open") for r in places)
+        and not any(name != "open" for name, _ in asks)
+    ):
+        require(all(isinstance(r.pick("is_open"), bool) for r in places))
+        if specific:
+            site = one(places)
+            state = "open" if site.pick("is_open") else "closed"
+            return reply(f"{site_label(site)} is marked {state}")
+        wanted = not req.has("closed|not open")
+        names = sorted(site_label(r) for r in places if r.pick("is_open") is wanted)
+        state = "open" if wanted else "closed"
+        if not names:
+            return reply(f"None of those locations is marked {state}")
+        return reply("Locations marked " + state + " include " + ", ".join(names))
     search.frame = search.frame.edit(
         site_check=1 if specific and "place" in search.hits and deliberate else None
     )

@@ -23,6 +23,7 @@ _LOCATION_PRICES = (
     "outlet_price",
     "effective_price",
     "local_price",
+    "shelf_price",
     "current_price",
     "sale_price",
     "selling_price",
@@ -99,6 +100,33 @@ def _quantity(r):
     return int(balance(r).free)
 
 
+def catalog_discount(o):
+    row = o.for_role("price") or o.for_role("original")
+    if not row or row.field("price", "original") not in {
+        "list_price",
+        "list_price_inr",
+        "list_price_rs",
+        "nominal_price",
+        "mrp",
+        "mrp_inr",
+        "listed_price",
+    }:
+        return None
+    fields = row.fields.keys() & {
+        "discount_pct",
+        "discount_percentage",
+        "discount_percent",
+        "percent_off",
+        "sale_discount_pct",
+    }
+    if not fields:
+        return None
+    require(all(row.fields[k] in {None, "all", "any", "*"} for k in _SCOPE & row.fields.keys()))
+    percent = number(row.fields[one(fields)])
+    require(0 <= percent <= 100)
+    return percent
+
+
 def caption(o: Offer):
     parts = []
     for r in reversed(o.rows):
@@ -149,12 +177,22 @@ class Cell:
         if inventory or where:
             n = self.count()
             title += f" has {qty(n)} in stock" if n else " is out of stock (0 units)"
+            title += balance(self.stock).detail()
         if not where or count > 1:
             base = self.product.price()
             amount = money(self.unit, self.currency)
             line = title + (" at " if inventory else " costs ") + amount
+            if self.stock and self.stock.has("shelf_price") and self.stock.get("stock") is not None:
+                require(self.stock.pick("shelf_price") is not None)
+                line += " (shelf price)"
             if show_base and self.place and base != self.unit:
                 line += f" (base {money(base, self.currency)})"
+            if self.place is None and (percent := catalog_discount(self.product)) is not None:
+                line = title + f" lists at {money(base, self.currency)}"
+                if percent and self.unit != base:
+                    line += f". With the {qty(percent)}% catalog discount, that is {amount}"
+                elif not percent:
+                    line += " (no catalog discount)"
             if count > 1:
                 line += f" each. {qty(count)} × {amount} = {money(self.unit * count, self.currency)}"
             parts.append(line)
@@ -173,11 +211,18 @@ class PriceBook:
             parents = [data.shapes[e.parent].kind for e in data.edges if e.child == s.oid]
             require(parents.count("site") == parents.count("offer") == 1)
 
-    def base(self, o):
-        return Cell(o, None, None, o.price(), o.currency(self.data))
+    def base(self, o, *, listed=False):
+        amount = o.price()
+        if not listed and (percent := catalog_discount(o)):
+            amount = amount * (100 - percent) / 100
+        return Cell(o, None, None, amount, o.currency(self.data))
 
     def cells(self, o, sites=(), *, price=True, complete=True):
-        active = {s for s in (sites or self.data.rows("site")) if s.active()}
+        active = {
+            s
+            for s in (sites or self.data.rows("site"))
+            if s.active() and (not s.has("is_open") or s.pick("is_open") is True)
+        }
         require(active)
         inventory = {}
         for row in linked(self.data, o, "stock"):
@@ -194,7 +239,7 @@ class PriceBook:
                     require(location not in values)
                     values[location] = _price(self.data, row)
         scope = inventory.keys() if self.stock else (sites or values.keys())
-        base = self.base(o)
+        base = self.base(o, listed=True)
         cells = []
         for site in scope:
             if site not in active:

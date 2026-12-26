@@ -320,6 +320,12 @@ def describes(offer: Offer, clause: str) -> bool:
 def warranty_list(search: Search):
     offers = search.select()
     require(offers)
+    if all(not o.for_role("warranty") for o in offers):
+        context = tuple(r for o in offers for r in o.rows)
+        clauses = rules(search.db, "warranty", context=context)
+        matched = {clause for clause in clauses if any(describes(o, clause) for o in offers)}
+        require(all(any(describes(o, clause) for clause in matched) for o in offers))
+        return reply(" ".join(sorted(matched)))
     terms = {}
     for offer in offers:
         name = " ".join(offer.names())

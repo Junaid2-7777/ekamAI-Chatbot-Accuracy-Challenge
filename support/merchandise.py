@@ -1,6 +1,7 @@
 """Match a public product before pricing a specific store or ranking its inventory."""
 
 import re
+from dataclasses import replace
 
 from support import dated_slots, faq, packs, policy, pricebook, relevance
 from support.dialogue import Frame
@@ -62,6 +63,10 @@ def _register(data, offers, sites, measured):
     ix.exclude_place_fragments(fields)
     for i, o in enumerate(offers):
         for r in o.rows:
+            name = str(r.get("name") or "")
+            if m := re.fullmatch(r"(case|cover|charger|adapter|stand|cable|strap) for (.+)", name, re.I):
+                for suffix in ("ka", "ki", "ke"):
+                    ix.add(i, "subject", f"{m[2]} {suffix} {m[1]}", exact=True)
             for k in _NAMES:
                 if isinstance(v := r.pick(k), str):
                     ix.add(i, "subject", v)
@@ -176,7 +181,8 @@ def _compare_shipping(data, c, n):
         if faq.allowed(r)
         and policy.current_rule(data, r)
         and re.fullmatch(
-            r"orders? (?:of )?(?:at least|above|over|more than) (?:inr |rs\.? |₹)?[\d,]+(?:\.\d+)?(?: inr| rupees?)? (?:qualify|qualifies|are eligible) for free (?:delivery|shipping)\.?",
+            r"orders? (?:(?:of )?(?:at least|above|over|more than) (?:inr |rs\.? |₹)?[\d,]+(?:\.\d+)?(?: inr| rupees?)? (?:qualify|qualifies|are eligible) for free (?:delivery|shipping)"
+            r"|with a payable total of (?:inr |rs\.? |₹)?[\d,]+(?:\.\d+)? or more ship free(?:[;,] below that a flat (?:inr |rs\.? |₹)?[\d,]+(?:\.\d+)? delivery charge applies)?)\.?",
             str(r.get("body")),
             re.I,
         )
@@ -216,7 +222,7 @@ def _filters(req, frame, hits, offers):
     if req.operation in {"minimum", "maximum"}:
         frame = frame.edit(rank=req.operation)
     if req.has(
-        "available|in stock|stock|have it|has it|left|where|remain|find|aisle|shelf|inventory|copies remaining|anywhere"
+        "available|in stock|stock|have it|has it|left|where|remain|find|aisle|shelf(?! price)|inventory|copies remaining|anywhere|ready"
     ):
         frame = frame.edit(stock=1)
     if req.has("free delivery|free shipping"):
@@ -230,6 +236,10 @@ def quote(data, req):
     local = pricebook.has_local_rates(data)
     if not (calendar or measured or local):
         return None
+    if req.has("before (?:any )?(?:other |extra )?(?:charges|fees)") and req.has("pay|price|cost|total"):
+        q = re.sub(r"\bbefore (?:any )?(?:other |extra )?(?:charges|fees)\b", "", req.q)
+        q = " ".join(q.split())
+        req = replace(req, q=q, parts=tuple(q.split()))
     offers = offerings(data)
     sites = data.rows("site")
     ix = _register(data, offers, sites, measured)
@@ -239,6 +249,24 @@ def quote(data, req):
     if not _identity(new) and not previous.get("priced"):
         if spec.get("pack_size") or spec.get("container"):
             require(False)
+        return None
+    if req.operation == "warranty" and previous.get("priced"):
+        hits, frame = ix.search(req, previous)
+        search = Search(data, req, offers, sites, hits, frame, None, 1)
+        return policy.warranty_list(search), frame
+    if not calendar and req.operation not in {
+        "",
+        "list",
+        "price",
+        "total",
+        "stock",
+        "minimum",
+        "maximum",
+        "discount",
+        "delivery_fee",
+        "shelf",
+        "return",
+    }:
         return None
     if calendar:
         hits, frame = ix.search(req, previous)
@@ -273,7 +301,11 @@ def quote(data, req):
                 del hits[k]
                 frame = frame.edit(**{"match_" + k: None})
     search = Search(data, req, offers, sites, hits, frame, None, 1)
-    extra = (_EXTRA | packs.UNIT_WORDS | {"returnable", "care"}) if measured else _EXTRA
+    extra = (_EXTRA | packs.UNIT_WORDS | {"returnable", "care"}) if measured else set(_EXTRA)
+    if req.has("some stock|stock available"):
+        extra.update({"some", "color", "colour"})
+    if req.has("ready") and req.has("how many|kitna"):
+        extra.add("ready")
     relevance.check(search, extra)
     require(not list(relevance.leftover(search, extra)))
     # Every identifier, including an unrecognized model suffix, must have evidence.
@@ -296,7 +328,7 @@ def quote(data, req):
     n = int(frame.get("units", 1))
     require(0 < n <= 100000)
     where = req.has(
-        "where|find|locate|aisle|shelf|which (?:stores?|shops?|locations?|branches)|kis (?:dukan|store|shop)"
+        "where|find|locate|aisle|shelf(?! price)|which (?:stores?|shops?|locations?|branches)|kis (?:dukan|store|shop)"
     ) or (previous.operation == "where" and not req.operation)
     active = req.has("is (?:it|this|that) active|is it still active")
     if where:
@@ -341,7 +373,9 @@ def quote(data, req):
                 require(False)
             cells.extend(block)
         else:
-            cells.append(book.base(o))
+            cells.append(
+                book.base(o, listed=req.has("list price|listed price|before discount|mrp|base price"))
+            )
     require(cells)
     unit = one({c.currency for c in cells})
     currency_check(req, unit)
@@ -350,7 +384,7 @@ def quote(data, req):
         if not cells:
             return reply("No listed option meets that price limit"), frame
     if inventory:
-        if listing:
+        if listing and (len(cells) > 1 or where):
             stocked = [c for c in cells if c.count() > 0]
             if not stocked:
                 require(all(c.count() == 0 for c in cells))
@@ -409,7 +443,11 @@ def quote(data, req):
                 if other.unit != c.unit
             ]
             if branches:
-                line += " at the base price. Local prices include " + ", ".join(sorted(branches))
+                line += (
+                    ". Local prices include "
+                    if pricebook.catalog_discount(c.product) is not None
+                    else " at the base price. Local prices include "
+                ) + ", ".join(sorted(branches))
         if n != old_n and req.has("be more|how much more|extra|less") and previous.get("priced"):
             delta = (n - old_n) * c.unit
             if delta:
