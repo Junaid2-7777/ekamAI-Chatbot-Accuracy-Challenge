@@ -38,6 +38,7 @@ from support import (
     relevance,
     rental_stock,
     retail,
+    screenings,
     service_rates,
     settlements,
     showings,
@@ -135,6 +136,7 @@ async def answer(conn, cat, req: Request) -> tuple[Reply, Frame]:
             or bulk.supported(data)
             or aftercare.line_request(data, req)
             or menu.supported(data)
+            or screenings.supported(data)
             or rental_stock.supported(data)
             or settlements.work(data, req)
             or (service_rates.supports(data) and req.has("itemi[zs]ed|breakdown"))
@@ -158,6 +160,10 @@ async def answer(conn, cat, req: Request) -> tuple[Reply, Frame]:
         and not req.has(r"polic\w*|rules?|conditions?|if i|can i|usually|general|what happens.*if")
     ):
         raise Missing()
+    if screenings.supported(data):
+        await data.public(conn)
+        if schedule := screenings.resolve(data, req):
+            return schedule
     if rental_stock.supported(data):
         await data.public(conn, stock=True)
         if option := rental_stock.answer(data, req):
