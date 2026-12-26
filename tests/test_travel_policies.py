@@ -60,6 +60,35 @@ def test_verified_refund_intervals(pg, client):
     d.ask(
         "What refund if I cancel my confirmed train ticket 6 hours before departure?", "no refund", "0%"
     )
+    d.ask(
+        "Agar main departure se 13 ghante pehle confirmed ticket cancel karun toh kitna refund milega?",
+        "55%",
+        "1250",
+        avoid=["85%", "75%"],
+    )
+    d.ask(
+        "अगर मैं ४००० रुपये वाली ticket departure से १७ घंटे पहले cancel करूँ, कितना refund मिलेगा?",
+        "85%",
+        "3100",
+        "4000",
+        avoid=["3400", "55%"],
+    )
+    d.ask(
+        "16 hours se zyada pehle ticket cancel karun toh refund?",
+        "85%",
+        "3100",
+        avoid=["55%"],
+    )
+    d.ask(
+        "Departure se do ghante pehle cancel karun toh refund?",
+        "0%",
+        avoid=["85%", "55%"],
+    )
+    d.deny("Departure se 16 ghante se kam pehle cancel karun toh kitna refund?")
+    d.deny("Departure se 16 ghante ya zyada pehle cancel karun toh refund?")
+    d.deny("Departure se 17 ghante baad cancel karun toh kitna refund?")
+    d.deny("Arrival se 17 ghante pehle cancel karun toh kitna refund?")
+    d.deny("If I cancel a flight 6 hours or 24 hours before departure what refund?")
     d.deny("What refund if I cancel a ticket at least 16 hours before departure?")
     d.deny("What refund if I cancel a ticket 8 hours before departure?")
     d.deny("What refund if I cancel an unconfirmed ticket 26 hours before departure?")

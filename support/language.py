@@ -9,6 +9,7 @@ import regex
 
 from support.dialogue import Frame
 from support.evidence import number, require
+from support.phrases import policy_words
 from support.vocabulary import EQUIVALENTS
 
 _TOKEN = regex.compile(
@@ -316,7 +317,7 @@ class Request:
 
 
 def parse(raw: str, prior: Frame) -> Request:
-    parts = tokens(raw, language=True)
+    parts = policy_words(tokens(raw, language=True), _NUM_WORDS)
     require(0 < len(parts) <= 180)
     q = " ".join(parts)
     codes = tuple(dict.fromkeys(_CODES.findall(digits(raw))))

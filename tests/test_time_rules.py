@@ -41,6 +41,8 @@ def test_eligibility_uses_whole_pair_with_one_anchor(pg, client):
         "not refundable",
         avoid=["receive a full refund"],
     )
+    d.ask("Visit se do din pehle cancel karun, toh refund milega?", "Yes", "48 hours")
+    d.deny("Pickup se do din pehle cancel karun toh refund milega?")
     d.ask(
         "If I cancel 36 hours before the visit, can I get a refund?",
         "no",

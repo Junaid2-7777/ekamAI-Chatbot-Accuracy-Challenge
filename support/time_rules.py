@@ -101,6 +101,9 @@ def refund(req, winners):
             not req.has(k) or k in anchor
             for k in (
                 "departure",
+                "arrival",
+                "pickup",
+                "boarding",
                 "check in",
                 "appointment",
                 "visit",

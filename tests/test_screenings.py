@@ -120,6 +120,18 @@ def test_group_discount_only_on_base(pg, client):
         "does not apply",
     )
     d.ask(
+        "अगर मैं show से १० घंटे पहले ticket cancel करूँ, तो क्या पूरा refund मिल सकता है?",
+        "25% credit only",
+        "does not apply",
+    )
+    d.ask(
+        "Agar 14 hours pehle show se cancel karun, toh poora refund?",
+        "12 hours",
+        "full refund window still applies",
+        avoid=["25%"],
+    )
+    d.deny("Agar show se 10 hour se zyada pehle ticket cancel karun toh full refund?")
+    d.ask(
         "Can I get a full refund if I cancel my ticket 14 hours before the show?",
         "12 hours",
         "full refund window still applies",

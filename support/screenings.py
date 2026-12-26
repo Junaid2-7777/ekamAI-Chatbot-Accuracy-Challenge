@@ -139,7 +139,7 @@ def _cancellation(data, req):
         span is not None
         and span >= 0
         and not req.has(
-            "less|more|almost|just over|after|already|pending|was|weekend|special|late by|promo|instead"
+            "less|more|almost|under|over|at least|at most|within|after|already|pending|was|weekend|special|late by|promo|instead"
         )
     )
     rules = policy.rules(data, "cancel")

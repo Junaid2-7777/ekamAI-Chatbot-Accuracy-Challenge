@@ -111,6 +111,12 @@ def test_conditional_policy_and_overnight_event(pg, client):
         "21%",
     )
     d.ask(
+        "Agar main Lake Pavilion booking event se 17 din pehle cancel karun aur same date ke liye hall dobara rent ho toh kitni penalty lagegi?",
+        "27 percent",
+        "21%",
+        "6 percentage points",
+    )
+    d.ask(
         "If I cancel my Mango Terrace booking 17 days before the event, what penalty applies?",
         "27 percent",
         avoid=("21%", "6 percentage"),

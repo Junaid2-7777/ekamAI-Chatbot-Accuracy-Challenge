@@ -153,6 +153,11 @@ hue हुए हुये
 hone होने
 the थे
 kharida खरीदा खरीदी खरीदे
+khol खोल
+liya लिया
+diya दिया
+poora पूरा पूरी
+khatam खत्म ख़त्म
 khoya खोया
 kho खो
 pahunchega पहुंचेगा पहुँचेगा
@@ -214,6 +219,10 @@ EQUIVALENTS.update(
         "pahuchega": "pahunchega",
         "pohochega": "pahunchega",
         "pohnchega": "pahunchega",
+        "khatm": "khatam",
+        "khtm": "khatam",
+        "pehleh": "pehle",
+        "phele": "pehle",
         "kyon": "kyun",
         "kyaa": "kya",
         "kyaah": "kya",

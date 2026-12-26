@@ -102,6 +102,18 @@ def test_structured_exceptions_and_cutoffs_are_not_lost(pg, client):
         "festival",
         avoid=["65%"],
     )
+    d.ask(
+        "Main 760 rs wali booking 36 ghante se zyada pehle cancel karun toh kitna refund milega?",
+        "100%",
+        "760",
+        "festival",
+    )
+    d.ask(
+        "AC mein departure se 28 ghante pehle cancel karun toh kya refund milega?",
+        "65%",
+        "AC",
+        avoid=["100%"],
+    )
     d.deny("If I cancel at least 36 hours before my trip, how much refund do I get?")
     d.deny("If I cancel less than 20 hours before, how much is refunded?")
     d.deny("Please cancel and process my refund")

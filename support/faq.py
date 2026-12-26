@@ -170,7 +170,7 @@ class Clause:
 def _threshold(req: Request, clause: str):
     # For an explicit relative cutoff only. Don't infer a booking's eligibility,
     # invent clock times or drop an independent condition on the ticket.
-    if not req.has(r"if i|can i|do i|am i|will i|would i|would it"):
+    if not req.has(r"if i|can i|do i|am i|will i|would i|would it|agar|karun|karu|karne"):
         return ""
     hours = re.search(r"\b(\d+(?:\.\d+)?|\w+) (hour|day|min) (?:before|prior|ahead)\b", req.q)
     if not hours or req.has("after|business|working"):
@@ -481,7 +481,14 @@ def _quoted_refund(data, req, r):
         r"\b(?:cost|paid|fare|price|amount) (?:of |was |is )?(?:rs |inr )(\d[\d,]*(?:\.\d+)?)\b|\b(?:cost|paid|fare|price|amount) (?:of |was |is )?(\d[\d,]*(?:\.\d+)?) (?:rs|inr)\b",
         req.q,
     )
+    if not paid:
+        paid = re.search(
+            r"\b(\d[\d,]*(?:\.\d+)?) (?:rs|inr) (?:wali|wala|ki|ka) (?:booking|tickets?|fare)\b"
+            r"|\b(?:booking|ticket|fare) (?:ki|ka) (?:price |cost )?(\d[\d,]*(?:\.\d+)?) (?:rs|inr)\b",
+            req.q,
+        )
     if paid:
+        require(len(re.findall(r"\b(?:rs|inr)\b", req.q)) == 1)
         value = as_number(paid[1] or paid[2])
         require(value is not None and unit in {None, "INR"})
         result = value * pct / 100
@@ -523,15 +530,32 @@ def _brackets(data, req):
         r"\b(?:(more than|less than|at least|at most|over|under|exactly) )?(\d+(?:\.\d+)?|\w+) (hour|day|min) (?:before|prior|ahead)\b",
         req.q,
     )
-    if not m or not req.has("if|cancel|cancelling|request|before"):
+    if not m:
+        # Do not turn an unrecognized time into an unqualified policy.
+        # "6 hours after" is not the innermost pre-departure band.
+        require(
+            not (
+                req.has("hour|day|min")
+                and req.has("cancel|canceled|cancelled|before|pehle|after|baad|later|within")
+            )
+        )
+        return None
+    if not req.has("if|cancel|cancelling|request|before"):
         return None
     amount = as_number(m[2])
     require(amount is not None)
     require(
         not req.has(
-            "up to|within|no more than|no less than|at or|roughly|approximately|about|or more|or less"
+            "up to|within|no more than|no less than|at or|roughly|approximately|about|or more|or less|later|after|baad|pehle|pahle|except|nahi|between|lagbhag|around|at the latest|at the earliest"
         )
     )
+    require(len(re.findall(r"\b(?:hour|day|min)\b", req.q)) == 1)
+    if any(r.has("hours_before_departure") for r in rows):
+        require(
+            not req.has(
+                "arrival|delivery|boarding|check in|pickup|event|class|dispatch|show|session|appointment"
+            )
+        )
     hours = amount * {"day": 24, "hour": 1, "min": 1}[m[3]]
     if m[3] == "min":
         hours /= 60
@@ -901,6 +925,21 @@ def candidate(data: Data, req: Request):
         if shipping_scope:
             raise Missing()
         return None
+    if req.has("miss|missed") and req.has("show|screening|showtime|movie") and req.has("refund"):
+        # Missing a performance and a cancellation by the venue have
+        # opposite implications. Do not decide by word overlap alone.
+        applicable = [
+            c
+            for c in matches
+            if re.search(
+                r"\b(?:miss(?:ed)?|no[ -]show|already (?:started|over|ended)|after (?:the )?show (?:has )?start\w*)\b",
+                str(c.row.get("body") or ""),
+                re.I,
+            )
+            and "refund" in c.body | c.heading
+        ]
+        require(applicable and not req.has("cancelled|canceled|because|operator"))
+        return reply(one(applicable).render(req))
     if {"cancel", "refund"} <= keys and req.has("before|ahead|pehle|pahle|prior"):
         paired = [m for m in matches if {"refund", "cancel"} <= (m.heading | m.body)]
         if result := time_rules.refund(req, paired):
