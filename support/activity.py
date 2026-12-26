@@ -267,6 +267,8 @@ def _public_ancestors(data, record):
 
 def site_requested(req):
     return req.has(
+        r"was (?:that|my|the|this) (?:order|purchase|booking) from|se aa (?:raha|rahi|rha|rhi) hai"
+    ) or req.has(
         r"(?:which|what|kis|kaun ?se|kaunsi|kaun si|kon se) (?:branch|location|outlet|store|shop|hub|station|site|center|centre|counter|dukan|dukaan)"
     )
 
@@ -580,6 +582,15 @@ async def report(conn, purchase):
     elif roles:
         require(len(roles) <= 3)
         facts.extend(ledger.describe(data, header, events, req, k) for k in roles)
+    if (
+        roles
+        and req.has("freight|shipping (?:fee|charge|cost)")
+        and not req.has("include|including|minus|before|after|without|plus")
+    ):
+        require(header.field("freight"))
+        facts.append(
+            f"The shipping fee is {money(header.amount('freight'), data.currency(header, role='freight'))}"
+        )
     if len(roles) == 1:
         purchase.frame = frame.edit(measure=roles[0])
     elif req.operation or linked:

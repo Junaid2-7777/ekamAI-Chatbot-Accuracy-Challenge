@@ -26,6 +26,7 @@ from support import (
     menu,
     merchandise,
     options,
+    order_items,
     outlets,
     packs,
     policy,
@@ -62,6 +63,8 @@ from support.stock import availability, shop_offers, stock_required
 async def answer(conn, cat, req: Request) -> tuple[Reply, Frame]:
     data = Data(cat)
     refs = references(req)
+    if not refs and order_items.historical(req):
+        raise Missing()
     # A closure or a refund clause cannot establish a future operating date.
     if not refs and (
         (
@@ -125,6 +128,7 @@ async def answer(conn, cat, req: Request) -> tuple[Reply, Frame]:
             offers=extras.comparing(req)
             or len(req.codes) > 1
             or activity.needs_catalog(req)
+            or order_items.requested(req)
             or promotions.requested(req)
             or req.has("batch|course|class|plan")
             or bulk.supported(data)

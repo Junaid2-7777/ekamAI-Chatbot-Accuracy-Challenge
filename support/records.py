@@ -14,6 +14,7 @@ from support import (
     instalments,
     ledger,
     menu,
+    order_items,
     policy,
     promotions,
     receipt,
@@ -180,6 +181,8 @@ def references(req: Request) -> tuple[str, ...]:
         and not req.has(r"polic\w*|terms?|rules?|generally|in general|different|another|new order")
         and (
             req.short
+            or order_items.requested(req)
+            or activity.site_requested(req)
             or (req.has("agar|what if|if i") and req.has("sheets?|copies|units?"))
             or req.has("install?ments?|emis?|outstanding|balance|baaki|baki|pending (?:payment|amount)")
             or req.operation in _RECORDOPS
@@ -309,6 +312,10 @@ class Purchase:
         # "Which items were on the cancelled order" does not request a cancellation.
         if receipt.contents_requested(req):
             req = replace(req, operation="contents")
+        elif req.has("still on the way|in transit|on its way|kab deliver hua|kab deliver hui"):
+            req = replace(req, operation="status")
+        elif req.has("shipping kitna|delivery fee kitna|shipping kitni"):
+            req = replace(req, operation="delivery_fee")
         elif (
             req.operation == "contents"
             and req.has("pick ?up|pickup")
@@ -377,6 +384,13 @@ class Purchase:
         promised = header.get("promised")
         shipped = header.get("shipped")
         lower = state.casefold()
+        if (
+            delivered
+            and lower in {"shipped", "in transit", "in_transit"}
+            and header.field("delivered") == "delivery_timestamp"
+        ):
+            # A generic timestamp can be an estimate for a parcel still in transit.
+            delivered = None
         if delivered:
             require(
                 lower not in {"pending", "processing", "placed", "cancelled", "unshipped", "shipped"}
@@ -508,70 +522,18 @@ class Purchase:
         return reply(s)
 
     def contents(self):
-        parts = []
-        units = set()
-        subtotal = number(0)
-        for line in self.lines():
-            if line.pick("item_name", "product_name", "service_name"):
-                description = text(line.pick("item_name", "product_name", "service_name"))
+        result = order_items.contents(self)
+        if self.req.has(r"when .*deliver\w*|when .*arriv\w*|delivery date|kab deliver"):
+            if done := self.header.get("delivered"):
+                result += " Delivered on " + _render_date(self.data, done) + "."
             else:
-                offer = self.line_offer(line)
-                if menu.item(offer.rows[0]):
-                    description = menu.label(offer.rows[0])
-                elif offer.pick("full_name") or offer.rows[0].has(
-                    "roast_level", "roast_type", "grind_type", "grind_size", "bean_type"
-                ):
-                    from support.retail import describe
-
-                    description = describe(offer.rows[0])
-                else:
-                    description = text(offer.pick("full_title") or offer.describe())
-            count = number(line.get("quantity"))
-            require(count > 0)
-            recorded_unit = ledger.amount(self.data, line, "unit")
-            if recorded_unit or line.has("price_paid", "historic_price"):
-                if recorded_unit:
-                    amount = recorded_unit.value
-                    currency = recorded_unit.currency or self.data.currency(line, self.header)
-                else:
-                    amount = number(line.pick("price_paid", "historic_price"))
-                    currency = self.data.currency(line, self.header)
-                require(amount >= 0)
-                units.add(currency)
-                phrase = f"{qty(count)} × {description} at {money(amount, currency)} each"
-                extended = count * amount
-                if recorded := ledger.amount(self.data, line, "line"):
-                    require(currency == recorded.currency)
-                    phrase += f" (line total {recorded})"
-                    if extended != recorded.value:
-                        phrase += f", which differs from {money(extended, currency)} by multiplication"
-                    extended = recorded.value
-                parts.append(phrase)
-                subtotal += extended
-            else:
-                require(not self.req.has("price|total|how much|paid|cost"))
-                entry = f"{qty(count)} × {description}"
-                if line.pick("final_price") is not None:
-                    # This label alone tells us neither a unit price nor an extended amount.
-                    final = number(line.pick("final_price"))
-                    require(final >= 0)
-                    entry += (
-                        f" (recorded final price {money(final, self.data.currency(line, self.header))})"
+                require(
+                    all(
+                        r.has("fulfilled_on", "fulfilled_at", "fulfilment_date", "fulfillment_date")
+                        for r in self.lines()
                     )
-                parts.append(entry)
-        require(parts and len(units) <= 1)
-        result = f"{self.title} includes " + ", ".join(sorted(parts)) + "."
-        if self.header.field("total") and self.header.get("total") is not None:
-            total = self.header.amount("total")
-            unit = self.data.currency(self.header, role="total")
-            require(not units or unit in units)
-            result += f" The recorded total is {money(total, unit)}."
-        elif self.req.has(r"total|subtotal"):
-            result += f" The item subtotal is {money(subtotal, one(units))}."
-        if self.header.has("subtotal", "sub_total") and units:
-            recorded = number(self.header.pick("subtotal", "sub_total"))
-            if subtotal != recorded:
-                result += f" Lines sum to {money(subtotal, one(units))}, which differs from the recorded subtotal of {money(recorded, one(units))}."
+                )
+                result += " Those are fulfilment records. A separate delivery date is unavailable."
         if self.req.has(r"pick ?up|picked up|collection|collected"):
             times = activity.times(self.data, self.header, [], self.req)
             require(times)
@@ -603,7 +565,11 @@ class Purchase:
             return result
         if result := await aftercare.tickets(conn, self):
             return result
-        if result := await aftercare.line_fact(conn, self):
+        before_discount = op == "contents" and self.req.has(r"before (?:the |any )?discounts?")
+        if not before_discount:
+            if result := await aftercare.line_fact(conn, self):
+                return result
+        if result := await order_items.follow_up(conn, self):
             return result
         if result := await self.referenced_lines(conn):
             return result
@@ -733,7 +699,7 @@ class Purchase:
                     "seat|kit|details|outage|inspection|credits|deposit|refund|damage|quoted|trip|when|which|where was|what did|time|reason|charged|bill|fee|invoice|pickup|payment|amount|discount|planned|how much|was used|which|what about|procedure|value|price|unit|door|cost|pay|collect|warranty|distance|eligible|approved|kwh|kilometre|wear|rate|type|age|number of|duration|hours spent|can i|how many|can you change|allowed"
                 )
                 or self.req.has(
-                    "delivered|delivery date|on time|arrive|late|early|dispatched|shipped|status of (?:my |the )?bill|booking status|invoice status"
+                    "delivered|kab deliver|delivery date|on time|arrive|late|early|dispatched|shipped|status of (?:my |the )?bill|booking status|invoice status"
                 )
             )
             return self.status()

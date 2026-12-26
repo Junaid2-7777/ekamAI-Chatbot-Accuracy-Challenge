@@ -79,7 +79,7 @@ ALIASES = {
     ),
     "quantity": (
         "quantity qty units count pieces copies pax guests passengers piece_count "
-        "units_ordered ordered_qty qty_ordered item_qty unit_count headcount party_size "
+        "units_ordered ordered_qty qty_ordered qty_value item_qty unit_count headcount party_size "
         "participants num_people pax_count amount_units"
     ),
     "stock": (
@@ -134,7 +134,7 @@ ALIASES = {
     ),
     "state": (
         "status state stage current_status order_state shipment_status current_state milestone "
-        "booking_status delivery_status order_status fulfillment_status job_status "
+        "booking_status delivery_status order_status fulfillment_status fulfilment_state fulfillment_state job_status "
         "current_stage payment_status ticket_status booking_state status_name last_status "
         "progress repair_status payment_state reservation_status enrolment_status enrollment_status return_status"
     ),
@@ -278,7 +278,7 @@ ALIASES = {
     "freight": (
         "freight_charge shipment_fee courier_fee delivery_fee shipping_fee delivery_charge "
         "postage postage_fee shipping_charge shipping_cost shipping_charges freight "
-        "delivery_cost transport_fee"
+        "delivery_cost transport_fee delivery_fee_charged shipping_fee_charged"
     ),
     "weight": "weight_kg weight_in_kg shipment_weight_kg kg weight_g grams weight_grams weight",
     "party": (

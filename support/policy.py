@@ -383,7 +383,7 @@ def cancellation(data: Data, record: Row):
     if state in {"cancelled", "canceled"}:
         return reply("This order is already cancelled.")
     require(not re.search(r"\b(?:except|unless|non.refundable|only if)\b", clause, re.I))
-    if re.search(r"free(?: of charge)? (?:until|before).*ship", clause, re.I):
+    if re.search(r"free(?: of charge)? (?:until|before).*(?:ship|dispatch)", clause, re.I):
         if state in {
             "processing",
             "placed",
@@ -399,7 +399,7 @@ def cancellation(data: Data, record: Row):
                 f"Yes. Your order is {text(state)} and has not shipped, so you can cancel free of charge."
             )
         if state in {"shipped", "dispatched", "in transit", "in_transit"}:
-            require("after shipping" in clause.casefold())
+            require(re.search(r"after (?:shipping|dispatch)", clause, re.I))
             return reply(f"The order has shipped. {clause}")
     raise Missing()
 

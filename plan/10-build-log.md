@@ -422,3 +422,9 @@ All 11 changes in the last row picked the shorter product name in the presence o
 - Distinguish gross on-hand units and explicitly reserved units from a net available quantity. Reject unknown or inconsistent holds. Apply budget and confirmed stock before ranking. For a sparse multi-option listing, report known quantities and missing coverage independently. An unobserved single cell or incomplete total still needs a referral.
 - Direct PostgreSQL probes passed 215/215, including duplicate inventory keys, impossible reservations and a change in the cheapest available product.
 - The public origin resumed all three owned conversations 28,815 seconds after the night registration without another connect. Worst chat was 7.552 seconds. These registrations survived a deployment change. Repeat the test on the selected release.
+
+## Scope and calculations on a receipt
+
+- An amount on a current product listing is never proof of the amount paid on a particular order. Read that order's lines, compare recorded quantities, rates, discounts and totals, and keep fulfilment dates distinct from completed deliveries. Re-query the selected lines when the customer changes the item or asks a follow-up. Without an order context, do not turn a historical price query into a new quote.
+- A named shop uses its own shelf price. Show a catalogue percentage separately when the source only lists the undiscounted amount. Apply that percentage before filtering and ranking catalogue prices, without taking another reduction from an effective rate. A store marked open cannot establish a future opening time.
+- Targeted HTTP runs passed 25/25 tests for store rates, location context and stock, then 48/48 for historical transactions, privacy, practice and synthetic language/development. The order probes included a changed line quantity, a changed current catalogue price, partial fulfilment, fees and mixed status and contents requests.

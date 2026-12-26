@@ -18,6 +18,8 @@ def contents_requested(req):
         r"|what (?:did|does) (?:the |my |this |that )?(?:order|purchase|booking|it)\b.*\b(?:contain|include|consist of|have)"
         r"|(?:show|list|give|tell)(?: me)? (?:the |my |all )?(?:contents|items|products) (?:of|in|on|for)"
         r"|(?:items?|products?) and quantities|kya kya (?:kharida|liya|mangwaya)"
+        r"|what (?:was bought|all did i (?:order|buy|get)|did i (?:order|buy|get))(?: and| on| in|$)"
+        r"|what (?:is|s) inside(?: it| my order|$)|what variant did i buy|what is inside it"
     )
 
 
