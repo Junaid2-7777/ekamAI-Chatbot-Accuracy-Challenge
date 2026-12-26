@@ -67,7 +67,7 @@ from support import (
     workshops,
 )
 from support.contracts import REFER, Reply
-from support.dialogue import EMPTY, Frame
+from support.dialogue import EMPTY, Frame, after_miss, unbound_follow_up
 from support.evidence import Missing
 from support.language import (
     Request,
@@ -86,6 +86,8 @@ from support.stock import availability, shop_offers, stock_required
 
 
 async def answer(conn, cat, req: Request) -> tuple[Reply, Frame]:
+    if unbound_follow_up(req):
+        raise Missing()
     data = Data(cat)
     if arithmetic_follow_up(req.raw):
         if req.prior.topic != "record":
@@ -522,8 +524,5 @@ async def respond(
         session.frame = None
         return REFER
     except Missing:
-        if session.frame and session.frame.topic == "record" and request:
-            # A failed lookup for a new reference cannot silently retain the old one.
-            if any(ref != session.frame.get("ref") for ref in references(request)):
-                session.frame = None
+        session.frame = after_miss(request, references(request)) if request else None
         return REFER
