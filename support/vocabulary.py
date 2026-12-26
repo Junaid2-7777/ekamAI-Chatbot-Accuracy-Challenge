@@ -74,6 +74,11 @@ kaise कैसे
 sa सा
 si सी
 koi कोई
+kuch कुछ
+sirf सिर्फ सिर्फ़ केवल
+hon हों
+isse इससे
+usse उससे
 kisi किसी
 us उस
 usi उसी

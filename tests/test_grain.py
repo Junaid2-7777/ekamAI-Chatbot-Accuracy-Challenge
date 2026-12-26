@@ -79,6 +79,9 @@ def test_a_branch_can_hold_a_copy_that_cannot_be_loaned(pg, client):
         avoid=["White Water"],
     )
     d.ask("Show me books from Auto genre with edition 1", "Brake Lights", avoid=["Small Cars"])
+    d.ask("Is it there in Agra?", "maintenance", "0 copies", same=True, avoid=["Small Cars"])
+    d.ask("Which branch stocks it?", "Lane Library", "maintenance", same=True, avoid=["Highland"])
+    d.ask("Do you have any copy of Sea Kayaks that can be borrowed?", "1 copy", avoid=["White Water"])
     d.change("update physical_copies set current_status='available' where isbn='IE2'")
     d.deny("Is any copy of Brake Lights available to borrow?")
     d.change("update physical_copies set is_damaged=false where isbn='IE2'")

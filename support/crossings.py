@@ -136,7 +136,9 @@ def _terminals(req, frame, ports):
     )
     parts = req.parts
     between = [
-        i for i, w in enumerate(parts) if w in {"from", "to", "se"} and (not i or parts[i - 1] != "up")
+        i
+        for i, w in enumerate(parts)
+        if w in {"from", "to", "se"} and (not i or parts[i - 1] not in {"up", "inme", "unme"})
     ]
     # Split on the second marker in "to X from Y" and "from X to Y".
     require(len(between) <= 2)
@@ -451,7 +453,9 @@ def resolve(data, req):
     for i, r in enumerate(data.rows("trip")):
         index.add(i, "service", r.pick(*_NUMBER), exact=True)
     frame = req.prior.switch("crossings")
-    if not req.short and not req.has("how about|what about|uske|then|same|there|also"):
+    if not req.short and not req.has(
+        "how about|what about|uske|uska|then|same|there|also|inme se|unme se"
+    ):
         frame = Frame("crossings")
     hits, frame = index.search(req, frame)
     ports, places, frame = _terminals(req, frame, data.rows("terminal"))

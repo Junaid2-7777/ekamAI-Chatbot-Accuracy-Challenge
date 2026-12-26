@@ -65,6 +65,7 @@ def test_menu_servings_and_narrowed_followups(pg, client):
         "Fruit",
         avoid=["family pack", "Roll"],
     )
+    d.ask("सिर्फ Panaji वाले?", "Cake", "Falooda", same=True, avoid=["Fruit"])
     d.ask("Only the ones at Panaji?", "Cake", "Falooda", same=True, avoid=["Fruit"])
     d.ask("Cheapest one?", "Falooda", "35", same=True, avoid=["Fruit", "Cake", "Roll"])
     d.ask("Do you have Potato Curry available right now?", "not listed")

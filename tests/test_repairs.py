@@ -55,6 +55,8 @@ def test_serviceable_models_are_not_parts_or_phone_numbers(pg, client):
     d.deny("Cloud Mobile C31 price?")
     d.ask("Can I get a repair for Micro Buds B4?", "not serviced")
     d.ask("Show me all smartphones under 13,000 that are serviced.", "C3", "11200", avoid=["C3s", "C5"])
+    d.ask("कुछ और cheaper है क्या?", "9650", "C3s", "not serviced", same=True)
+    d.ask("Isse kam price wala koi hai?", "9650", "C3s", "not serviced", same=True)
     d.ask("Is there any cheaper?", "9650", "C3s", "not serviced", same=True)
     d.ask("C5 ka price?", "16500", same=True, avoid=["1150"])
     for message in (

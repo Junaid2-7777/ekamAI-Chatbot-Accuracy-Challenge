@@ -44,6 +44,7 @@ def test_threshold_and_followup(pg, client):
         "12",
         avoid=["Art Card"],
     )
+    d.ask("In sab mein se sabse sasta kaunsa option hai?", "B&W", "3", same=True, avoid=["RGB", "CMYK"])
     d.ask("Inme se sabse sasta kaunsa hai?", "B&W", "3", same=True, avoid=["RGB", "CMYK"])
     d.ask("Uska bulk rate kya hai 90+ par?", "2", "90", same=True, avoid=["RGB", "CMYK"])
     d.ask("How much for 49 sheets on Art Card A3?", "18", "882")
@@ -94,6 +95,7 @@ def test_historical_price_and_proof_versions(pg, client):
         "18",
         "0",
     )
+    d.ask("अगर 50 sheets होते तो?", "13", "650", "50", same=True)
     d.ask("Agar 50 sheets hota toh?", "13", "650", "50", same=True)
     d.ask("Proof approve hua tha?", "approved", "version 2", "12:40", same=True)
     d.change("update pricing_matrices set bulk_rate=8 where matrix_id=1")

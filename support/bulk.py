@@ -291,7 +291,7 @@ async def report(conn, purchase):
     ):
         return None
     if not req.has(
-        "job|paper|print|sheets?|proof|approv\\w*|charg\\w*|was it|hota|rate|how much|finish\\w*|complet\\w*|on time|late|early|save|saving|status|total|what if"
+        "job|paper|print|sheets?|proof|approv\\w*|charg\\w*|was it|hota|hoti|hote|rate|how much|finish\\w*|complet\\w*|on time|late|early|save|saving|status|total|what if"
     ):
         return None
     require(
@@ -339,7 +339,7 @@ async def report(conn, purchase):
         return purchase.status()
     require(
         req.has(
-            r"paper|material|charg\w*|price|rate|bulk|cost|save|saving\w*|hota|base|how much|what if|if i|compare|total|kitna|amount"
+            r"paper|material|charg\w*|price|rate|bulk|cost|save|saving\w*|hota|hoti|hote|base|how much|what if|if i|compare|total|kitna|amount"
         )
     )
     rows = data.related(header, "offer")

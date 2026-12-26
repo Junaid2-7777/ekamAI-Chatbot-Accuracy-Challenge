@@ -16,7 +16,7 @@ _COST = re.compile(
     r"|(?:price|total|subtotal|amount|cost) (?:of|for) (?:the |my )?(.+?) (?:on (?:that|this) order|together|in total)"
 )
 _DELIVERY = re.compile(
-    r"(?:aur )?(.+?) (?:wala|wali|wale) (?:kab (?:tak )?(?:aayega|aayegi|milega|ayega)|deliver hua)"
+    r"(?:aur )?(.+?) (?:wala|wali|wale) (?:kab (?:tak )?(?:aayega|aayegi|milega|ayega|aa jayega|aa jayegi)|deliver hua)"
     r"|when (?:was|will) (?:the |my )?(.+?) (?:be delivered|delivered|arrive)"
 )
 _DISCOUNTS = (

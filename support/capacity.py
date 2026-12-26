@@ -105,7 +105,7 @@ def _copies(search):
     if (
         not where
         and search.frame.operation not in {"stock", "count", "total"}
-        and not req.has("borrow|available|copies left")
+        and not req.has("borrow|can be borrowed|available|copies left|is it there (?:in|at)")
     ):
         return None
     require(search.subjects or req.has("all|every|copies|books|titles"))
@@ -118,6 +118,7 @@ def _copies(search):
             "now",
             "borrow",
             "borrowing",
+            "borrowed",
             "library",
             "genre",
             "title",

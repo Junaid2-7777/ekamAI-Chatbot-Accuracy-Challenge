@@ -59,6 +59,7 @@ def test_scoped_historical_followups_and_deliveries(pg, client):
         same=True,
         avoid=["11 Mar"],
     )
+    d.ask("Red wala kab tak aa jayega?", "Poncho", "no fulfilment date", same=True)
     d.ask("Cancellation free hai kya abhi?", "shipped", "return policy", same=True)
     d.ask("What was the discount and freight on it?", "230", "60", same=True)
     d.change("UPDATE products set effective_price=1; UPDATE order_lines SET quantity=3 WHERE line_id=1")

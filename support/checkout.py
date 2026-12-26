@@ -420,7 +420,8 @@ def _cart(data, req):
     per, wording = _period(req) if has_fees and req.has(_TOGETHER) else ("", req.q)
     wording = re.sub(r"\bek saath\b", "together", wording)
     # "Plus" is also common inside a tier or product name.
-    joiner = r" (?:and|aur) " if req.has("and|aur") else r" plus "
+    count_word = r"\d+|one|two|three|four|five|six|seven|eight|nine|ten|ek|do|teen|chaar|paanch|an?"
+    joiner = rf" (?:and|aur|plus(?= (?:{count_word}) )) " if req.has("and|aur") else r" plus "
     pieces = re.split(joiner, wording)
     require(len(pieces) <= 6)
     if len(pieces) < 2:
@@ -435,7 +436,7 @@ def _cart(data, req):
         "",
         pieces[0],
     )
-    lead = r"^(\d+|one|two|three|four|five|six|seven|eight|nine|ten|ek|do|teen|chaar|paanch|an?) (.+)"
+    lead = rf"^({count_word}) (.+)"
     explicit = [re.match(lead, p) for p in pieces]
     if not all(explicit) and not req.has(_TOGETHER):
         return None

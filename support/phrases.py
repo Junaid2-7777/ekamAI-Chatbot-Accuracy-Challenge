@@ -45,10 +45,18 @@ def _interval(m, counts):
 
 def shopping_words(parts: tuple[str, ...]) -> tuple[str, ...]:
     """Normalize comparisons before quantities or price limits are read."""
-    if not set(parts).intersection({"most", "kam", "zyada", "se", "ke", "ki", "koi", "thoda", "kitna"}):
+    if not set(parts).intersection(
+        {"most", "kam", "zyada", "se", "ke", "ki", "koi", "thoda", "kitna", "kuch", "isse"}
+    ):
         return parts
     q = " ".join(parts)
+    # Keep a previous selection when "se" means "among", not "from".
+    q = re.sub(r"\b(in|un) sab (?:me|mein) se\b", r"\1me se", q)
+    q = re.sub(r"\b(inme|unme) sab se\b", r"\1 se", q)
+    q = re.sub(r"\bmost short\b", "shortest", q)
     q = re.sub(r"\bmost (?:kam|low)\b", "lowest", q)
+    q = re.sub(r"\b(?:kuch aur|aur kuch) (?:cheaper|sasta|cheapest)\b", "anything cheaper", q)
+    q = re.sub(r"\bisse (?:bhi )?kam (?:price|rate|cost) wala koi hai\b", "anything cheaper", q)
     q = re.sub(r"\bmost costlier\b", "most expensive", q)
     q = re.sub(r"\bmost (?:cheap|affordable)\b", "cheapest", q)
     q = re.sub(r"\bmost (?:zyada|high)\b", "highest", q)

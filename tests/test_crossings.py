@@ -93,6 +93,7 @@ def test_route_assignment_with_live_followups(pg, client):
         "9",
         avoid=["R22", "R24", "R25"],
     )
+    d.ask("Unme se sabse short kaunsi hai?", "R23", "8.8 km", "GRE", "RIM", avoid=["R21"], same=True)
     d.ask("Which one of them is the shortest?", "R23", "8.8 km", "GRE", "RIM", avoid=["R21"], same=True)
     d.ask("Aur uske liye student fare kitna hai?", "60", "hydrofoil", same=True)
     d.ask("4 student tickets from Green Palace total kitna?", "60", "240")
