@@ -56,6 +56,7 @@ from support import (
     subscriptions,
     terms,
     thresholds,
+    tickets,
     timetable,
     units,
     venues,
@@ -203,6 +204,10 @@ async def answer(conn, cat, req: Request) -> tuple[Reply, Frame]:
         await data.public(conn)
         if repair := repairs.resolve(data, req):
             return repair
+    if tickets.supported(data):
+        await data.public(conn)
+        if result := tickets.answer(data, req):
+            return result
     if programs.supported(data) and programs.question(req):
         await data.public(conn)
         if result := programs.answer(data, req):

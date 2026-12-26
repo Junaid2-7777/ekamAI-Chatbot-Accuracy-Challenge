@@ -705,7 +705,13 @@ def _family(table: Relation) -> str:
         and words & {"product", "option", "type", "plan", "pass"}
         and names & {"product_code", "product_id", "ticket_type_id", "pass_code", "sku"}
         and names & {"product_name", "ticket_type", "plan_name", "pass_name", "title"}
-        and names & {"price", "unit_price", "base_price", "ticket_price", "price_inr", "fee"}
+        and any(
+            re.fullmatch(
+                r"(?:price|unit_price|base_price|ticket_price|admission_fee|fee)(?:_inr|_eur|_usd|_paise|_cents)?",
+                k,
+            )
+            for k in names
+        )
         and not order_keys
         and not any(
             parts(n)
