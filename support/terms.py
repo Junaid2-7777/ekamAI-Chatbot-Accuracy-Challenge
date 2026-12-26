@@ -55,7 +55,7 @@ _BASICS = {
     "name": "business_name organisation_name organization_name public_business_name company_name brand_name chain_name trading_name registered_business_name shop_name store_name",
     "offset": "tz_offset utc_offset timezone_offset time_zone_offset",
     "area": "service_area service_region coverage_area",
-    "shipping": "free_ship_threshold free_shipping_threshold free_delivery_threshold free_delivery_above minimum_free_shipping free_delivery_minimum minimum_for_free_delivery",
+    "shipping": "free_ship_threshold free_shipping_threshold free_delivery_threshold free_delivery_above minimum_free_shipping free_delivery_minimum free_delivery_min minimum_for_free_delivery",
     "exchange_days": "exchange_window_days exchange_period_days",
     "return_days": "return_window_days sale_return_window_days return_period_days",
     "grace_hours": "late_fee_grace_hours return_grace_hours late_return_grace_hours grace_period_hours",

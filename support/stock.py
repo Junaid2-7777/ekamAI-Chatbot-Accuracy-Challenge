@@ -49,9 +49,23 @@ def _balance(data, site, offer):
     return balance(one(rows))
 
 
+def _rank_in_stock(search):
+    req = search.req
+    return (
+        search.frame.operation in {"price", "stock", "list"}
+        and search.frame.get("ranked") in {"minimum", "maximum"}
+        and req.prior.topic == "catalog"
+        and req.prior.get("stock_filter")
+        and not any(h.positions for h in search.hits.values())
+        and not req.has("all|each|every|other|instead|both|regardless|even if|including out of stock")
+    )
+
+
 def stock_required(search):
     """Apply the stock requirement before ordering by price on this or the next turn."""
     req = search.req
+    if _rank_in_stock(search):
+        return True
     if req.has("in stock|stocked") and search.frame.operation in {"minimum", "maximum", "list", "price"}:
         return True
     return (
@@ -74,6 +88,10 @@ def _held_text(counts):
 def availability(search: Search):
     req = search.req
     data = search.db
+    if _rank_in_stock(search):
+        # Rebind the winning comparison against current stock. A generic
+        # catalogue re-rank would reintroduce closed or sold-out locations.
+        search.frame = search.frame.switch("catalog", search.frame.get("ranked"))
     offers = search.select()
     if not offers:
         return search.catalog()

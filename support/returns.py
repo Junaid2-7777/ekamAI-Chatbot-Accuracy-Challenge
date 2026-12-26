@@ -2,7 +2,7 @@
 
 from support import ledger, policy, terms
 from support.evidence import day, number, one, qty, reply, require, text
-from support.language import noun, tokens
+from support.language import noun, points_used, tokens
 from support.packs import UNIT_WORDS
 from support.structure import label, parts
 
@@ -34,6 +34,21 @@ def points(purchase):
     req = purchase.req
     if not req.has("points?"):
         return None
+    if points_used(req.q):
+        header = purchase.header
+        key = one(
+            k
+            for k in (
+                "points_redeemed",
+                "loyalty_points_redeemed",
+                "redeemed_points",
+                "reward_points_used",
+            )
+            if header.has(k)
+        )
+        n = number(header.pick(key))
+        require(n >= 0 and n == int(n))
+        return reply(f"{purchase.title} records {qty(n)} loyalty points redeemed")
     if not req.has(
         "did i (?:get|earn|receive)|i (?:got|earned|received)|points (?:were )?(?:earned|awarded|credited)|kitna.*points"
     ):

@@ -11,6 +11,7 @@ from support import (
     bulk,
     city_rates,
     crossings,
+    delivery,
     instalments,
     ledger,
     menu,
@@ -552,6 +553,8 @@ class Purchase:
 
     async def resolve(self, conn):
         op = self.frame.operation
+        if result := await delivery.receipt(conn, self):
+            return result
         if result := await repairs.booking(conn, self):
             return result
         if result := await workshops.booking(conn, self):

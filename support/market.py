@@ -153,6 +153,24 @@ def add_offers(index: Index, offers: list[Offer], *, skip_label=None):
 
     for i, o in enumerate(offers):
         for r in o.rows:
+            # Only map explicit culinary names. Other oils may be sold for
+            # hair, light, skin care or machines.
+            if (
+                r.has("sell_unit", "food_category", "food_type")
+                and any(
+                    name in " " + str(r.get("name") or "").casefold() + " "
+                    for name in (
+                        " sunflower oil ",
+                        " edible oil ",
+                        " refined vegetable oil ",
+                        " canola oil ",
+                        " rice bran oil ",
+                    )
+                )
+                and not set(str(r.get("name")).casefold().split())
+                & {"cosmetic", "hair", "lamp", "body", "massage", "skin"}
+            ):
+                index.add(i, "subject", "cooking oil", exact=True)
             if gender := r.pick("gender", "target_gender"):
                 name = str(gender).casefold()
                 if name in {"male", "men", "men's", "mens", "m"}:

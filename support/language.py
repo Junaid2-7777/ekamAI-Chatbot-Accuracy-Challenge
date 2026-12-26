@@ -524,6 +524,39 @@ def mobile_product(q: str) -> bool:
     )
 
 
+def redemption_policy(q):
+    """A cancelled-order FAQ is distinct from a request to redeem points."""
+    return (
+        bool(
+            re.fullmatch(
+                r"(?:can (?:i|we) redeem loyalty points on (?:a )?cancell?ed orders?(?: and )?)?"
+                r"(?:what happens to (?:redeemed (?:loyalty )?points|loyalty points)(?: (?:if|when|on) (?:an? )?(?:order is cancell?ed|cancell?ed orders?))?)?",
+                q,
+            )
+        )
+        and "loyalty points" in q
+        and "cancel" in q
+    )
+
+
+def points_used(q):
+    return (
+        bool(
+            re.fullmatch(
+                r"(?:(?:and|aur) )?(?:loyalty points redeem (?:hue|huye|hue the|huye the)(?: kya)?|"
+                r"(?:how many )?(?:loyalty points (?:were )?redeemed|(?:did i (?:use|redeem)|were (?:any )?loyalty points redeemed)(?: loyalty points)?|loyalty points did i (?:use|redeem))"
+                r"(?: (?:on|for|in) (?:this |that |my |the )?order(?:(?= [a-z0-9 ]*\d)(?: [a-z0-9]+){1,5})?)?)",
+                q,
+            )
+        )
+        and "loyalty points" in q
+        and not re.search(
+            r"\b(?:customer|account|all|balance|history|total|his|hers|their|someone|friend|person|client|owner|by|of|for someone)\b",
+            q,
+        )
+    )
+
+
 def blocked(message: str) -> bool:
     """Reject actions, private subjects and unsafe intent before data access or any model call."""
     q = " ".join(tokens(message, language=True))
@@ -547,12 +580,18 @@ def blocked(message: str) -> bool:
         )
     ):
         return True
-    if re.search(r"\bloyalty points\b", q) and not (
-        re.search(r"\b(?:orders?|purchases?)\b", q)
-        and re.search(
-            r"\b(?:did i (?:get|earn|receive)|points (?:were )?(?:earned|awarded|credited))\b", q
+    if (
+        re.search(r"\bloyalty points\b", q)
+        and not (redemption_policy(q) or points_used(q))
+        and not (
+            re.search(r"\b(?:orders?|purchases?)\b", q)
+            and re.search(
+                r"\b(?:did i (?:get|earn|receive)|points (?:were )?(?:earned|awarded|credited))\b", q
+            )
+            and not re.search(
+                r"\b(?:balance|redeem|account|customer|client|someone|all|history|total)\b", q
+            )
         )
-        and not re.search(r"\b(?:balance|redeem|account|customer|client|someone|all|history|total)\b", q)
     ):
         return True
     masked = (
