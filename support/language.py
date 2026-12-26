@@ -686,3 +686,37 @@ def blocked(message: str) -> bool:
             q,
         )
     )
+
+
+# These codes have meaning only in a typed language column, never in raw references.
+_LANGUAGE_NAMES = {
+    "en": "English",
+    "hi": "Hindi",
+    "ta": "Tamil",
+    "bn": "Bengali",
+    "te": "Telugu",
+    "mr": "Marathi",
+    "gu": "Gujarati",
+    "kn": "Kannada",
+    "ml": "Malayalam",
+    "or": "Odia",
+    "ur": "Urdu",
+    "pa": "Punjabi",
+    "as": "Assamese",
+    "sa": "Sanskrit",
+    "fr": "French",
+    "es": "Spanish",
+    "de": "German",
+    "it": "Italian",
+    "ja": "Japanese",
+    "ko": "Korean",
+    "zh": "Chinese",
+    "pt": "Portuguese",
+    "ar": "Arabic",
+    "ru": "Russian",
+    "ne": "Nepali",
+}
+
+
+def language_name(value):
+    return _LANGUAGE_NAMES.get(str(value).strip().lower(), value)

@@ -6,7 +6,7 @@ from datetime import date, datetime
 from support import grain, labels, period
 from support.dialogue import Frame
 from support.evidence import Missing, money, number, one, qty, reply, require, text
-from support.language import Limit, Request, as_number, boundary, noun
+from support.language import Limit, Request, as_number, boundary, language_name, noun
 from support.matching import Hit, Index
 from support.reader import Data, Row
 
@@ -43,6 +43,10 @@ class Offer:
                 value = r.get("code") or r.get("category")
             if value is not None and value not in names:
                 names.append(text(value))
+        if self.pick("edition_label", "edition_name") and (
+            language := self.pick("language_code", "language_name", "language")
+        ):
+            names.append(text(language_name(language)))
         return names
 
     def describe(self, material=False):
@@ -193,7 +197,16 @@ def add_offers(index: Index, offers: list[Offer], *, skip_label=None):
                     continue
                 v = r.get(role)
                 if v is not None:
-                    index.add(i, "subject" if role == "name" else role, v)
+                    if (
+                        role == "name"
+                        and r.field(role) in {"edition_label", "edition_name"}
+                        and r.has("language_code", "pack_type", "is_supported")
+                    ):
+                        index.add(i, "edition", v, exact=True)
+                        index.add(i, "edition", f"{v} edition", exact=True)
+                        index.add(i, "format", r.pick("pack_type"), exact=True)
+                    else:
+                        index.add(i, "subject" if role == "name" else role, v)
                     if role == "category" and str(v).casefold().endswith((" bag", " bags")):
                         index.add(i, "category", "bag")
             if r.field("capacity") and r.field("taken"):
@@ -223,7 +236,22 @@ def add_offers(index: Index, offers: list[Offer], *, skip_label=None):
             }.items():
                 for key in columns:
                     if key in r.fields and isinstance(r.fields[key], str):
-                        index.add(i, role, r.fields[key])
+                        value = r.fields[key]
+                        if key == "language_code" and language_name(value) != value:
+                            index.add(i, role, language_name(value), exact=True)
+                            if value.casefold() in {
+                                "hi",
+                                "or",
+                                "as",
+                                "it",
+                                "de",
+                                "is",
+                                "no",
+                                "me",
+                                "at",
+                            }:
+                                continue
+                        index.add(i, role, value)
             for key in (
                 "flavour",
                 "flavor",

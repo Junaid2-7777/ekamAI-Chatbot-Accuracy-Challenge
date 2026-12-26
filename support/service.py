@@ -8,6 +8,7 @@ from support import (
     amendments,
     assets,
     attributes,
+    basket,
     benefits,
     bulk,
     capacity,
@@ -17,6 +18,7 @@ from support import (
     crossings,
     delivery,
     dispatch,
+    editions,
     enrolment,
     excursions,
     extras,
@@ -276,6 +278,7 @@ async def answer(conn, cat, req: Request) -> tuple[Reply, Frame]:
     await data.public(
         conn,
         stock=stock
+        or (editions.known(data) and req.prior.topic == "catalog" and req.has("it|there|available|in"))
         or stockcells.supports(data)
         or retail.supports(data)
         or packs.supports(data)
@@ -291,6 +294,10 @@ async def answer(conn, cat, req: Request) -> tuple[Reply, Frame]:
         return calculation
     if fee := thresholds.tier(data, req):
         return fee
+    if discount := promotions.quote(data, req):
+        return discount
+    if estimate := basket.quote(data, req):
+        return estimate
     if count := staffing.answer(data, req):
         return count
     if offer := bulk.public(data, req):
@@ -357,6 +364,8 @@ async def answer(conn, cat, req: Request) -> tuple[Reply, Frame]:
     op = search.frame.operation
     if op in {"delivery_fee", "emi", "assembly"} and search.subjects:
         return policy.priced_policy(search), search.frame
+    if game := editions.answer(search):
+        return game, search.frame
     if matches := enrolment.choices(search):
         return matches, search.frame
     if measured := qualifiers.measured_search(search):

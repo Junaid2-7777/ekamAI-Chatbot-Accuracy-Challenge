@@ -142,3 +142,115 @@ async def purchase(conn, p):
     # No evidence of payment or of a unit basis. Report exactly the values summed.
     literal = " + ".join(sorted(str(v) for v in values))
     return reply(f"{p.title}. The recorded final prices sum to {ledger.sum_of(values)} ({literal})")
+
+
+def quote(data, req):
+    """Recompute a named item discount from a public offer and a prior quote."""
+    if (
+        req.prior.topic != "catalog"
+        or req.prior.operation not in {"price", "total"}
+        or not any(any(c.isalpha() for c in code) for code in req.codes)
+        or not req.has("use|using|with|code|promo|coupon|voucher")
+        or not any(_typed(s) for s in data.shapes.values())
+    ):
+        return None
+    from support import thresholds
+    from support.language import parse, tokens
+    from support.market import Search
+
+    code = one(req.codes)
+    require(any(c.isalpha() for c in code))
+    words = " ".join(tokens(code, language=True))
+    rest = req.q.replace(words, "")
+    require(
+        words
+        and words in req.q
+        and set(rest.split())
+        <= set(
+            "if i use with using what about how code coupon voucher promo promotion the that it then total price does would cost after discount please".split()
+        )
+    )
+    require(not any(req.has(s) for s in ("apply|now|place order", "credit|refund|status")))
+    row = one(r for r in data.rows("adjustment") if _typed(r.shape) and _code(r) == code)
+    require(row.has(*_PCT) and not row.has("discount_amount", "flat_discount"))
+    # Do not drop a location, channel, cap, customer or other qualification.
+    allowed = {
+        *_CODES,
+        *_PCT,
+        *_MIN,
+        "min_qty",
+        "minimum_quantity",
+        "min_quantity",
+        "minimum_qty",
+        "effective_from",
+        "effective_to",
+        "valid_from",
+        "valid_to",
+        "valid_until",
+        "starts_on",
+        "expires_on",
+        "promo_id",
+        "promotion_id",
+        "discount_id",
+        "coupon_id",
+        "active",
+        "is_active",
+        "enabled",
+        "is_enabled",
+        "edition_id",
+        "item_id",
+        "product_id",
+        "sku",
+        "variant_id",
+        "is_current",
+        "is_valid",
+    }
+    require(row.fields.keys() <= allowed)
+    if not row.active() or not policy.current_rule(data, row):
+        return reply(f"{code} is not currently active"), req.prior
+    selector = parse("price", req.prior)
+    search = Search.bind(data, selector)
+    require(search.subjects and not search.limit and not search.hits.keys() & {"place", "city"})
+    item = one(search.select())
+    target = one(data.related(row, "offer"))
+    if target not in item.rows:
+        return reply(f"{code} does not apply to {item.describe()}"), req.prior
+    require(
+        all(
+            not (
+                r.get("body")
+                and faq.allowed(r)
+                and policy.current_rule(data, r)
+                and re.search(
+                    r"\b(?:promo\w*|vouchers?|coupons?|discount codes?)\b.*\b(?:unless|except|only|clearance|excluded|sale items|cannot|not valid)\b",
+                    str(r.get("body")),
+                    re.I,
+                )
+            )
+            for r in data.rows("rule")
+        )
+    )
+    n = search.count
+    min_n = row.pick("min_qty", "minimum_quantity", "min_quantity", "minimum_qty")
+    if min_n is not None:
+        require(0 < number(min_n) == int(number(min_n)))
+        if n < number(min_n):
+            return reply(
+                f"{code} requires at least {qty(min_n)} units. This quote has {qty(n)}"
+            ), req.prior
+    price = item.price()
+    currency = item.currency(data)
+    require(currency and price >= 0)
+    thresholds.currency_check(req, currency)
+    total = n * price
+    if row.has(*_MIN) and total < number(row.pick(*_MIN)):
+        return reply(
+            f"{code} requires a minimum spend of {money(number(row.pick(*_MIN)), currency)}"
+        ), req.prior
+    percent = number(row.pick(*_PCT))
+    require(0 <= percent <= 100)
+    reduction = total * percent / 100
+    require(reduction == reduction.quantize(number("0.01")))
+    return reply(
+        f"{item.describe()}. {n} × {money(price, currency)} = {money(total, currency)}. With {code}, {qty(percent)}% off saves {money(reduction, currency)}. Discounted subtotal {money(total - reduction, currency)}"
+    ), req.prior.switch("catalog", "promo").edit(promo=code)

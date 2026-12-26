@@ -543,6 +543,56 @@ def _brackets(data, req):
 def candidate(data: Data, req: Request):
     explicit = prioritized(req)
     if (
+        req.prior.operation in {"shipping", "delivery_fee"}
+        and req.has(r"\d[\d,.]*")
+        and req.has("if|instead|aur|what about")
+        and not req.has("return|exchange|refund|cancel")
+    ):
+        return None
+    if req.operation == "return" and not req.codes:
+        replacement = (
+            req.has("replacement|exchange")
+            and req.has("out of stock|unavailable")
+            and req.has("what happens|what if")
+        )
+        customized = (
+            req.has("personali[sz]ed|customi[sz]ed")
+            and req.has("return|exchange")
+            and req.has("name|printed|printing")
+            and req.has("policy|can i|allowed|may i")
+        )
+        if replacement or customized:
+            keys = concepts(req.q) - {
+                "name",
+                "printed",
+                "stock",
+                "store",
+                "out",
+                "replacement",
+                "return",
+            }
+            clauses = []
+            for r in data.rows("rule"):
+                body = str(r.get("body") or "")
+                if not body or not allowed(r) or not policy.current_rule(data, r):
+                    continue
+                if (
+                    replacement
+                    and re.search(r"\b(?:exchange|replacement)\b", body, re.I)
+                    and re.search(r"\b(?:out of stock|unavailable)\b", body, re.I)
+                ):
+                    clauses.append(r)
+                if (
+                    customized
+                    and re.search(r"\b(?:customi[sz]ed|personali[sz]ed)\b", body, re.I)
+                    and re.search(r"\b(?:return\w*|exchange\w*)\b", body, re.I)
+                    and re.search(r"\b(?:name|print\w*)\b", body, re.I)
+                    and len(keys & concepts(body)) >= 2
+                ):
+                    clauses.append(r)
+            if clauses:
+                return reply(Clause(one(clauses), set(), set(), 1).render(req))
+    if (
         req.has("pick ?up|collect")
         and req.has("how long|how much time|window|within how")
         and not req.codes
