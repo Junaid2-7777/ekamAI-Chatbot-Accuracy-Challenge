@@ -381,3 +381,9 @@ All 11 changes in the last row picked the shorter product name in the presence o
 - Resolve boarding, baggage and pet questions against current published FAQs before a timetable fallback. A hidden notice of suspended service in one generated set remains a referral even though its key requests the notice. A weather exception is not a general operator cancellation rule.
 - Validate percentage, cap, scope and time interval together. Structured status schedules can supply a compact eligibility clause via a restricted vocabulary checked in PostgreSQL. Refer at disputed endpoints, on conflicting percentages, unrecognized conditions and incomplete statuses. Distinguish a question about a recorded refund in Hindi from an instruction to issue one.
 - 55 direct checks and 38 targeted tests passed. During review a route with named terminals in a separate table incorrectly expanded to all sailings on the date. Restrict the simple timetable fallback when endpoint or route binding fails.
+
+## Ordered routes and passenger fares
+
+- For a network with separately keyed stations or ports, routes, assigned craft and departures, bind origin and destination in order. Resolve the service date locally. Report actual and planned times separately. A minimum passenger condition on a scheduled route is distinct from sales on one departure.
+- Recompute combined fares from the user's ticket classes and counts each turn. Check active dates, per-passenger basis, base fare, discount and the vessel class. Read a past passenger count, recorded rate, payment and refund from its exact booking. Do not use today's fare to reconstruct past spend.
+- 127 direct checks passed across routes, settlement and policy fixtures. They include re-priced baskets, reversed travel, changing active dates, midnight offsets, missing actuals and hidden terms.

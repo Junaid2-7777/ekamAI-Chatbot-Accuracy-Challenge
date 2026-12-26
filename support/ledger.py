@@ -335,8 +335,18 @@ def measure(data, header, events, req, role):
     return v, [row]
 
 
+def recorded_refund(req):
+    return req.has(
+        r"refund (?:mila|mili|aaya|hua|mil gaya)|was there (?:a |any )?refund|did i (?:get|receive) (?:a |any )?refund|how much (?:was |is )?refunded"
+    ) and not req.has(
+        r"eligible|should|if|policy|terms|why|how long|when|duration|request|can i|will i|fee|rejected|pending|issue"
+    )
+
+
 def metrics(req: Request):
     found = []
+    if recorded_refund(req):
+        found.append("refund")
     for role, pattern in [
         ("amenity", r"(?:amenity|amenities) (?:charge|fee|cost)s?"),
         ("room", r"(?:room|accommodation) (?:charge|cost)s?"),
@@ -346,7 +356,7 @@ def metrics(req: Request):
         ("value", r"declared (?:value|amount|cost)|insured value"),
         (
             "refund",
-            r"refund amount|refund (?:mila|mili|aaya|hua|mil gaya)|approved (?:refund|amount)|amount refunded|how much (?:was |is )?refunded",
+            r"refund amount|approved (?:refund|amount)|amount refunded",
         ),
         ("net", r"net (?:amount|paid|charge\w*|cost|payment)|amount after discount"),
         ("final_charge", r"final charges?"),

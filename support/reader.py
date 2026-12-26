@@ -333,7 +333,7 @@ class Data:
         if stock:
             kinds.add("stock")
         if trip:
-            kinds.update(("trip", "run", "fleet"))
+            kinds.update(("trip", "run", "fleet", "terminal", "craft"))
         if offers:
             kinds.update(("offer", "tariff", "component", "adjustment", "local_price", "calendar"))
         await self.load(

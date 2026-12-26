@@ -128,7 +128,7 @@ def _refund(purchase, rows):
             + ("refundable" if eligible else "non-refundable")
         )
     if not any(r.has(*_AMOUNT) for r in rows) or not req.has(
-        r"amount|kitna|how much|kab|when|hua|refunded|recorded|received|was there|any refund|did i|did my|did you|refund date"
+        r"amount|kitna|how much|kab|when|hua|mila|aaya|mili|refunded|recorded|received|was there|any refund|did i|did my|did you|refund date"
     ):
         return None
     require(

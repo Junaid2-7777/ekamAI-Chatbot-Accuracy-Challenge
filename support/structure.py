@@ -897,6 +897,22 @@ def family(table: Relation) -> str:
         return "line"
     if (
         not order_keys
+        and words & {"port", "terminal", "airport", "station", "pier", "stop", "jetty", "landing"}
+        and names & {"port_code", "terminal_code", "airport_code", "stop_code", "station_code"}
+        and names & {"port_name", "terminal_name", "airport_name", "stop_name", "station_name"}
+    ):
+        return "terminal"
+    if (
+        not order_keys
+        and words & {"vessel", "ship", "boat", "ferry", "aircraft", "fleet", "airplane"}
+        and names
+        & {"vessel_code", "ship_code", "boat_code", "aircraft_code", "vessel_id", "aircraft_id"}
+        and names
+        & {"vessel_class", "ship_class", "boat_class", "aircraft_class", "vessel_type", "aircraft_type"}
+    ):
+        return "craft"
+    if (
+        not order_keys
         and words & {"fleet", "bus", "coach", "vehicle"}
         and names & {"bus_id", "vehicle_id", "vehicle_code", "bus_code", "fleet_code"}
         and names & {"bus_type", "coach_type", "vehicle_type", "vehicle_class"}

@@ -10,6 +10,7 @@ from support import (
     assets,
     bulk,
     city_rates,
+    crossings,
     instalments,
     ledger,
     menu,
@@ -584,6 +585,8 @@ class Purchase:
 
     async def resolve(self, conn):
         op = self.frame.operation
+        if crossings.supported(self.data) and (result := crossings.booked(self)):
+            return result
         if result := await rental_stock.booking(conn, self):
             return result
         if rental_stock.late_explanation(self.req):

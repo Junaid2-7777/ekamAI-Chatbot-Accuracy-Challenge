@@ -67,7 +67,7 @@ _BASICS = {
     "point_value": "loyalty_point_value point_value loyalty_point_value_inr point_value_inr value_per_point value_per_loyalty_point loyalty_point_worth",
     "loyalty": "loyalty_threshold_inr loyalty_threshold loyalty_spend_threshold loyalty_minimum_spend",
     "tax": "tax_rate tax_percentage tax_percent tax_pct gst_rate gst_percent gst_pct gst_percentage default_gst_rate sales_tax_rate service_tax_rate vat_rate vat_percent gst_rate_percent gst_rate_pct vat_rate_percent tax_rate_percent",
-    "basis": ALIASES["basis"] + " pricing_unit unit_basis",
+    "basis": ALIASES["basis"] + " pricing_unit unit_basis fare_unit",
     "booking": "booking_open_days booking_horizon_days advance_booking_days max_advance_booking_days",
     "opening": "business_hours operating_hours opening_hours store_hours",
     "open": "open_time opening_time opens_at store_open_time business_open_time",

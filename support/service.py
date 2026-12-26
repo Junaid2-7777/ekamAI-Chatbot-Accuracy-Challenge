@@ -13,6 +13,7 @@ from support import (
     capacity,
     city_rates,
     comparison,
+    crossings,
     dispatch,
     enrolment,
     excursions,
@@ -104,6 +105,7 @@ async def answer(conn, cat, req: Request) -> tuple[Reply, Frame]:
         order = await Purchase.bind(conn, data, req, refs)
         await data.public(
             conn,
+            trip=crossings.supported(data),
             offers=extras.comparing(req)
             or len(req.codes) > 1
             or activity.needs_catalog(req)
@@ -173,6 +175,10 @@ async def answer(conn, cat, req: Request) -> tuple[Reply, Frame]:
         if req.operation == "refund":
             return policy.full_refund(data, req), Frame("policy", req.operation)
         return policy.general(data, req), Frame("policy", req.operation)
+    if crossings.supported(data):
+        await data.public(conn, trip=True)
+        if sailing := crossings.resolve(data, req):
+            return sailing
     if any(s.kind in {"fleet", "run"} for s in data.shapes.values()):
         await data.public(conn, trip=True)
         if transit := dispatch.answer(data, req):

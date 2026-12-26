@@ -470,8 +470,12 @@ async def report(conn, purchase):
             )
             return reply(f"{purchase.title}. Refund status is {text(row.get('state'))}")
         raise Missing()
-    if req.operation == "refund" and not req.has(
-        "approved amount|refund amount|approved refund|status|refunded amount|amount refunded"
+    if (
+        req.operation == "refund"
+        and not ledger.recorded_refund(req)
+        and not req.has(
+            "approved amount|refund amount|approved refund|status|refunded amount|amount refunded"
+        )
     ):
         return None
     if req.operation == "return" and not req.has(
