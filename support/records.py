@@ -161,7 +161,7 @@ def references(req: Request) -> tuple[str, ...]:
         req.operation in _RECORDOPS
         or req.has(_NOUN)
         or req.has(
-            "amount paid|total charge|total billed|amount charged|payment status|declared value|actual (?:start|end)|(?:actual|scheduled|planned) pick ?up|i booked|did i pay|i reserved"
+            "still processing|still pending|amount paid|total charge|total billed|amount charged|payment status|declared value|actual (?:start|end)|(?:actual|scheduled|planned) pick ?up|i booked|did i pay|i reserved"
         )
         or (
             req.has(
@@ -346,7 +346,9 @@ class Purchase:
         # "Which items were on the cancelled order" does not request a cancellation.
         if receipt.contents_requested(req):
             req = replace(req, operation="contents")
-        elif req.has("still on the way|in transit|on its way|kab deliver hua|kab deliver hui"):
+        elif req.has(
+            "still (?:on (?:the )?way|processing)|in transit|on its way|kab deliver hua|kab deliver hui"
+        ):
             req = replace(req, operation="status")
         elif req.has("shipping kitna|delivery fee kitna|shipping kitni"):
             req = replace(req, operation="delivery_fee")

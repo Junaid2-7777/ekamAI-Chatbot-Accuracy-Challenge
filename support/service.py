@@ -66,7 +66,15 @@ from support import (
 from support.contracts import REFER, Reply
 from support.dialogue import EMPTY, Frame
 from support.evidence import Missing
-from support.language import Request, arithmetic_follow_up, blocked, guest_policy, mobile_product, parse
+from support.language import (
+    Request,
+    arithmetic_follow_up,
+    blocked,
+    guest_policy,
+    mobile_product,
+    parse,
+    public_directory,
+)
 from support.market import Search
 from support.reader import Data, Projection
 from support.records import PrivateSubject, Purchase, check_subject, line_scope, references
@@ -84,6 +92,9 @@ async def answer(conn, cat, req: Request) -> tuple[Reply, Frame]:
         if not expr:
             raise Missing()
         return await comparison.compare(conn, data, req, expr)
+    if public_directory(req.q):
+        await data.public(conn, offers=False)
+        return locations.directory(data, req)
     if guest_policy(req.q):
         await data.public(conn, offers=False)
         return faq.guest(data, req), Frame("policy", "guest")

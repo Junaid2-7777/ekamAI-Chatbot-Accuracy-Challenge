@@ -7,7 +7,7 @@ from dataclasses import replace
 from support import attributes, opening, policy, ranges, relevance, terms
 from support.dialogue import Frame
 from support.evidence import Missing, date_label, number, one, qty, reply, require, text
-from support.language import noun
+from support.language import noun, public_directory
 from support.market import Search, add_sites, site_label
 from support.matching import Index
 
@@ -64,6 +64,7 @@ _FIELDS = {
     "area": (
         "area",
         "area_name",
+        "city_area",
         "area_locality",
         "locality",
         "neighborhood",
@@ -117,6 +118,8 @@ _ACCEPT = r"orders? (?:accept|le|leta|kar sakta|kar sakti)|taking (?:new )?order
 
 
 def _metric(req, frame):
+    if req.has(r"(?:kis|which|what) (?:city )?(?:area|locality)|(?:city area|area|locality) kya"):
+        return "area"
     if req.has(_DAILY):
         return "daily_capacity"
     if req.has(_OPENED):
@@ -289,6 +292,21 @@ def _unknown_city(search, extra):
                 require(all(city.casefold() not in str(r.get("city")).casefold() for r in search.sites))
                 return reply(f"No listed location has {text(city.title())} as its city")
     raise Missing()
+
+
+def directory(data, req):
+    """Read only listed site names and cities, ignoring an earlier selection."""
+    require(public_directory(req.q))
+    sites = data.rows("site")
+    require(sites and not (req.has("inactive") and req.has("active")))
+    if req.has("active|inactive"):
+        require(all(r.field("enabled") or r.field("disabled") or r.has("listing_status") for r in sites))
+        sites = [r for r in sites if r.active() == req.has("active")]
+    require(sites and all(r.get("city") for r in sites))
+    labels = sorted(site_label(r) for r in sites)
+    require(len(set(labels)) == len(labels))
+    directory_text = "Listed location" if len(sites) == 1 else f"{len(sites)} listed locations"
+    return reply(directory_text + ". " + ". ".join(labels)), Frame("catalog", "list")
 
 
 def locate(data, req):
@@ -513,6 +531,9 @@ def location(search: Search):
             }
         )
         extra.update(v.casefold() for v in [*month_abbr, *month_name])
+    if req.has("pura naam|poora naam|full name|naam kya|exact name"):
+        require("place" in search.hits and len(places) == 1 and places[0].get("name"))
+        extra.update({"pura", "poora", "naam", "full"})
     if miss := _unknown_city(search, extra):
         return miss
     specific = bool(search.hits.keys() & {"place", "city"} and len(places) == 1)

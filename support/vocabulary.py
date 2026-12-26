@@ -270,6 +270,7 @@ EQUIVALENTS.update(
         "mahengi": "costlier",
         "sastaa": "cheapest",
         "sabsay": "most",
+        "sabase": "most",
         "muje": "mujhe",
         "mujhey": "mujhe",
         "kyaaa": "kya",

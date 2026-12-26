@@ -97,6 +97,8 @@ def check(search, extra=()):
             )
         )
         extra.add("effective")
+    if req.has("sab (?:batao|dikhao|bataiye|bata do)"):
+        extra.add("sab")
     if req.has("right now"):
         extra.add("right")
     if req.has("per kg") and req.has("stock") and search.subjects:

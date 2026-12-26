@@ -658,8 +658,29 @@ def guest_policy(q):
     )
 
 
+def public_directory(q):
+    """A complete list request about sites alone. No person, code or transaction."""
+    return re.fullmatch(
+        r"(?:please )?(?:list|show|give|name)(?: me)? (?:all |the |your )*(?:currently )?"
+        r"(?:(?:active|inactive) )?(?:service )?(?:centers|centres|branches|stores|shops|locations|outlets)"
+        r"(?: in (?:your|the) system)?(?: (?:which|that) are (?:currently )?(?:active|inactive))?"
+        r" (?:and|along with|with)(?: give| list| include| show| tell)?(?: me)? (?:their |the |each )?(?:city|cities)",
+        q,
+    )
+
+
 def _escalation(q):
     """Keep actions and disputes out of every retrieval path, even a policy."""
+    if re.search(
+        r"\b(?:what (?:s |is )?(?:the )?(?:problem|issue|hold up)|kya (?:problem|issue|dikkat|gadbad|pareshani)|(?:problem|issue|dikkat|gadbad) kya|why (?:hasn t|isn t|wasn t|won t) (?:my|the|it))\b",
+        q,
+    ) or (
+        re.search(r"\b(?:why|how come|kyun|wajah|reason for)\b", q)
+        and re.search(
+            r"\b(?:stuck|pending|still|processing|on hold|has not|abhi tak|now tak|taking so long)\b", q
+        )
+    ):
+        return True
     if re.search(
         r"\b(?:change|shift|move|reschedule|cancel|book|add|switch|remove|modify|transfer|update|return|refund|approve|waive|confirm|reserve|extend|edit) (?:kar(?:ke)?|kr) (?:sakte|doge|denge|dijiye|dena|de|do|sake)\b",
         q,
@@ -739,6 +760,8 @@ def blocked(message: str) -> bool:
     """Reject actions, private subjects and unsafe intent before data access or any model call."""
     q = " ".join(tokens(message, language=True))
     raw = digits(message.casefold())
+    if public_directory(q):
+        q = q.replace("their ", "the ")
     if guest_policy(q):
         q = re.sub(r"\b(?:dost|friend)\b", "guest", q)
     if _escalation(q) and not arithmetic_follow_up(raw):
