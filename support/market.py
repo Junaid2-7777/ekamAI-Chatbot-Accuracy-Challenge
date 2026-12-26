@@ -108,7 +108,9 @@ def site_label(row: Row, city=True) -> str:
         )
     )
     s = text(name)
-    area = row.pick("area", "area_locality", "neighborhood", "neighbourhood", "suburb", "district_name")
+    area = row.pick(
+        "area", "area_label", "area_locality", "neighborhood", "neighbourhood", "suburb", "district_name"
+    )
     if area and str(area).casefold() not in s.casefold() and area != row.get("city"):
         s += f", {text(area)}"
     if city and (loc := row.get("city")) and str(loc).casefold() not in s.casefold():
@@ -128,6 +130,7 @@ def add_sites(index: Index, sites: list[Row]):
         index.add(i, "city", r.get("city"))
         for key in (
             "area",
+            "area_label",
             "area_locality",
             "locality",
             "neighborhood",

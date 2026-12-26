@@ -61,6 +61,21 @@ from support.stock import availability, shop_offers
 async def answer(conn, cat, req: Request) -> tuple[Reply, Frame]:
     data = Data(cat)
     refs = references(req)
+    # A closure or a refund clause cannot establish a future operating date.
+    if not refs and (
+        (
+            req.has(
+                r"reopens?|reopening|open again|back in service|running again|khulega phir|dobara khulega|phir kab"
+            )
+            and req.has("when|date|will|kab|next|expected")
+        )
+        or (
+            req.has(r"be rescheduled|rescheduled for|be rebooked|resuming|resume again")
+            and req.has("when|will|date|kab|next")
+            and not req.has("how|policy|rule|can i|how long before")
+        )
+    ):
+        raise Missing()
     if not refs and amendments.question(req):
         await data.public(conn, offers=False)
         if result := amendments.quoted_fee(data, req) or amendments.deadline(data, req):

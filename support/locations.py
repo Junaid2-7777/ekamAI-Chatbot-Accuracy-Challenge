@@ -75,7 +75,7 @@ _FIELDS = {
 }
 _SITE_WORDS = r"garages?|salons?|resorts?|depots?|branch(?:es)?|shops?|outlets?|offices?|locations?|stores?|cent(?:er|re)s?|showrooms?|hubs?|studios?|counters?|facilit(?:y|ies)|sites?|cinemas?|stations?|terminals?|depots?|venues?|parks?|campuses?"
 _EXTRA = set(
-    """start hua hui chair wahan was were located situated bay garage salon hub outlet since chal raha rahi chalta chali ev printing mode khula khuli present presence closest within locally local has closed weekly off timings daily nearby working timing holiday exception can available accessible wheelchair step free ramp access open close business offered provide include still active inactive enabled disabled current feature amenity city town state region district hub studio station kiosk map cinema building terminal venue branch usual regular time saturday sunday weekend weekday weekend-open opening closing date exact now tomorrow yesterday am pm please when until morning evening school around find outlet shop counter name where located does chain toh address or pincode pin postal code post postcode zip area reach contact connect phone telephone extension no staff number percent percentage surcharge extra fee zero without non both any require in operation operational minimum maximum charge low high least highest lowest smaller larger most more waale open sundays open on show has do parking count number screen total capacity established year originally first opened location building shop near specific what about instead airport station happen place is closed close willing see which off aaj kab khulta khulti khulne khula band bhai sir kya hai available what time opening city ka kaun closed chalu access day this""".split()
+    """start hua hui chair wahan wahaan was were located situated bay garage salon hub outlet since chal raha rahi chalta chali ev printing mode khula khuli present presence closest within locally local has closed weekly off timings daily nearby working timing holiday exception can available accessible wheelchair step free ramp access open close business offered provide include still active inactive enabled disabled current feature amenity city town state region district hub studio station kiosk map cinema building terminal venue branch usual regular time saturday sunday weekend weekday weekend-open opening closing date exact now tomorrow yesterday am pm please when until morning evening school around find outlet shop counter name where located does chain toh address or pincode pin postal code post postcode zip area reach contact connect phone telephone extension no staff number percent percentage surcharge extra fee zero without non both any require in operation operational minimum maximum charge low high least highest lowest smaller larger most more waale open sundays open on show has do parking count number screen total capacity established year originally first opened location building shop near specific what about instead airport station happen place is closed close willing see which off aaj kab khulta khulti khulne khula band bhai sir kya hai available what time opening city ka kaun closed chalu access day this""".split()
 ) | set(opening._WEEKDAYS)
 
 
@@ -319,6 +319,16 @@ def locate(data, req):
 def location(search: Search):
     req = search.req
     places = search.places()
+    # A location exists independently of the item the customer is seeking.
+    # Never turn an unresolved product or prior selection into a store search.
+    if not search.subjects:
+        require(not req.has(r"stock|inventory|left in|available units?|quantity"))
+        if req.has("wahan|wahaan|us branch|usi store") or (
+            req.has("there") and req.has("it|those|them")
+        ):
+            require(search.hits.keys() & {"place", "city"})
+        if req.has("it|them|those|they|these|wo|woh|uska|uski|iski") and req.operation == "stock":
+            require(search.hits.get("feature") and req.prior.get("site_feature"))
     # An unresolved pronoun cannot establish availability at every known shop.
     require(
         not req.has(

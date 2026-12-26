@@ -507,6 +507,21 @@ def blocked(message: str) -> bool:
     raw = digits(message.casefold())
     if protected(q, raw):
         return True
+    if (
+        re.search(r"\b(?:compensation|compensate\w*|reimburse\w*|claim|money back|refund\w*)\b", q)
+        and re.search(
+            r"\b(?:my|mine|i think|received|been|never|i got|i get|haven t|hasn t|mera|meri)\b", q
+        )
+        and re.search(
+            r"\b(?:lost|stolen|missing|damaged|broken|not received|never arrived|not delivered|wrong)\b",
+            q,
+        )
+        and not re.search(
+            r"\b(?:policy|rules?|how (?:can|do) i (?:report|submit)|if (?:it|a|the)|what happens if)\b",
+            q,
+        )
+    ):
+        return True
     if re.search(r"\bloyalty points\b", q) and not (
         re.search(r"\b(?:orders?|purchases?)\b", q)
         and re.search(
