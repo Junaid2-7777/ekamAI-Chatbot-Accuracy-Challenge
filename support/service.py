@@ -129,7 +129,7 @@ async def answer(conn, cat, req: Request) -> tuple[Reply, Frame]:
     if (
         req.operation == "refund"
         and req.has(
-            "and any refunds?|my refund|it refunded|was there|how much was refunded|refund process hua|refund kitna aaya|refund amount|refund status|any refunds? on (?:it|that|this)"
+            "and any refunds?|my refund|it refunded|was there|how much was refunded|refund process hua|refund kitna aaya|refund (?:mila|mili|aaya|hua|mil gaya)|refund amount|refund status|any refunds? on (?:it|that|this)"
         )
         and not req.has(r"polic\w*|rules?|conditions?|if i|can i|usually|general|what happens.*if")
     ):

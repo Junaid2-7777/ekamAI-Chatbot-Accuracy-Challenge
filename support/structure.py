@@ -180,7 +180,7 @@ ALIASES = {
         "description instructions value policy_description rule_description faq_answer "
         "answer_text answer_body public_text public_answer response response_text clause_text "
         "description_text terms_text terms_conditions conditions_text conditions explanation "
-        "copy guidance provision statement wording policy_details body_text policy_rule condition_text eligibility_text rule_body rules_text"
+        "copy guidance provision statement wording policy_details body_text policy_rule condition_text eligibility_text rule_body rules_text rule_note"
     ),
     "total": (
         "order_total grand_total total_amount total_due invoice_total amount_total "
@@ -236,7 +236,7 @@ ALIASES = {
     ),
     "start": (
         "departure_time departs_at departure_at departure leaves_at departure_ts dep_time "
-        "departure_datetime start_at starts_at start_time starts scheduled_at event_at "
+        "departure_datetime planned_departure planned_departure_at scheduled_departure scheduled_departure_at start_at starts_at start_time starts scheduled_at event_at "
         "show_time curtain_at start_date curtain_up slot_start show_start schedule_start "
         "date_time starts_on start_datetime event_date begins_at start_ts check_in "
         "check_in_time checkin_at"
@@ -1181,6 +1181,25 @@ def allowed(column: Column, kind: str) -> bool:
         return False
     if kind == "order" and name in {"consignee_city", "sender_city", "recipient_city", "receiver_city"}:
         return True
+    if column.numeric and (
+        (
+            kind == "order"
+            and name
+            in {
+                "passenger_count",
+                "number_of_passengers",
+                "num_passengers",
+                "fare_per_passenger",
+                "price_per_passenger",
+                "fare_per_passenger_inr",
+            }
+        )
+        or (
+            kind in {"trip", "offer", "run"}
+            and name in {"min_passengers", "minimum_passengers", "maximum_passengers", "max_passengers"}
+        )
+    ):
+        return True
     if kind == "site" and name in {"pin_code", "pincode", "postcode", "postal_code", "zip", "zip_code"}:
         return True
     if (
@@ -1446,6 +1465,14 @@ def describe(table: Relation) -> Shape:
     for c in table.columns:
         if (
             allowed(c, kind)
+            or (
+                kind == "rule"
+                and label(c.name) == "rule_note"
+                and c.kind in {"text", "varchar", "bpchar"}
+                and names & {"refund_pct", "refund_percentage", "refund_percent"}
+                and names & {"hours_before_departure", "hours_before_start", "min_hours_before"}
+                and names & {"applies_to_status", "applicable_status", "booking_status"}
+            )
             or (product and label(c.name) in {"gender", "target_gender"})
             or (packaged and label(c.name) == "full_name")
             or (

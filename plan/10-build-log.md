@@ -375,3 +375,9 @@ All 11 changes in the last row picked the shorter product name in the presence o
 - Bind a quote to the product and daily rate. Check maximum days and reconcile branch inventory independently. Discontinued products, explicit zero stock and absent records are three distinct conditions. A waiver exception can override a catalogue flag. Reject duplicate or impossible availability cells.
 - For a single return, use the recorded fee and the actual timestamps. Check grace periods against active policy and settings before explaining lateness. Damage report estimates never substitute for final charges. Keep report descriptions private.
 - 35 direct probes and 59 targeted tests passed, including edits to stock, conflicting grace windows, wrong customer references, unit rates that changed after purchase and a changed subtotal. One generated expected answer claimed a product was unavailable despite four available units at a named branch. Prefer the live joint evidence.
+
+## Travel terms
+
+- Resolve boarding, baggage and pet questions against current published FAQs before a timetable fallback. A hidden notice of suspended service in one generated set remains a referral even though its key requests the notice. A weather exception is not a general operator cancellation rule.
+- Validate percentage, cap, scope and time interval together. Structured status schedules can supply a compact eligibility clause via a restricted vocabulary checked in PostgreSQL. Refer at disputed endpoints, on conflicting percentages, unrecognized conditions and incomplete statuses. Distinguish a question about a recorded refund in Hindi from an instruction to issue one.
+- 55 direct checks and 38 targeted tests passed. During review a route with named terminals in a separate table incorrectly expanded to all sailings on the date. Restrict the simple timetable fallback when endpoint or route binding fails.

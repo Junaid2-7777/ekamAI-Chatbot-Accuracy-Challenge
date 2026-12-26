@@ -346,7 +346,7 @@ def metrics(req: Request):
         ("value", r"declared (?:value|amount|cost)|insured value"),
         (
             "refund",
-            r"refund amount|approved (?:refund|amount)|amount refunded|how much (?:was |is )?refunded",
+            r"refund amount|refund (?:mila|mili|aaya|hua|mil gaya)|approved (?:refund|amount)|amount refunded|how much (?:was |is )?refunded",
         ),
         ("net", r"net (?:amount|paid|charge\w*|cost|payment)|amount after discount"),
         ("final_charge", r"final charges?"),

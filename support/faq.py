@@ -264,6 +264,14 @@ def _shipping_scope(req: Request):
 
 
 def prioritized(req: Request):
+    if req.has("how early|how long before|how far in advance") and req.has(
+        "reach|arrive|check in|report|depart|boarding|gate"
+    ):
+        return True
+    if req.has("luggage|baggage|pets?|guide dogs?") and req.has(
+        "free|carry|permitted|allowed|what about|how much|how many|extra|allowance|can i|are there"
+    ):
+        return True
     if _general_freight(req) or _shipping_scope(req):
         return True
     if req.has("pick ?up|collect") and req.has("how long|how much time|window|within how"):
@@ -378,6 +386,50 @@ def _cancellation_bands(data, req):
     return reply(result)
 
 
+_STATUS = ("applies_to_status", "applicable_status", "booking_status")
+_REFUND_LIMIT = ("max_refund", "refund_cap", "max_refund_amount", "maximum_refund", "refund_cap_inr")
+_CUTOFF = ("hours_before_departure", "hours_before_start", "min_hours_before")
+
+
+def _quoted_refund(data, req, r):
+    s = Clause(r, set(), set(), 0).render(req)
+    require(not (re.search(r"\bAC\b", s) and req.has("non ac|without ac")))
+    pct = number(r.pick("refund_percentage", "refund_percent", "refund_pct"))
+    require(0 <= pct <= 100)
+    raw = str(r.get("body")).casefold()
+    for n in re.findall(r"(\d+(?:\.\d+)?)\s*(?:%|per ?cent)", raw):
+        require(pct == number(n))
+    if re.search(r"\bfull refund\b", raw):
+        require(pct == 100)
+    if re.search(r"\bno refund\b", raw):
+        require(pct == 0)
+    if r.has(*_STATUS):
+        s = f"For {text(r.pick(*_STATUS), 40).replace('_', ' ')} bookings — " + s
+    cap = None
+    unit = data.currency()
+    if r.has(*_REFUND_LIMIT):
+        cap = number(r.pick(*_REFUND_LIMIT))
+        require(cap >= 0 and (cap > 0 or pct == 0))
+        if r.has("refund_cap_inr"):
+            require(unit in {None, "INR"})
+            unit = "INR"
+        if cap:
+            s = s.rstrip(".") + f", capped at {money(cap, unit)}."
+    paid = re.search(
+        r"\b(?:cost|paid|fare|price|amount) (?:of |was |is )?(?:rs |inr )(\d[\d,]*(?:\.\d+)?)\b|\b(?:cost|paid|fare|price|amount) (?:of |was |is )?(\d[\d,]*(?:\.\d+)?) (?:rs|inr)\b",
+        req.q,
+    )
+    if paid:
+        value = as_number(paid[1] or paid[2])
+        require(value is not None and unit in {None, "INR"})
+        result = value * pct / 100
+        if cap is not None:
+            result = min(result, cap)
+        require(result == round(result, 2))
+        s += f" Under those conditions the refund on {money(value, 'INR')} would be {money(result, 'INR')}."
+    return reply(s)
+
+
 def _brackets(data, req):
     rows = [
         r
@@ -386,8 +438,9 @@ def _brackets(data, req):
         and allowed(r)
         and policy.current_rule(data, r)
     ]
-    if not rows or not req.has("refund|cancel|cancelled|canceled|money back"):
+    if not rows or not req.has("refund|cancel|cancelled|canceled|cancels|money back"):
         return None
+    require(len(rows) <= 256)
     if req.has("company|operator|provider|airline|carrier") and req.has(
         "cancelled|canceled|cancels|cancel"
     ):
@@ -398,7 +451,12 @@ def _brackets(data, req):
                 r"\b(?:company|operator|airline|carrier|provider)\b", policy.clause_text(r), re.I
             )
         )
-        return reply(Clause(r, set(), set(), 0).render(req))
+        require(
+            not req.has(
+                "weather|fog|medical|emergency|illness|instead|rebook|delay|if i cancel|if we cancel"
+            )
+        )
+        return _quoted_refund(data, req, r)
     m = re.search(
         r"\b(?:(more than|less than|at least|at most|over|under|exactly) )?(\d+(?:\.\d+)?|\w+) (hour|day|min) (?:before|prior|ahead)\b",
         req.q,
@@ -429,20 +487,40 @@ def _brackets(data, req):
         raw = str(r.get("body") or "").lower()
         if re.search(r"\b(?:company|operator|airline|carrier|provider)\b", raw):
             continue
-        if window := re.search(r"(\d+)\s*(?:-|–|to)\s*(\d+)\s*hours?\s*before", raw):
+        if r.has(*_STATUS):
+            status = str(r.pick(*_STATUS) or "").casefold().replace("_", " ")
+            require(
+                not req.has(
+                    "no show|miss|missed|medical|emergency|illness|proof|standby|pending|waitlist|unconfirmed|weather|flight delay"
+                )
+            )
+            if status == "no show":
+                continue
+            require(status in {"booked", "confirmed", "active", "paid"})
+            require(raw)
+            if re.search(r"\bmedical emergency with proof\b", raw):
+                continue
+        edge = number(r.pick(*_CUTOFF)) if r.has(*_CUTOFF) else None
+        if window := re.search(r"(?:between )?(\d+)\s*(?:-|–|to|and)\s*(\d+)\s*hours?\s*before", raw):
             a, b = number(window[1]), number(window[2])
-            require(b > a)
+            require(b > a and (edge is None or edge == a))
             cutoffs.update((a, b))
             bands.append((r, ((">=", a), ("<=", b))))
         elif limit := re.search(
             r"(>=|<=|>|<|more than|less than|at least|at most)\s*(\d+)\s*hours?\s*before", raw
         ):
             n = number(limit[2])
+            require(edge is None or edge == n)
             op = {"more than": ">", "less than": "<", "at least": ">=", "at most": "<="}.get(
                 limit[1], limit[1]
             )
             cutoffs.add(n)
             bands.append((r, ((op, n),)))
+        elif close := re.search(r"\bwithin (\d+) hours? (?:of|before)\b", raw):
+            n = number(close[1])
+            require(edge is None or edge == 0)
+            cutoffs.add(n)
+            bands.append((r, (("<=", n),)))
         else:
             raise Missing()
 
@@ -459,20 +537,7 @@ def _brackets(data, req):
         if within(h, request_op, hours):
             choices.add(one(row for row, tests in bands if all(within(h, op, n) for op, n in tests)))
     r = one(choices)
-    s = Clause(r, set(), set(), 0).render(req)
-    require(not (re.search(r"\bAC\b", s) and req.has("non ac|without ac")))
-    paid = re.search(
-        r"\b(?:cost|paid|fare|price|amount) (?:of |was |is )?(?:rs |inr )?(\d[\d,]*(?:\.\d+)?) (?:rs|inr)\b",
-        req.q,
-    )
-    if paid:
-        value = as_number(paid[1])
-        require(value is not None and data.currency() in {None, "INR"})
-        pct = number(r.pick("refund_percentage", "refund_percent", "refund_pct"))
-        result = value * pct / 100
-        require(result == round(result, 2))
-        s += f" Under those conditions the refund on {money(value, 'INR')} would be {money(result, 'INR')}."
-    return reply(s)
+    return _quoted_refund(data, req, r)
 
 
 def candidate(data: Data, req: Request):
@@ -584,6 +649,8 @@ def candidate(data: Data, req: Request):
         if not body or not allowed(r):
             continue
         title = concepts(label(str(r.get("heading") or "")).replace("_", " "))
+        if prompt := r.pick("question_text", "faq_question", "question"):
+            title.update(concepts(str(prompt)))
         words = concepts(str(body))
         if generic_shipping:
             if "delivery" not in title | words or not re.search(

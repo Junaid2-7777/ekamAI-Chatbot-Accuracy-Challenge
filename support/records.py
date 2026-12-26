@@ -150,7 +150,7 @@ def references(req: Request) -> tuple[str, ...]:
         req.operation in _RECORDOPS
         or req.has(_NOUN)
         or req.has(
-            "amount paid|total charge|total billed|amount charged|payment status|declared value|actual (?:start|end)"
+            "amount paid|total charge|total billed|amount charged|payment status|declared value|actual (?:start|end)|i booked|did i pay|i reserved"
         )
         or (
             req.has(
@@ -184,7 +184,7 @@ def references(req: Request) -> tuple[str, ...]:
             or req.operation in _RECORDOPS
             or req.has(_NOUN)
             or req.has(
-                "actual|scheduled|planned|total paid|payment|payment status|difference|tax|pick ?up|which (?:branch|store|shop)|this|that|same|used in|was the|did i|on it"
+                "actual|scheduled|planned|total paid|payment|payment status|difference|tax|pick ?up|which (?:branch|store|shop)|this|that|same|used in|was the|did i|on it|(?:us|uss|usi) (?:trip|flight|sailing|bus|train|journey)"
             )
         )
     ):

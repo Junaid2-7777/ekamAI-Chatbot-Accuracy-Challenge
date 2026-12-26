@@ -108,6 +108,16 @@ def _endpoints(rows, sites, req: Request, frame: Frame):
         for alias in aliases:
             if match := re.search(r"(?<!\S)" + re.escape(" ".join(tokens(alias))) + r"(?!\S)", req.q):
                 hits[(match.start(), match[0])] = name
+    if req.has(r"(?:from|to) (?!book|travel|reach|leave|reserve)\w+|से|se .*tak"):
+        # Unbound place names must not collapse into an all-destinations search.
+        require(hits)
+        if req.has(r"\w+ to \w+|from \w+(?: \w+)* to"):
+            require(
+                len(hits) == 2
+                or req.has(
+                    r"^(?:fare|price|cost|first|last|cheapest|trip|tickets?|buses?|trains?) to \w+"
+                )
+            )
     if len(hits) == 2:
         first, second = sorted(hits)
         reverse = bool(
@@ -189,8 +199,10 @@ def _departure(row: Row, data: Data):
         if dt.tzinfo:
             from zoneinfo import ZoneInfo
 
-            zone = one({r.get("timezone") for r in [row, *settings] if r.get("timezone")})
-            dt = dt.astimezone(ZoneInfo(zone))
+            zones = {r.get("timezone") for r in [row, *settings] if r.get("timezone")}
+            zone = ZoneInfo(one(zones)) if zones else timezone(data)
+            require(zone)
+            dt = dt.astimezone(zone)
         d, t = dt.date(), dt.time()
     else:
         d = date.fromisoformat(
@@ -232,6 +244,10 @@ def journey(data: Data, req: Request):
         frame = frame.edit(people=None, time=None, exclude=None)
     frame = frame.switch("journey", op)
     rows, frame = _endpoints(rows, data.rows("site"), req, frame)
+    if req.has(
+        "operator|pets?|luggage|bag|baggage|free|today night|night|weather|nightly|refund|policy|food|why|rules?|terms?|allowed|review|amenities|facilities|bus type|cancelled|canceled|delay|wifi|ticket class|route status|cancellation|how early|how long before|suspended|holiday|weekend|tomorrow night"
+    ):
+        raise Missing()
     if any(r.has("route") for r in rows):
         route = frame.get("route")
         for r in rows:
@@ -244,6 +260,9 @@ def journey(data: Data, req: Request):
             frame = frame.edit(route=route)
         else:
             require(len({r.pick("route") for r in rows}) <= 1)
+    elif any(r.has("route_code", "route_id") for r in rows):
+        require(not req.has("route|line"))
+        require(len({r.pick("route_code", "route_id") for r in rows}) == 1)
     day = requested_date(req, frame, data)
     if expression := date_expression(req):
         frame = frame.edit(date=expression)

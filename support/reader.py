@@ -157,6 +157,13 @@ class Projection:
                 expr = sql.SQL(
                     "CASE WHEN octet_length({0}::text)>8192 THEN chr(1) ELSE {0}::text END"
                 ).format(column)
+            if s.kind == "rule" and label(f.name) == "rule_note":
+                # The numeric schedule may use a note for the interval operator.
+                # Accept a closed vocabulary of short rule clauses only.
+                expr = sql.SQL("""
+                    CASE WHEN octet_length({0}::text)<=160 AND lower(btrim({0}::text)) ~
+                    '^((cancel|cancellation|cancelled|canceled|booking|confirmed|passenger|passengers|between|more|less|than|at|least|most|within|before|after|hours|hour|prior|to|departure|start|for|percent|full|no|refund|refunded|of|on|and|or|when|the|operator|provider|company|carrier|airline|by|cancels|sailing|trip|flight|train|journey|service|who|miss|boarding|show|medical|emergency|proof|with|gets|is|a|ticket|[0-9]{{1,5}}[%%]?) )*(refund|refunded|departure|start|sailing|trip|flight|train|journey|service|boarding|show|carrier|operator|company|provider|airline)[.]?$'
+                    THEN btrim({0}::text) END""").format(column)
             if s.kind == "adjustment" and label(f.name) == "adjustment_note":
                 # Classify short public pricing labels. Never project note text,
                 # even for an unfamiliar label or a conditional exception.

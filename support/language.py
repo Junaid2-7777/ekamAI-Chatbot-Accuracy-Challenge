@@ -594,7 +594,10 @@ def blocked(message: str) -> bool:
         ):
             return True
     return bool(
-        not re.match(r"^refund (?:amount|date|status)\b", q)
+        not re.match(
+            r"^refund (?:(?:amount|date|status)\b|(?:mila|mili|aaya|hua|mil gaya)(?: tha| thi| hai)?$)",
+            q,
+        )
         and re.match(
             r"^(?:cancel|refund|return|exchange|book|reserve|reschedule|renew|redirect|buy|order now|place order)\b",
             q,
