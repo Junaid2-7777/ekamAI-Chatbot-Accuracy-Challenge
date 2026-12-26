@@ -11,7 +11,7 @@ import psycopg
 from psycopg import sql
 
 from support import terms
-from support.catalog import Catalog, Edge
+from support.catalog import Catalog
 from support.evidence import number, one, require
 from support.structure import (
     ACCESS_FIELDS,
@@ -20,7 +20,6 @@ from support.structure import (
     RESTRICTED_FLAGS,
     Shape,
     label,
-    stem,
 )
 
 
@@ -195,64 +194,6 @@ class Projection:
             where=where,
         )
         return query, [args[-1], *args[:-1]]
-
-
-def _edges(cat: Catalog, shapes: dict[int, Shape]) -> list[Edge]:
-    result = []
-    for edge in cat.edges:
-        if edge.child not in shapes or edge.parent not in shapes:
-            continue
-        if all(label(n) in shapes[edge.child].fields for n in edge.source) and all(
-            label(n) in shapes[edge.parent].fields for n in edge.target
-        ):
-            result.append(edge)
-    # Propose only semantically named references. Verify uniqueness against the
-    # complete relevant parent set at lookup time, even for a declared key.
-    possible = defaultdict(list)
-    for parent in shapes.values():
-        rel = parent.relation
-        stem_name = stem(label(rel.name).split("_")[-1])
-        keys = rel.unique or tuple(
-            (c.name,)
-            for k, c in parent.fields.items()
-            if k in {f"{stem_name}_id", f"{stem_name}_code", "id", "code"}
-        )
-        for k in keys:
-            if not k or not all(label(n) in parent.fields for n in k):
-                continue
-            names = tuple(label(n) for n in k)
-            variants = {tuple(f"{stem_name}_{v}" if v in {"id", "ref", "code"} else v for v in names)}
-            if any(v.startswith(stem_name + "_") for v in names):
-                variants.add(names)
-            for variant in variants:
-                if len(variant) > 1 or any(v.startswith(stem_name + "_") for v in variant):
-                    possible[variant].append((parent, k))
-    for child in shapes.values():
-        for names, candidates in possible.items():
-            if not all(n in child.fields for n in names):
-                continue
-            parents = [
-                (p, k)
-                for p, k in candidates
-                if p.oid != child.oid
-                and all(
-                    child.fields[n].kind == p.fields[label(m)].kind
-                    for n, m in zip(names, k, strict=True)
-                )
-            ]
-            if len(parents) != 1:
-                continue
-            parent, k = parents[0]
-            if any(
-                e.child == child.oid
-                and (e.parent == parent.oid or set(map(label, e.source)) & set(names))
-                for e in result
-            ):
-                continue
-            result.append(
-                Edge(child.oid, parent.oid, tuple(child.fields[n].name for n in names), k, False, False)
-            )
-    return result
 
 
 class Data:

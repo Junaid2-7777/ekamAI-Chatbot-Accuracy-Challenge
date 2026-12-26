@@ -94,11 +94,11 @@ class Catalog:
     @cached_property
     def bindings(self):
         # Structural data lives exactly as long as this source's catalog, including refreshes.
-        from support.reader import _edges
+        from support.relationships import edges
         from support.structure import layout
 
         shapes = layout(self)
-        return shapes, tuple(_edges(self, shapes))
+        return shapes, tuple(edges(self, shapes))
 
     def relation(self, oid: int) -> Relation:
         for table in self.relations:
