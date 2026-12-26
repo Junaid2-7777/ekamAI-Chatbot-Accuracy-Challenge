@@ -550,7 +550,9 @@
       "clean_clone_non_postgres_passed": 319,
       "focused_passed": 28,
       "practice_mutation_tests_passed": 5,
-      "new_rate_tests_passed": 3
+      "new_rate_tests_passed": 3,
+      "suite_passed": 596,
+      "suite_cases": 596
     }
   }
 }

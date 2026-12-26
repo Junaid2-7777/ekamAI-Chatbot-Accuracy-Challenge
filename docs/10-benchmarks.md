@@ -118,6 +118,7 @@ With the verified practice archive, also run `uv run python -m evaluation.replay
 
 ### Release checks
 
+- **All 596 tests passed in one run** on the released implementation with the practice ZIP present. The run took 12 minutes 48 seconds. It includes the rate, membership and practice mutation tests.
 - The full suite before the transport changes passed 591/591 on `a56453f`. On `f552353`, 588 tests passed and five hit database or worker setup timeouts. An isolated rerun covering those cases passed 15/15.
 - A clean anonymous clone of `b9fd2bc` passed all 319 tests that need no PostgreSQL server. A separate 28-test selection passed, including the three new rate and membership cases. Ruff passed lint and formatting across 206 files.
 - The [narrated demo](https://drive.google.com/file/d/1mDheq2gsJT47CtZTU4yRMtBEKbHJq0S8/view?usp=drivesdk) records `f552353`. The release returned identical answers and handoff flags for all eight local practice messages and both public synthetic messages. The video uses a synthetic voice, captions and masked credentials.
