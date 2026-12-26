@@ -36,8 +36,6 @@ class Ingress:
         if scope["type"] != "http":
             return await self.app(scope, receive, send)
         path = scope["path"]
-        if scope["method"] != "POST" or path not in self.budgets:
-            return await JSONResponse(_ERROR, status_code=404)(scope, receive, send)
         sent = False
 
         async def guarded_send(message):
@@ -51,15 +49,17 @@ class Ingress:
             sent = True
             await send(message)
 
+        if scope["method"] != "POST" or path not in self.budgets:
+            return await JSONResponse(_ERROR, status_code=404)(scope, receive, guarded_send)
         fallback = JSONResponse(REFER.model_dump()) if path == "/chat" else JSONResponse(_ERROR, 503)
         if self.active[path] >= (96 if path == "/chat" else 12):
-            return await fallback(scope, receive, send)
+            return await fallback(scope, receive, guarded_send)
         self.active[path] += 1
         try:
             async with asyncio.timeout(self.budgets[path]):
                 mime = dict(scope["headers"]).get(b"content-type", b"").lower().split(b";")[0].strip()
                 if mime != b"application/json":
-                    return await JSONResponse(_ERROR, 415)(scope, receive, send)
+                    return await JSONResponse(_ERROR, 415)(scope, receive, guarded_send)
                 data = bytearray()
                 while True:
                     event = await receive()
@@ -67,13 +67,13 @@ class Ingress:
                         return
                     data.extend(event.get("body", b""))
                     if len(data) > 32768:
-                        return await JSONResponse(_ERROR, 413)(scope, receive, send)
+                        return await JSONResponse(_ERROR, 413)(scope, receive, guarded_send)
                     if not event.get("more_body"):
                         break
                 try:
                     json.loads(data.decode("utf8"), object_pairs_hook=unique)
                 except (ValueError, RecursionError):
-                    return await JSONResponse(_ERROR, 400)(scope, receive, send)
+                    return await JSONResponse(_ERROR, 400)(scope, receive, guarded_send)
 
                 async def replay():
                     return {"type": "http.request", "body": bytes(data), "more_body": False}
@@ -82,7 +82,7 @@ class Ingress:
         except Exception:
             # No exception text or validation inputs are allowed onto the wire or into logs.
             if not sent:
-                await fallback(scope, receive, send)
+                await fallback(scope, receive, guarded_send)
         finally:
             self.active[path] -= 1
 

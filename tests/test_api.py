@@ -1,7 +1,10 @@
+import asyncio
+
 import httpx
 import pytest
 
 from evaluation.http import chat, connect
+from support.api import Ingress
 
 
 @pytest.mark.postgres
@@ -58,3 +61,41 @@ def test_sanitized_inputs(live):
         assert client.post("/chat", json={"message": "X" * 33000}).status_code == 413
         assert chat(client, "unregistered", "same", "tell me something")["handoff"]
         assert b"CANARY" not in live.log.read_bytes()
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize("path", ["/connect", "/chat"])
+async def test_error_responses_keep_cache_policy(path):
+    async def unresponsive(scope, receive, send):
+        await asyncio.sleep(10)
+
+    ingress = Ingress(unresponsive, 0.03, 0.03)
+    fallback = 503 if path == "/connect" else 200
+    async with httpx.AsyncClient(
+        transport=httpx.ASGITransport(app=ingress), base_url="http://test"
+    ) as c:
+        rejected = [
+            (404, await c.get(path)),
+            (404, await c.post("/unknown", json={})),
+            (
+                400,
+                await c.post(
+                    path, content=b'{"x":1,"x":2}', headers={"content-type": "application/json"}
+                ),
+            ),
+            (415, await c.post(path, content=b"CANARY")),
+            (413, await c.post(path, json={"x": "a" * 32769})),
+            (fallback, await c.post(path, json={})),
+        ]
+        assert ingress.active[path] == 0
+        ingress.active[path] = 100
+        rejected.append((fallback, await c.post(path, json={})))
+        assert ingress.active[path] == 100
+    for expected, r in rejected:
+        assert r.status_code == expected
+        assert r.headers["cache-control"] == "private, no-store"
+        assert r.headers["x-content-type-options"] == "nosniff"
+        if expected == 200:
+            assert r.json()["handoff"] is True
+        else:
+            assert r.json() == {"error": "Request unavailable"}
