@@ -54,6 +54,7 @@ from support import (
     thresholds,
     timetable,
     units,
+    venues,
     workshops,
 )
 from support.contracts import REFER, Reply
@@ -182,6 +183,10 @@ async def answer(conn, cat, req: Request) -> tuple[Reply, Frame]:
         and not req.has(r"polic\w*|rules?|conditions?|if i|can i|usually|general|what happens.*if")
     ):
         raise Missing()
+    if venues.supported(data):
+        await data.public(conn)
+        if found := venues.resolve(data, req):
+            return found
     if courier.supported(data):
         await data.public(conn)
         if freight := courier.resolve(data, req):

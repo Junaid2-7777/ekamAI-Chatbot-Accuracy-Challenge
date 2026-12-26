@@ -28,6 +28,7 @@ from support import (
     service_rates,
     settlements,
     subscriptions,
+    venues,
     workshops,
 )
 from support.dialogue import Frame
@@ -554,6 +555,8 @@ class Purchase:
 
     async def resolve(self, conn):
         op = self.frame.operation
+        if result := venues.booking(self):
+            return result
         if result := await courier.booking(conn, self):
             return result
         if result := await delivery.receipt(conn, self):
