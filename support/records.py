@@ -27,6 +27,7 @@ from support import (
     screenings,
     service_rates,
     settlements,
+    statement,
     subscriptions,
     venues,
     workshops,
@@ -164,7 +165,7 @@ def references(req: Request) -> tuple[str, ...]:
         )
         or (
             req.has(
-                "total (?:amount )?(?:minus|less) discount|total for|total of|kitna tha|kitna thi|billed|charged|quoted|inspection|outage|total fee|total cost|paid|paid for|my loan|unpaid|kit details|kitna items|loan ref|bill|tax amount|charge for|billed on"
+                "admission cost|admission total|total admission|enroll?ment fee|total (?:amount )?(?:minus|less) discount|total for|total of|kitna tha|kitna thi|billed|charged|quoted|inspection|outage|total fee|total cost|paid|paid for|my loan|unpaid|kit details|kitna items|loan ref|bill|tax amount|charge for|billed on"
             )
             and any(len(k) >= 6 and any(c.isalpha() for c in k) for k in refs)
         )
@@ -174,6 +175,24 @@ def references(req: Request) -> tuple[str, ...]:
     ):
         return refs
     if not refs and req.has("point") and req.has("worth|value") and not req.has("order|booking|my"):
+        return ()
+    # A past transaction is not a filter on the public listing. Distinguish
+    # "how much was my advance?" from a rule about booking in advance.
+    if (
+        not refs
+        and not req.has("this|that|those|my|our|it|mera|meri|usme|same")
+        and (
+            (
+                req.has("activities|classes|courses|programs|workshops|sessions")
+                and req.has("advance booking|prebooking|reservation required|booking in advance")
+            )
+            or (
+                req.has("cheapest|lowest|least expensive")
+                and req.has("admissions?|entry|tickets|options|plans")
+                and req.has("adults?|children|people|guests")
+            )
+        )
+    ):
         return ()
     # A change to a hypothetical public policy does not inherit a past purchase.
     if (
@@ -619,6 +638,8 @@ class Purchase:
         if result := await bulk.report(conn, self):
             return result
         if result := await aftercare.tickets(conn, self):
+            return result
+        if result := await statement.report(conn, self):
             return result
         before_discount = op == "contents" and self.req.has(r"before (?:the |any )?discounts?")
         if not before_discount:

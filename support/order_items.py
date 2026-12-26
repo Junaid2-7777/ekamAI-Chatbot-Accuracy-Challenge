@@ -26,6 +26,12 @@ _DISCOUNTS = (
     "line_discount_paise",
     "item_discount_amount",
     "line_discount_usd",
+    "line_discount_cents",
+    "line_discount_eur",
+    "line_discount_gbp",
+    "line_discount_paisa",
+    "line_discount_amount_paise",
+    "line_discount_amount_cents",
 )
 
 
@@ -91,7 +97,7 @@ def _discount(data, line):
     key = one(candidates)
     amount = number(line.fields[key])
     require(amount >= 0)
-    if key.endswith("paise"):
+    if key.endswith(("_paise", "_paisa", "_cents")):
         amount /= 100
     return ledger.Amount(amount, ledger.currency_of(data, line, key))
 
@@ -101,6 +107,9 @@ def _name(purchase, line):
     if direct:
         return text(direct)
     offer = purchase.line_offer(line)
+    # An included experience is a separate product. Only the ticket itself was invoiced.
+    if offer.rows[0].has("included_activity_id", "included_activity_code", "includes_activity"):
+        return text(offer.rows[0].pick("product_name", "ticket_type", "pass_name", "plan_name", "title"))
     if menu.item(offer.rows[0]):
         return menu.label(offer.rows[0])
     if offer.pick("full_name") or offer.rows[0].has(
@@ -136,7 +145,7 @@ class Item:
     extended: ledger.Amount | None
 
 
-def describe(purchase, row):
+def describe(purchase, row, *, reconcile=False):
     data = purchase.data
     count = number(row.get("quantity"))
     require(count > 0)
@@ -160,6 +169,7 @@ def describe(purchase, row):
         if net:
             require(recorded.currency == net.currency)
             if net.value != recorded.value:
+                require(not reconcile)
                 phrase += f", which differs from the calculated {net}"
         net = recorded
     elif net and gross != net:

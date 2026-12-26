@@ -80,7 +80,7 @@ _MONETARY = {
     "amenity": "amenity_charge amenities_charge amenity_charges amenities_total amenity_total",
     "deposit": "deposit_paid deposit_amount security_deposit advance_paid deposit",
     "balance": "balance_due outstanding_amount outstanding_balance remaining_balance remaining_due balance_amount unpaid_amount amount_outstanding amount_due balance",
-    "unit": "unit_price unit_price_charged unit_rate price_per_unit rate_per_unit unit_charge billed_rate unit_price_at_order unit_price_at_sale price_at_sale price_each unit_price_at_purchase billed_unit_price",
+    "unit": "unit_price line_unit_price line_unit_rate unit_price_charged unit_rate price_per_unit rate_per_unit unit_charge billed_rate unit_price_at_order unit_price_at_sale price_at_sale price_each unit_price_at_purchase billed_unit_price",
     "line": "line_total item_total extended_price total_price total_amount subtotal line_charge",
 }
 LABELS = {

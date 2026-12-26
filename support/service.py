@@ -51,6 +51,7 @@ from support import (
     settlements,
     showings,
     staffing,
+    statement,
     stays,
     stockcells,
     subscriptions,
@@ -155,6 +156,7 @@ async def answer(conn, cat, req: Request) -> tuple[Reply, Frame]:
             or len(req.codes) > 1
             or activity.needs_catalog(req)
             or order_items.requested(req)
+            or statement.requested(data, order.header, req)
             or promotions.requested(req)
             or req.has("batch|course|class|plan")
             or bulk.supported(data)
