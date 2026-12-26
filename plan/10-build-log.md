@@ -333,3 +333,8 @@ All 11 changes in the last row picked the shorter product name in the presence o
 
 - The earliest owned public sessions recovered 25,560 seconds after registration, crossing several versions, without re-registering. All three dependent turns passed in 7.09–7.37 seconds. Repeat idle and overnight on the final version separately.
 - For a change enquiry use the booking's dated change log and charge. The original total paid cannot answer a question about a modification fee. Compare planned and actual timestamps when the user asks, separate the public change deadline from cancellation, and label a sum of two customer-quoted figures explicitly. 14 direct checks passed, including no change, missing charge, action request and mixed currencies.
+
+## Date-specific admission inventory
+
+- Resolve event, class and dated seat at their own keys. Distinguish an event actually on a particular day from a filter on a named rate. Keep boundaries and category filters through subsequent questions, then recompute a comparison or sum from the user's quantities. Never infer adjacent seats, a real payment or the availability of a class from its price.
+- 19 HTTP tests passed including the practice checks. A three-business exposed development replay answered 59 of 63 labelled factual turns with 12 of 12 expected transfers to a person. Four other turns stayed referred, covering one special request and an attempt to look up a customer history. This measures response coverage only. In the seating fixture the generated key assigned an available seat to the wrong class. Use the actual relation.

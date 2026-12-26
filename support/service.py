@@ -2,6 +2,7 @@
 
 from support import (
     activity,
+    admissions,
     aftercare,
     allowances,
     amendments,
@@ -128,6 +129,10 @@ async def answer(conn, cat, req: Request) -> tuple[Reply, Frame]:
         and not req.has(r"polic\w*|rules?|conditions?|if i|can i|usually|general|what happens.*if")
     ):
         raise Missing()
+    if admissions.supported(data):
+        await data.public(conn, stock=True)
+        if choices := admissions.resolve(data, req):
+            return choices
     if (
         faq.prioritized(req) or (req.operation == "custom" and req.has("return|refund|exchange"))
     ) and not (
