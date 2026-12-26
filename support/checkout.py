@@ -191,6 +191,7 @@ def _line(data, frame):
     require(search.subjects and not search.hits.keys() & {"city", "place"})
     require(all(" | " not in h.utterance for h in search.hits.values()))
     item = one(search.select())
+    require(all(s.active() for s in search.at_sites(item)))
     unit = item.currency(data)
     require(unit)
     n = search.count
@@ -231,6 +232,10 @@ def _add(data, req):
     require(new.subjects and not new.limit)
     require(not list(relevance.leftover(new, {noun(x) for x in "add total also too".split()})))
     frames.append(new.frame)
+    return _combine(data, req, frames)
+
+
+def _combine(data, req, frames):
     unit, price, details = _total(data, frames)
     thresholds.currency_check(req, unit)
     frame = Frame("checkout", "total").edit(lines=len(frames))
@@ -246,7 +251,102 @@ def _add(data, req):
     return reply(details + ". Combined subtotal " + money(price, unit)), frame
 
 
+def _cart(data, req):
+    """Bind independently quantified names. Do not share one item's size,
+    price or quantity with its neighbour in a compound question.
+    """
+    if (
+        not req.has("and|aur|plus")
+        or not req.has("total|subtotal|cost|how much|kitna|together|altogether|pay")
+        or req.has(
+            "stock|shipping|delivery|gst|tax|vat|with|without|remaining|before|after|discount|includes?|bought|purchase|one of|each of|or|extra|difference|buying again|under|over|already|was|did|change|instead|plus tax|additional"
+        )
+        or not any(
+            s.kind == "offer" and "product_name" in s.fields and "unit_price" in s.fields
+            for s in data.shapes.values()
+        )
+    ):
+        return None
+    pieces = re.split(r" (?:and|aur|plus) ", req.q)
+    require(len(pieces) <= 6)
+    if len(pieces) < 2:
+        return None
+    pieces[0] = re.sub(
+        r"^(?:(?:what is|what s|the|sum|how much|would|will|do|i|we|if|want|buy|get|cost|pay|for|a|total|subtotal|cost of|of|agar|main|koi|mujhe) )+",
+        "",
+        pieces[0],
+    )
+    lead = r"^(\d+|one|two|three|four|five|six|seven|eight|nine|ten|ek|teen|chaar|paanch) (.+)"
+    if not all(re.match(lead, p) for p in pieces):
+        return None
+    require(2 <= len(pieces) <= 5)
+    frames = []
+    for p in pieces:
+        count, phrase = re.match(lead, p).groups()
+        v = as_number(count)
+        require(v and 1 <= v <= 10000 and int(v) == v)
+        scoped = Search.bind(data, parse("i want " + phrase, Frame()))
+        require(
+            not scoped.limit
+            and not scoped.frame.get("quantity")
+            and scoped.subjects & {"subject", "code"}
+        )
+        require(
+            not list(
+                relevance.leftover(
+                    scoped,
+                    {
+                        "le",
+                        "lu",
+                        "toh",
+                        "to",
+                        "dono",
+                        "hoga",
+                        "lagega",
+                        "milake",
+                        "together",
+                        "altogether",
+                        "subtotal",
+                        "agar",
+                        "koi",
+                        "aayega",
+                    },
+                )
+            )
+        )
+        require(
+            all(
+                as_number(w) is None or any(i in h.positions for h in scoped.hits.values())
+                for i, w in enumerate(scoped.req.parts)
+            )
+        )
+        item = one(scoped.select())
+        require(
+            len(item.rows) == 1
+            and item.rows[0].has("unit_price")
+            and item.rows[0].has("product_name")
+            and item.active()
+        )
+        require(all(site.active() for site in scoped.at_sites(item)))
+        require(
+            not item.rows[0].has(
+                "minimum_order",
+                "min_quantity",
+                "min_order_qty",
+                "price_per_kg",
+                "pack_price",
+                "sale_unit",
+                "sell_unit",
+                "billing_unit",
+            )
+        )
+        frames.append(scoped.frame.edit(quantity=int(v)))
+    return _combine(data, req, frames)
+
+
 def quote(data, req):
+    if cart := _cart(data, req):
+        return cart
     prior = req.prior
     if (
         prior.topic in {"catalog", "checkout"}

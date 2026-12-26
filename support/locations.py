@@ -4,7 +4,8 @@ import re
 from calendar import month_abbr, month_name
 from dataclasses import replace
 
-from support import attributes, opening, policy, relevance, terms
+from support import attributes, opening, policy, ranges, relevance, terms
+from support.dialogue import Frame
 from support.evidence import Missing, date_label, number, one, qty, reply, require, text
 from support.language import noun
 from support.market import Search, add_sites, site_label
@@ -42,6 +43,14 @@ _FIELDS = {
         "screens",
         "num_screens",
         "no_of_screens",
+    ),
+    "daily_capacity": (
+        "daily_capacity",
+        "daily_order_capacity",
+        "orders_per_day",
+        "capacity_per_day",
+        "max_orders_per_day",
+        "daily_limit_orders",
     ),
     "capacity": (
         "seating_capacity",
@@ -93,7 +102,7 @@ def _site_field(r, metric):
     raw = r.pick(*_FIELDS[metric])
     if metric == "surcharge":
         return surcharge(r)
-    if metric in {"capacity", "screens", "chairs", "bays"}:
+    if metric in {"daily_capacity", "capacity", "screens", "chairs", "bays"}:
         v = number(raw)
         require(v >= 0 and int(v) == v)
         return v
@@ -102,7 +111,16 @@ def _site_field(r, metric):
     return raw
 
 
+_DAILY = r"daily (?:order )?capacity|capacity per day|capacity of .* per day|orders? per day|max(?:imum)? orders? (?:a|in a) day"
+_OPENED = r"kab (?:open|opened|establish|established) hu[ai]|opened (?:on|in which|kab)|opening (?:date|year)|when (?:was|were).*opened|when did .* originally open|established"
+_ACCEPT = r"orders? (?:accept|le|leta|kar sakta|kar sakti)|taking (?:new )?orders|accept(?:ing|s)? (?:new )?orders|orders? being accepted"
+
+
 def _metric(req, frame):
+    if req.has(_DAILY):
+        return "daily_capacity"
+    if req.has(_OPENED):
+        return "established"
     for key, pattern in (
         ("bays", r"bays?"),
         ("chairs", r"chairs?"),
@@ -211,6 +229,8 @@ def _pretty(row, metric):
     if metric in {"city", "region", "area"}:
         name = text(row.get("name")) if metric == "area" else title
         return f"{name} is in {text(v)}"
+    if metric == "daily_capacity":
+        return f"{title} has a daily capacity of {qty(v)}"
     if metric == "established":
         return f"{title} opened {'in' if str(v).isnumeric() else 'on'} {text(v)}"
     if metric in {"screens", "chairs", "bays"}:
@@ -293,23 +313,46 @@ def locate(data, req):
         return reply(
             f"{prefix}. {site_label(target, False)} is in {text(target.get('city'))}"
         ), req.prior
-    if not data.rows("site") or not (req.has(_SITE_WORDS) or req.has("floor capacity")):
+    if not data.rows("site") or not (
+        req.has(_SITE_WORDS)
+        or req.has("floor capacity")
+        or req.has(_DAILY)
+        or req.has(_OPENED)
+        or req.has(_ACCEPT)
+    ):
+        return None
+    if req.has(_DAILY) and not any(r.has(*_FIELDS["daily_capacity"]) for r in data.rows("site")):
         return None
     if not (
         req.has(
             r"which city|what city|located|floor capacity|bays?|mode|charging|oldest|kab se|kab start hu[ai]|pincode|postal code|postcode|phone|extension|opening|closing|in (?:what|which) city|active (?:branches|stores|shops|outlets)"
         )
+        or req.has(_DAILY)
+        or req.has(_OPENED)
+        or req.has(_ACCEPT)
         or (req.operation == "hours" and req.has("close|closing|open|timings"))
     ):
         return None
     if req.has(
         "available|stock|price|pick ?up|which .* (?:is offered|can i get)|buy|rent|parking fee|charge|surcharge|lowest|highest|pickup time|per hour"
     ):
-        return None
+        if not (
+            req.has(_DAILY)
+            and req.has("highest|lowest")
+            and not req.has("available|stock|price|buy|fee|charge|time")
+        ):
+            return None
     ix = Index()
     sites = data.rows("site")
     add_sites(ix, sites)
-    hits, frame = ix.search(req, req.frame("catalog", "list"))
+    frame = req.frame("catalog", "list")
+    if req.has(_DAILY) or req.has(_OPENED) or req.has(_ACCEPT):
+        frame = Frame(
+            "catalog",
+            "list",
+            tuple((k, v) for k, v in frame.slots if k in {"match_city", "match_place"}),
+        )
+    hits, frame = ix.search(req, frame)
     if not hits.keys() & {"city", "place", "feature"} and req.prior.topic == "catalog":
         return None
     search = Search(data, req, [], sites, hits, frame, None, 1)
@@ -407,6 +450,13 @@ def location(search: Search):
         | {"code", "s"}
         | {noun(w) for name, _ in asks for w in name.split()}
     )
+    if metric == "daily_capacity":
+        extra.update("jinki jiska jiske daily per order handle accept maximum limit".split())
+    if metric == "established":
+        extra.update("kis originally open na date batao start did established establish".split())
+    if req.has(_ACCEPT):
+        extra.update("accept accepting le leta taking new order kar raha rahi".split())
+        deliberate = True
     if deliberate:
         extra.update({"operate", "operating"})
     if asks:
@@ -488,6 +538,18 @@ def location(search: Search):
                 for r in places
             )
         )
+    if req.has(_ACCEPT):
+        r = one(places)
+        flag = r.pick("accepts_orders", "is_accepting_orders", "taking_orders", "accepting_orders")
+        if isinstance(flag, bool):
+            require(not flag or r.active())
+            return reply(
+                ("Yes. " if flag else "No. ")
+                + site_label(r)
+                + (" is accepting orders" if flag else " is not accepting orders")
+            )
+        require(not r.active())
+        return reply("No. " + site_label(r) + " is marked inactive")
     chosen = [r for r in places if r.active() != inactive]
     if not chosen:
         if specific:
@@ -539,8 +601,47 @@ def location(search: Search):
                 return reply(
                     f"No {state} location in this selection has a {qty(amount)}% surcharge. {names}"
                 )
-    if metric in {"screens", "surcharge", "capacity", "chairs", "bays"} and req.has(
-        "highest|most|minimum|lowest|maximum|fewest|least|smallest|largest"
+    bounds = ()
+    if metric == "daily_capacity":
+        require(
+            len({r.oid for r in places}) == 1
+            and not req.has(
+                "remaining|today|left|open slots|can i|tomorrow|yesterday|with .* order already"
+            )
+        )
+        bounds = ranges.bounds(req.q, "orders?|units?", bare=True)
+        if bounds:
+            places = [r for r in places if ranges.within(_site_field(r, metric), bounds)]
+        elif any(
+            w.isdigit() and not any(i in h.positions for h in search.hits.values())
+            for i, w in enumerate(req.parts)
+        ):
+            raise Missing()
+        if req.has("and|aur") and req.has(
+            r"(?:total|overall|all|how many).*?(?:shops?|stores?|outlets?|branches|locations?|sites?).*active|(?:total|overall|how many).*active (?:shops?|stores?|outlets?|branches|locations?|sites?)"
+        ):
+            require(
+                specific
+                and not bounds
+                and not req.has("in this city|in the city|in that city|near|nearby|there|in total there")
+            )
+            site = one(places)
+            all_sites = search.sites
+            require(
+                all(
+                    r.oid == site.oid
+                    and (r.field("enabled", "disabled") or r.has("status", "listing_status"))
+                    for r in all_sites
+                )
+            )
+            return reply(
+                _pretty(site, metric)
+                + f". Across all locations, {sum(r.active() for r in all_sites)} are active"
+            )
+    if (
+        metric in {"screens", "surcharge", "capacity", "daily_capacity", "chairs", "bays"}
+        and not bounds
+        and req.has("highest|most|minimum|lowest|maximum|fewest|least|smallest|largest")
     ):
         if places:
             extreme = min if req.has("lowest|fewest|minimum|least|smallest") else max
@@ -580,6 +681,8 @@ def location(search: Search):
         metric_lines = []
         for r in places:
             line = _pretty(r, metric)
+            if metric == "established" and req.has("city|town"):
+                require(r.get("city"))
             if metric == "established" and req.has("mode"):
                 line += ". " + _pretty(r, "mode")
             if asks:
@@ -589,7 +692,15 @@ def location(search: Search):
                     for name, neg in asks
                 )
             metric_lines.append(line)
-        return reply(". ".join(sorted(metric_lines)))
+        count = (
+            f"{len(places)} matching locations. "
+            if metric == "daily_capacity"
+            and req.has(
+                "how many (?:active |inactive )?(?:shops?|stores?|branches|locations?|sites?|outlets?)"
+            )
+            else ""
+        )
+        return reply(count + ". ".join(sorted(metric_lines)))
     if op == "hours":
         # An active location without any trading hours cannot prove it is open now.
         if (

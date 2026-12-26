@@ -21,6 +21,7 @@ _FEATURES = (
     ("waterproof", "waterproof"),
     ("wireless", "wireless cordless"),
     ("renewable", "renewable"),
+    ("care required", ""),
     ("delivery", "delivery deliverable"),
     ("pickup", "pickup collection"),
     ("breakfast", "breakfast"),
@@ -97,6 +98,7 @@ _WORDING = {
     "material": {"supplies", "materials provided"},
     "gluten free": {"gluten free"},
     "sugar free": {"sugar free"},
+    "care required": {"requires care", "require care", "need care", "needs care"},
 }
 
 
@@ -183,6 +185,10 @@ def features(search):
                     r"\b(?:without|except|excluding|not|non|no|nahi)(?: a| any)? $", req.q[: m.start()]
                 )
             )
+            if re.match(r" (?:hai )?nahi\b", req.q[m.end() :]) or re.search(
+                r"\b(?:doesn t|don t|does not|do not) $", req.q[: m.start()]
+            ):
+                negative = True
             require(form not in asks or asks[form] == negative)
             asks[form] = negative
             used.update(positions)
@@ -228,6 +234,11 @@ def features(search):
             "do",
             "suggest",
             "recommend",
+            "jinme",
+            "jo",
+            "jinko",
+            "jinhe",
+            "jisme",
             "without",
             "excluding",
             "except",
@@ -240,7 +251,9 @@ def features(search):
         form, neg = next(iter(asks.items()))
         n = one(fields[form])
         included = bool(ids) != neg
-        if n == "online":
+        if n == "care required":
+            statement = "requires care" if included else "does not require care"
+        elif n == "online":
             statement = "is offered online" if included else "is not offered online"
         elif n in {
             "remote",
@@ -252,6 +265,7 @@ def features(search):
             "renewable",
             "pet friendly",
             "unisex",
+            "perishable",
             "premium",
         } or n.endswith(" free"):
             statement = f"is {n}" if included else f"is not {n}"

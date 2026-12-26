@@ -313,7 +313,25 @@ class Search:
         index = Index()
         add_sites(index, sites)
         add_offers(index, offers)
+        # Explicit Boolean labels may overlap a product or category fragment.
+        # Keep whole product titles viable, even when they contain the word.
+        if req.has("care required|require care|requires care|need care|needs care") and any(
+            o.rows[0].has("care_required", "requires_care", "needs_care") for o in offers
+        ):
+            for role in ("subject", "category"):
+                index.exclude_fragments(role, ("care",))
         frame = req.frame("catalog", "list")
+        # Starting a new list at a shop should not inherit the last product.
+        # Keep explicit references to the earlier selection or an outlet.
+        if (
+            req.has("products|items|models")
+            and req.has("which|what|list|show|how many")
+            and not req.has(
+                "those|these|them|such|same|other|similar|its|match|matching|of the|in this category|ones|instead"
+            )
+        ):
+            slots = tuple((k, v) for k, v in frame.slots if k in {"match_city", "match_place"})
+            frame = Frame("catalog", req.operation or "list", slots)
         expand = req.has(
             r"other (?:store\w*|branches|locations?|places?)|anywhere|where else|all (?:branches|stores)|aur kaha\w*|aur where"
         )
@@ -500,7 +518,10 @@ class Search:
     def describe(self, offer, *, material=False):
         title = offer.describe(material=material)
         if attached := self.at_sites(offer):
-            title += " at " + site_label(one(attached))
+            site = one(attached)
+            title += " at " + site_label(site)
+            if not site.active():
+                title += " (location inactive)"
         return title
 
     def select(self, *, omit=(), eligible=True, ordered=True):
@@ -561,6 +582,9 @@ class Search:
             and bool(o.get("material")),
         )
         value = f"{title} costs {money(price, unit)}"
+        if self.req.has("category") and self.subjects & {"subject", "code"}:
+            category = text(o.get("category")).replace("_", " ")
+            value += f". Category {category}"
         if self.count > 1:
             quote = f"{title} costs {money(price, unit)} each. {self.count} × {money(price, unit)} = {money(price * self.count, unit)}"
             if o.rows[0].pick("stock_level") is not None:
@@ -594,6 +618,13 @@ class Search:
         return value
 
     def catalog(self):
+        if self.req.has("on sale|sale price|discounted") and self.frame.operation != "discount":
+            require(
+                all(
+                    o.for_role("original") and o.price() < o.for_role("original").amount("original")
+                    for o in self.select()
+                )
+            )
         require(
             self.subjects
             or (

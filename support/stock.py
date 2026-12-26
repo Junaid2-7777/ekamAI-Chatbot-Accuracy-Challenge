@@ -8,9 +8,64 @@ from support.matching import Hit
 from support.pricebook import linked
 
 
+def _catalogue_location(search):
+    """A product directly assigned to a shop establishes a listing there.
+    It cannot establish a stock count, delivery area, or sale at a closed shop.
+    """
+    req = search.req
+    if (
+        not req.has(r"shops?|stores?|branches|branch|outlets?|locations?")
+        or not req.has("where|which|kis|kidhar|list|show|located")
+        or not req.has("products?|items?|prices?|listed|sells?|carry|milta|milti|milte|available|kitna")
+        or req.has(
+            "stock|units?|pieces|inventory|on hand|qty|quantity|remaining|tax|gst|buy|deliver|pick ?up|ready|nearby|discount|offers?|sale|today|left|closed|inactive|total|costliest"
+        )
+        or search.count != 1
+        or search.limit
+        or any(s.kind in {"stock", "local_price"} for s in search.db.shapes.values())
+        or any(o.for_role("stock") for o in search.offers)
+    ):
+        return None
+    edges = [
+        e
+        for e in search.db.edges
+        if e.declared
+        and e.validated
+        and search.db.shapes[e.parent].kind == "site"
+        and search.db.shapes[e.child].kind == "offer"
+    ]
+    if not edges or not (search.hits.keys() & {"subject", "code", "place", "city", "category"}):
+        return None
+    edge = one(edges)
+    require(not list(relevance.leftover(search, {"saath", "located", "carry"})))
+    choices = search.select(eligible=False)
+    require(choices and all(any(r.oid == edge.child for r in o.rows) for o in choices))
+    if req.has("available") and not req.has("prices?|listed|catalogue|catalog"):
+        return None
+    if req.has("cheapest|lowest|highest|most expensive"):
+        require(all(o.active() and one(search.at_sites(o)).active() for o in choices))
+        choices = search.ranked(choices)
+    results = []
+    for item in choices:
+        place = one(search.at_sites(item))
+        title = item.describe()
+        value = f"{title} is listed at {site_label(place)}"
+        if req.has("prices?|cost|kitna|rate|cheapest|most expensive"):
+            value += f" for {money(item.price(), item.currency(search.db))}"
+        if not place.active():
+            value += ". This location is inactive"
+        if not item.active():
+            value += ". This product is inactive"
+        results.append(value)
+    require(len(set(results)) == len(choices))
+    return reply(". ".join(sorted(results)))
+
+
 def shop_offers(search: Search):
     """Resolve a site-only product request even when no child labels exist at that site."""
     req = search.req
+    if loc := _catalogue_location(search):
+        return loc
     if (
         search.subjects - {"grain"}
         or not search.hits.keys() & {"place", "city"}

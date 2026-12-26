@@ -424,7 +424,7 @@ async def answer(conn, cat, req: Request) -> tuple[Reply, Frame]:
             return policy.general(data, req), Frame("policy", op)
         return search.locations(), search.frame
     if "flag" not in search.hits:
-        relevance.check(search)
+        relevance.check(search, {"aata", "aati", "belong", "fall"} if req.has("category") else ())
     if (
         op == "stock"
         and req.has("how many")
