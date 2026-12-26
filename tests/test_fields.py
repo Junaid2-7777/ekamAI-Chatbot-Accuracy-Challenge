@@ -188,3 +188,39 @@ def test_internal_columns_do_not_define_public_facts(name, fields, kind):
         table = describe(Relation(1, "public", name, "r", tuple(cols), (), (), False))
         assert table.kind == kind
         assert not table.fields.keys() & {"internal_price", "staff_comment"}
+
+
+def test_party_roster_is_not_an_individual_booking():
+    def make(name, fields, pk):
+        columns = tuple(Column(n, i, "text", "text", True) for i, n in enumerate(fields.split(), 1))
+        return describe(Relation(3, "public", name, "r", columns, tuple(pk.split()), (), False))
+
+    ticket = make(
+        "passenger_bookings",
+        "booking_ref seat_number ticket_status trip_id passenger_name contact_address",
+        "booking_ref",
+    )
+    assert ticket.kind == "order" and {"trip_id", "seat_number", "booking_ref"} <= ticket.fields.keys()
+    assert not {"passenger_name", "contact_address"} & ticket.fields.keys()
+    for name in [
+        "booking_travelers",
+        "traveller_reservations",
+        "passenger_bookings",
+        "booking_attendees",
+    ]:
+        assert (
+            make(
+                name,
+                "booking_ref traveler_seq ticket_status age_at_travel insurance_added",
+                "booking_ref traveler_seq",
+            ).kind
+            == "hidden"
+        )
+        assert (
+            make(name, "booking_ref traveler_id booking_status age_at_travel", "booking_ref").kind
+            == "hidden"
+        )
+        assert (
+            make(name, "booking_ref attendee_id booking_status insurance_added", "attendee_id").kind
+            == "hidden"
+        )

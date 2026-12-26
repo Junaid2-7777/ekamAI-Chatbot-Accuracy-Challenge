@@ -11,6 +11,7 @@ from support import (
     bulk,
     instalments,
     ledger,
+    menu,
     policy,
     promotions,
     receipt,
@@ -478,7 +479,9 @@ class Purchase:
                 description = text(line.pick("item_name", "product_name", "service_name"))
             else:
                 offer = self.line_offer(line)
-                if offer.pick("full_name") or offer.rows[0].has(
+                if menu.item(offer.rows[0]):
+                    description = menu.label(offer.rows[0])
+                elif offer.pick("full_name") or offer.rows[0].has(
                     "roast_level", "roast_type", "grind_type", "grind_size", "bean_type"
                 ):
                     from support.retail import describe
@@ -545,6 +548,8 @@ class Purchase:
 
     async def resolve(self, conn):
         op = self.frame.operation
+        if result := await menu.receipt(conn, self):
+            return result
         if result := await amendments.recorded(conn, self):
             return result
         if result := await instalments.report(conn, self):

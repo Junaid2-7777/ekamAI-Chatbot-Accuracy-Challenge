@@ -58,6 +58,7 @@ _BASICS = {
     "shipping": "free_ship_threshold free_shipping_threshold free_delivery_threshold free_delivery_above minimum_free_shipping free_delivery_minimum minimum_for_free_delivery",
     "exchange_days": "exchange_window_days exchange_period_days",
     "return_days": "return_window_days sale_return_window_days return_period_days",
+    "order_minimum": "min_order_amount minimum_order_amount min_pickup_amount pickup_min_order minimum_pickup_amount minimum_order_value",
     "group_limit": "max_group_size maximum_group_size max_people_per_group maximum_people_per_group",
     "basket_limit": "max_items_per_order maximum_items_per_order max_order_items",
     "point_value": "loyalty_point_value point_value loyalty_point_value_inr point_value_inr value_per_point value_per_loyalty_point loyalty_point_worth",

@@ -114,8 +114,11 @@ class Index:
 
     def exclude_place_fragments(self, words):
         """A shared product noun cannot select one shop by a fragment of its name."""
+        self.exclude_fragments("place", words)
+
+    def exclude_fragments(self, role, words):
         for word in words:
-            self.terms.get((noun(word),), {}).pop(("place", False), None)
+            self.terms.get((noun(word),), {}).pop((role, False), None)
 
     def _lookup(self, phrase: tuple[str, ...], role: str | None = None):
         if phrase == ("meeting",) and phrase not in self.terms and ("conference",) in self.terms:

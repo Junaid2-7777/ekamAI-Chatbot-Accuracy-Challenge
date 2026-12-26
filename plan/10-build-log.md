@@ -338,3 +338,23 @@ All 11 changes in the last row picked the shorter product name in the presence o
 
 - Resolve event, class and dated seat at their own keys. Distinguish an event actually on a particular day from a filter on a named rate. Keep boundaries and category filters through subsequent questions, then recompute a comparison or sum from the user's quantities. Never infer adjacent seats, a real payment or the availability of a class from its price.
 - 19 HTTP tests passed including the practice checks. A three-business exposed development replay answered 59 of 63 labelled factual turns with 12 of 12 expected transfers to a person. Four other turns stayed referred, covering one special request and an attempt to look up a customer history. This measures response coverage only. In the seating fixture the generated key assigned an available seat to the wrong class. Use the actual relation.
+
+## Checkpoint 84d7d17
+
+| Test | Result |
+|---|---|
+| Untouched practice with two permutations | 55/55 both |
+| Language | 114/114, 29/29 pairs |
+| Four development businesses | 108/108 |
+| Exposed former holdout, 120 turns | 187/216 as before, 72/84 complete sessions |
+| Eight-business transfer set, exposed development | 149 correct, 32 expected handoffs, 19 zero, no observed inventions. 330/368 compared with 264/368 at 352fe24 |
+| Full pytest | 335/336. Block promotion until the passenger booking regression is resolved. |
+
+- The newly excluded party roster also hid an actual passenger booking table. Another exposed replay lost two bus replies and one change-policy answer (more than one plan had a valid rule). Accept a booking primary key with visible lifecycle evidence and no participant-grain indicators. Keep rosters and personal columns hidden. Render separately scoped plan rules together, never choose a plan on the user's behalf. The change and booking probes were restored and the third-party question still reset private state.
+- These experiments use labels generated separately for synthetic data. Verified join and arithmetic evidence takes precedence if the generated examples are inconsistent. Scores are development diagnostics. The second original set and both replacement sets remain sealed.
+
+## Food orders
+
+- Bind a portion to its actual product, active outlet and declared dietary label. A dish name containing “plate” must not turn a plate count into a different item. A kitchen's active status and seating capacity do not imply currently available seats.
+- Quote base amounts separately. Use dated adjustments for the correct SKU only. PostgreSQL projects a closed type for recognized short pricing labels, excluding the underlying free text. Do not read order notes, payment instruments or staff content. For a historical price check the local order date and reconcile the adjustment with the charged unit amount. Refer when per-piece comparison lacks a piece count. “All veg” is not proof of vegan ingredients.
+- Confirmed 100 direct checks on menus, bus bookings and admissions. 56 tests passed through the targeted suite including restored booking history, two scoped rescheduling policies, denied private fields, practice permutations, mutations, billing and settings.

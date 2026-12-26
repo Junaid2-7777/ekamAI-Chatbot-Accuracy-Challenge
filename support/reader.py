@@ -145,6 +145,18 @@ class Projection:
                 expr = sql.SQL(
                     "CASE WHEN octet_length({0}::text)>8192 THEN chr(1) ELSE {0}::text END"
                 ).format(column)
+            if s.kind == "adjustment" and label(f.name) == "adjustment_note":
+                # Classify short public pricing labels. Never project note text,
+                # even for an unfamiliar label or a conditional exception.
+                expr = sql.SQL("""
+                    CASE WHEN octet_length({0}::text)>128 OR {0}::text ~*
+                      '(^| )(not|unless|only|except|when|if|without|above|minimum|staff|internal|exclude|private|waived|restricted|under|over|no)( |$)'
+                        THEN NULL
+                      WHEN {0}::text ~* '^[a-z ]*(packing|packaging|container) (fee|charge|surcharge)$' THEN 'packing'
+                      WHEN {0}::text ~* '^weekend [a-z ]*(charge|fee)$' THEN 'weekend'
+                      WHEN {0}::text ~* '^(holiday|festival|festive|seasonal) [a-z ]*(surcharge|charge|fee)$' THEN 'seasonal'
+                      WHEN {0}::text ~* '^(surcharge|extra charge|price increase)$' THEN 'surcharge'
+                    END""").format(column)
             if key and label(f.name) in terms.VALUES:
                 # A mixed key/value relation can include credentials. Discard unrecognized
                 # values in PostgreSQL, even on a row carrying a shared reference date.

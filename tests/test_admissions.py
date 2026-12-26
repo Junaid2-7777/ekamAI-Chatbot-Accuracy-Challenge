@@ -154,3 +154,24 @@ def test_compare_seat_prices_or_filter_by_actual_day(pg, client):
     d.deny("Are there any available seats at Hills Theatre?")
     d.deny("Available seats in Velvet class?")
     d.deny("Are three seats available together for Hills Reunion?")
+
+
+def test_scope_preserved_for_different_passes(pg, client):
+    d = Desk(
+        pg,
+        client,
+        _DDL
+        + """
+    alter table policy_faq add column applies_to text;
+    update policy_faq set applies_to='Annual Pass' where rule_name='Reschedule Window';
+    insert into policy_faq values('Other tickets','Day tickets cannot be rescheduled.',true,'Day Pass');
+    """,
+    )
+    d.ask(
+        "What is the rule for rescheduling a booking?",
+        "Annual Pass",
+        "32 hours",
+        "Day Pass",
+        "cannot be rescheduled",
+    )
+    d.deny("Can I reschedule my ticket within 24 hours of the event?")

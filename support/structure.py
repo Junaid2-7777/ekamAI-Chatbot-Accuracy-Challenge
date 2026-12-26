@@ -467,6 +467,29 @@ def family(table: Relation) -> str:
             order_keys
             and words & {"traveler", "traveller", "passenger", "attendee"}
             and not words & {"fee", "price", "fare", "rate"}
+            and not (
+                len(table.pk) == 1
+                and label(table.pk[0]) in order_keys
+                and words & {"ticket", "booking", "reservation", "order", "admission"}
+                and names
+                & {
+                    "ticket_status",
+                    "booking_status",
+                    "status",
+                    "booking_timestamp",
+                    "booked_at",
+                    "order_status",
+                }
+                and not names
+                & {
+                    "traveler_seq",
+                    "traveller_seq",
+                    "passenger_number",
+                    "traveler_id",
+                    "traveller_id",
+                    "attendee_id",
+                }
+            )
         )
         or (
             "partner" in words
@@ -617,6 +640,23 @@ def family(table: Relation) -> str:
         & {"promo_id", "coupon_id", "promotion_id", "promo_code", "voucher_code", "coupon_code"}
         and names & {"discount_percent", "discount_percentage", "discount_pct", "discount_amount"}
         and names & {"promo_code", "coupon_code", "voucher_code", "promotion_code", "code"}
+        and not order_keys
+    ):
+        return "adjustment"
+    if (
+        words & {"adjustment", "surcharge", "markup"}
+        and names & {"extra_charge", "price_delta", "extra_cost", "surcharge", "price_adjustment"}
+        and names
+        & {
+            "product_code",
+            "product_id",
+            "sku",
+            "product_sku",
+            "menu_item_id",
+            "item_code",
+            "dish_id",
+            "portion_id",
+        }
         and not order_keys
     ):
         return "adjustment"
@@ -1122,6 +1162,13 @@ def allowed(column: Column, kind: str) -> bool:
     if kind == "order" and name in {"consignee_city", "sender_city", "recipient_city", "receiver_city"}:
         return True
     if kind == "site" and name in {"pin_code", "pincode", "postcode", "postal_code", "zip", "zip_code"}:
+        return True
+    if (
+        kind == "adjustment"
+        and name == "adjustment_note"
+        and column.kind in {"text", "varchar", "bpchar"}
+    ):
+        # The projection reduces this to a fixed type. No prose leaves PostgreSQL.
         return True
     if kind == "rule" and name in {"exception_note", "exclusion_note", "exceptions_note"}:
         return True

@@ -94,7 +94,7 @@ def deadline(data, req):
     ) or req.has("fee|price|how much|charge|paid|free|discount|why"):
         return None
     found = [
-        policy.clause_text(r)
+        r
         for r in data.rows("rule")
         if r.get("body")
         and faq.allowed(r)
@@ -107,7 +107,18 @@ def deadline(data, req):
     ]
     if not found:
         return None
-    rule = one(found)
+    # Plans can have different rules for the same change. Retain the scope
+    # on the answer and don't silently promote one plan to a global policy.
+    if len(found) > 1:
+        require(req.has("rules?|policy|generally|in general") and not req.codes)
+        scopes = [
+            r.pick("applies_to", "applicability", "applies_to_type", "applies_to_class") for r in found
+        ]
+        require(all(scopes) and len(set(scopes)) == len(scopes))
+        return reply(" ".join(sorted(faq.Clause(r, set(), set(), 0).render(req) for r in found))), Frame(
+            "policy", "reschedule"
+        )
+    rule = faq.Clause(one(found), set(), set(), 0).render(req)
     window = re.fullmatch(
         r"(?:date changes?|changes?|rescheduling|tickets?|bookings?) (?:are |is |can be )?(?:allowed|permitted|accepted|rescheduled) (?:only )?(?:up to|until|at least) (\d+) (hours?|days?) (?:before|prior to) (?:the )?(?:event|departure|show|class|session|trip)(?: start| time)?\.?",
         rule,

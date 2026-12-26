@@ -20,6 +20,7 @@ from support import (
     hire,
     locations,
     measures,
+    menu,
     merchandise,
     options,
     outlets,
@@ -108,6 +109,7 @@ async def answer(conn, cat, req: Request) -> tuple[Reply, Frame]:
             or req.has("batch|course|class|plan")
             or bulk.supported(data)
             or aftercare.line_request(data, req)
+            or menu.supported(data)
             or settlements.work(data, req)
             or req.has("per day|daily rate")
             or order.frame.operation in {"contents", "warranty", "return", "assembly"},
@@ -129,6 +131,10 @@ async def answer(conn, cat, req: Request) -> tuple[Reply, Frame]:
         and not req.has(r"polic\w*|rules?|conditions?|if i|can i|usually|general|what happens.*if")
     ):
         raise Missing()
+    if menu.supported(data):
+        await data.public(conn)
+        if option := menu.quote(data, req):
+            return option
     if admissions.supported(data):
         await data.public(conn, stock=True)
         if choices := admissions.resolve(data, req):
