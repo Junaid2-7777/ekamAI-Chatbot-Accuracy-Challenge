@@ -84,7 +84,7 @@ ALIASES = {
     ),
     "stock": (
         "qty_available available_qty stock_qty quantity_available available_quantity stock_quantity "
-        "available_units available_stock stock_on_hand on_hand in_stock remaining_qty "
+        "available_units available_stock stock_available stock_on_hand on_hand in_stock remaining_qty "
         "units_left stock inventory seats_left remaining_seats seats_available available_seats "
         "slots_left open_slots slots_available free_slots remaining_capacity spots_left "
         "places_left balance_qty slots free_qty spare_seats remaining_slots slots_open "
@@ -1896,7 +1896,7 @@ def describe(table: Relation) -> Shape:
     roles = {}
 
     contextual = {
-        "basis": "unit_type billing_basis pricing_unit charge_unit priced_per",
+        "basis": "unit_type billing_basis pricing_unit charge_unit priced_per unit_of_measure selling_unit sales_uom uom",
         "weight": "actual_weight_kg weight_in_grams weight_gm",
         "currency": "base_currency default_currency",
         "timezone": "default_timezone report_timezone timezone_name local_tz business_tz base_timezone",

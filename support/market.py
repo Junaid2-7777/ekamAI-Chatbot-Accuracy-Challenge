@@ -340,7 +340,14 @@ class Search:
             r"other (?:store\w*|branches|locations?|places?)|anywhere|where else|all (?:branches|stores)|aur kaha\w*|aur where"
         )
         previous = frame.get("match_place") or frame.get("match_city")
-        hits, frame = index.search(req, frame, {"place", "city"} if expand else ())
+        drop = {"place", "city"} if expand else set()
+        if (
+            req.has(r"which (?:active )?(?:stores?|branches|shops?|locations?|outlets?)")
+            and req.has("stock|available|carry|sell|have it|has it")
+            and not req.has("among these|of these|of those")
+        ):
+            drop.add("place")
+        hits, frame = index.search(req, frame, drop)
         frame = labels.constrain(offers, req, hits, frame)
         if (
             (
@@ -532,7 +539,15 @@ class Search:
             and h.positions
             for k, h in hits.items()
         ) and not req.has("those|these|them|same|that one|this one|there"):
-            frame = frame.edit(ranked=None, filter_key=None, filter_value=None, flag_requirements=None)
+            frame = frame.edit(
+                ranked=None,
+                filter_key=None,
+                filter_value=None,
+                flag_requirements=None,
+                stock_bounds=None,
+                stock_prices=None,
+                stock_currency=None,
+            )
         if frame.operation in {"minimum", "maximum"} and not req.has(
             "most guests|maximum capacity|highest capacity|maximum weight|longest|maximum kw|most seat"
         ):
@@ -551,6 +566,12 @@ class Search:
                 frame = frame.edit(ranked="maximum")
             if req.has("cheapest|cheaper|least expensive"):
                 frame = frame.edit(ranked="minimum")
+        if req.has(
+            r"how many (?:total |different )?items|total (?:number|count) of items"
+        ) and not req.has(r"in stock|units|left|available quantity|quantity|order|purchase"):
+            frame = frame.switch("catalog", "count")
+        elif frame.operation == "contents" and req.has("in stock") and req.has("which items|what items"):
+            frame = frame.switch("catalog", "stock")
         search = cls(data, req, offers, sites, hits, frame, limit, count)
         grain.constrain(search)
         return search

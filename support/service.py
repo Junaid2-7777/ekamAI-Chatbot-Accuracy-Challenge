@@ -53,6 +53,7 @@ from support import (
     staffing,
     statement,
     stays,
+    stock_filters,
     stockcells,
     subscriptions,
     terms,
@@ -322,8 +323,10 @@ async def answer(conn, cat, req: Request) -> tuple[Reply, Frame]:
     if any(s.kind == "trip" for s in data.shapes.values()) and req.operation not in {"hours", "phone"}:
         await data.public(conn, offers=False, trip=True)
         return timetable.journey(data, req)
+    quantities = stock_filters.requested(req)
     stock = (
-        req.operation == "stock"
+        quantities
+        or req.operation == "stock"
         or req.prior.operation == "stock"
         or req.prior.get("stock_filter")
         or req.has(
@@ -345,6 +348,11 @@ async def answer(conn, cat, req: Request) -> tuple[Reply, Frame]:
         and (hours := terms.hours(data, req))
     ):
         return hours
+    if quantities and any(
+        s.kind == "stock" or (s.kind == "offer" and s.candidates("stock")) for s in data.shapes.values()
+    ):
+        search = Search.bind(data, req)
+        return stock_filters.quantities(search), search.frame
     if calculation := service_rates.quote(data, req):
         return calculation
     if fee := thresholds.tier(data, req):

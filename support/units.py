@@ -1,7 +1,7 @@
 """Quotes using explicit price units and a requested physical quantity."""
 
 from support import locations, relevance
-from support.evidence import Missing, money, number, one, qty, reply, require
+from support.evidence import Missing, money, number, one, qty, reply, require, text
 from support.language import as_number, noun
 from support.market import Search, site_label
 
@@ -18,6 +18,10 @@ _UNITS = {
     "unit": "units",
     "page": "pages",
     "box": "boxes",
+    "spool": "spools",
+    "ream": "reams",
+    "tube": "tubes",
+    "pad": "pads",
     "person": "persons people head pax",
     "visit": "visits",
     "session": "sessions",
@@ -127,6 +131,18 @@ def quote(search: Search):
         "capacity|duration|stock|available units|how many|how long|hold|taken|extra cost for|difference|most expensive|cheapest|seat left"
     ):
         return None
+    if req.has(
+        "unit of measure|unit of sale|what unit|which unit|(?:ki|ka) unit kya|selling unit"
+    ) and not req.has("cost|price|rate|quantity|per unit|stock|how much|fees?"):
+        require(search.subjects)
+        relevance.check(search, {"measure", "sold", "selling", "sale"})
+        selected = one(search.select())
+        raw = selected.pick(
+            "unit_of_measure", "sales_uom", "uom", "sell_unit", "selling_unit", "sales_unit", "unit_name"
+        ) or selected.get("basis")
+        require(raw and not req.has("weight|length|size"))
+        search.frame = frame.edit(unit_count=None, measure_unit=None, quantity=None)
+        return reply(f"The selling unit for {selected.describe()} is {text(raw).replace('_', ' ')}")
     positions = {i for h in search.hits.values() for i in h.positions}
     n, unit = _qty(req, positions)
     newly_bound = any(
@@ -153,6 +169,8 @@ def quote(search: Search):
             return None
         require(unit)
         available = [o for o in available if basis(o) == unit]
+    if available and unit and any(o.get("basis") for o in available):
+        require(all(basis(o) for o in available))
     if not available or not any(basis(o) for o in available):
         if req.has("surcharge|per kg|kg|kilogram|per piece") and unit:
             raise Missing()
