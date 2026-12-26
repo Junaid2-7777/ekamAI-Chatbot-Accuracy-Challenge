@@ -486,3 +486,9 @@ All 11 changes in the last row picked the shorter product name in the presence o
 ## Multiple setting values in one turn
 
 Compound public terms must resolve every requested field. Look up the advance booking window, the explicit default adult rate and tax as independent facts. Treat a disabled cash payment option as a decisive negative. An enabled setting alone cannot prove that a particular order qualifies. A currency amount supplied with a payment question must not route to a similarly numbered order. All 18 affected configuration, inventory and carrier tests passed. The earlier subject and milestone changes passed 33/33 targeted tests.
+
+## Courses, activities and dated sessions
+
+- Distinguish the public activity from its scheduled meetings, individual enrolments and a member's pass. Resolve a class by its label or code, convert its meetings into the business time zone, and check the selected date, status, advertised start and actual start separately. Use a public instructor label only when the business publishes one explicitly.
+- Count each distinct course once when asked about combined durations. When the question asks about seats, check that total less occupied and held agrees with any separate free count. Full, cancelled and postponed sessions do not contribute usable seats. Keep only user-supplied date and time constraints. Insert another meeting and change occupancy between turns to test that the next reply still uses the requested meeting and its current state.
+- The first HTTP subset passed 17/17. The expanded calendar checks passed 38/38 against PostgreSQL. On the hosted checkpoint, three independent sources resumed their own topic after 1,236 seconds idle. The slowest reply took 7.53 seconds.

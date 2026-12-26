@@ -459,6 +459,80 @@ def _family(table: Relation) -> str:
         "reference",
         "order_ref",
     }
+    # An appointment owned by one member is distinct from a program's
+    # advertised recurring sessions. Keep login sessions out of both paths.
+    program_key = names & {
+        "class_id",
+        "class_code",
+        "course_id",
+        "course_code",
+        "activity_code",
+        "activity_id",
+        "program_id",
+        "program_code",
+        "lesson_id",
+        "experience_id",
+    }
+    schedule = (
+        bool(program_key)
+        and bool(words & {"event", "session", "calendar", "schedule", "slot"})
+        and bool(
+            names
+            & {
+                "session_start",
+                "session_start_at",
+                "event_date",
+                "session_date",
+                "session_day",
+                "planned_start_time",
+                "event_start",
+                "event_start_at",
+            }
+        )
+        and bool(
+            names
+            & {
+                "session_state",
+                "seats_booked",
+                "seat_capacity",
+                "room_label",
+                "room_name",
+                "event_status",
+                "event_state",
+                "planned_start_time",
+                "max_capacity",
+            }
+        )
+        and not (order_keys - {"session_id", "session_ref", "session_code"})
+        and not any(
+            parts(k)
+            & (
+                _PRIVATE_FIELD
+                | {
+                    "guest",
+                    "learner",
+                    "attendee",
+                    "participant",
+                    "member",
+                    "client",
+                    "registration",
+                    "enrollment",
+                    "enrolment",
+                    "accesskey",
+                    "signature",
+                }
+            )
+            for k in names
+        )
+    )
+    enrolled = (
+        bool(words & {"enrolment", "enrollment", "registration"})
+        and bool(
+            names & {"booking_id", "booking_ref", "booking_code", "reservation_id", "reservation_ref"}
+        )
+        and bool(names & {"session_id", "session_code", "session_ref"})
+        and bool(names & {"enrollment_fee", "enrolment_fee", "participant_count", "attendance_status"})
+    )
     is_class_session = bool(
         words & {"session"}
         and names
@@ -543,6 +617,8 @@ def _family(table: Relation) -> str:
         excluded.add("card")
     if (
         public_calendar
+        or schedule
+        or enrolled
         or is_class_session
         or (words & {"charging", "usage", "ride", "parking", "rental"} and order_keys)
     ):
@@ -612,6 +688,35 @@ def _family(table: Relation) -> str:
         or parts(label(table.schema)) & {"private", "internal", "auth", "audit"}
     ):
         return "hidden"
+    if enrolled:
+        return "event"
+    if schedule:
+        return "calendar"
+    if "pass" in words and any(
+        re.fullmatch(
+            r"(?:user|member|person|owner|visitor|customer|student|passenger|client)_(?:id|code|ref|name)",
+            k,
+        )
+        for k in names
+    ):
+        return "hidden"
+    if (
+        words & {"admission", "entry", "ticket"}
+        and words & {"product", "option", "type", "plan", "pass"}
+        and names & {"product_code", "product_id", "ticket_type_id", "pass_code", "sku"}
+        and names & {"product_name", "ticket_type", "plan_name", "pass_name", "title"}
+        and names & {"price", "unit_price", "base_price", "ticket_price", "price_inr", "fee"}
+        and not order_keys
+        and not any(
+            parts(n)
+            & (
+                _PRIVATE_FIELD
+                | {"member", "subscriber", "booking", "registration", "transaction", "payment", "sold"}
+            )
+            for n in names
+        )
+    ):
+        return "offer"
     if (
         words & {"repair", "service"}
         and words & {"product", "device", "model"}
@@ -1452,7 +1557,17 @@ def allowed(column: Column, kind: str) -> bool:
         }
     ):
         return True
-    if name in {"guide_name", "guide_contact", "host_name", "driver_name", "captain_name"}:
+    if name in {
+        "guide_name",
+        "guide_contact",
+        "host_name",
+        "driver_name",
+        "captain_name",
+        "instructor_name",
+        "instructor_email",
+        "teacher_name",
+        "trainer_name",
+    }:
         return False
     if kind == "offer" and name in {"flavour_note", "flavor_note"}:
         return True

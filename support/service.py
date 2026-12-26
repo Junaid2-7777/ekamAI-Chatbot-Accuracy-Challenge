@@ -37,6 +37,7 @@ from support import (
     policy,
     portions,
     pricebook,
+    programs,
     promotions,
     qualifiers,
     rates,
@@ -202,6 +203,10 @@ async def answer(conn, cat, req: Request) -> tuple[Reply, Frame]:
         await data.public(conn)
         if repair := repairs.resolve(data, req):
             return repair
+    if programs.supported(data) and programs.question(req):
+        await data.public(conn)
+        if result := programs.answer(data, req):
+            return result
     if workshops.supported(data):
         await data.public(conn)
         if selected := workshops.resolve(data, req):
