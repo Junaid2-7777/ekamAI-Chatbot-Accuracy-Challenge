@@ -37,11 +37,11 @@ _FILLER = (
     ki ke ka kya hai hain ho tha thi aap aapke aapka aapki batao bataiye bhi karo dekhna dikhao mujhe me mera meri mere
     liye aur se tak kam neeche niche zyada upar abhi ha milta milte milega milegi mil sakta chahie h
     kitna kuch kis want wale wala wali wala nahi kidhar hai sirf mein mai main wo woh ye yeh woh ab par pe iska uska isme iska
-    hua hoga hogi dena chalega hoon option chahte ko inme isme usme unme paas yahan filhal kya toh to milti hota hoti hote dikha do sakte denge kar paunga milenge stock
+    hua hoga hogi dena chalega hoon option chahte ko inme isme usme unme unke unki unka paas yahan filhal kya toh to milti hota hoti hote dikha do sakte denge kar paunga milenge stock
     है हैं क्या का की के मुझे भी तो चाहिए मिलेगा में
     agar toh jo jin jinka jinki jinme jisme jiske jinke jahan jiska jab koi
     kisi bata de dein denge dijiye zara zarra saath uske iske uski iski
-    sakti karte karta karti karun karu karoge karenge sakenge karna milta jaaye
+    hon sakti karte karta karti karun karu karoge karenge sakenge karna milta jaaye
     lagta lagte lagti lagega lagegi banega banegi banta banti
     le loon lena lene leta leti lete lenge lein chahunga kharidna kharidta
     hum hu hume aapki tum tumhare haan hui hoti rahe raha rahi
@@ -138,7 +138,7 @@ def check(search, extra=()):
         s.kind == "offer" and s.candidates("enabled") for s in search.db.shapes.values()
     ):
         extra.update({"sellable", "buyable"})
-    if req.has("pick up") and req.has("cost|price|total"):
+    if req.has("pick up") and req.has("cost|price|total|how much|kitna"):
         extra.add("pick")
     if req.has("available for purchase|available for new orders"):
         extra.update({"purchase", "order", "right"})

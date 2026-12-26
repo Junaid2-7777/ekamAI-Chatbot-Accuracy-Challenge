@@ -136,3 +136,60 @@ def test_family_and_store_state(pg, client):
     d.ask("Show the active haircare products", "Lilac", "Iris")
     d.change("update product_families set launched_on='2025-05-04' where family_code=5")
     d.ask("Show the active haircare products", "Lilac", avoid=["Iris"])
+
+
+def test_mixed_language_shopping_quantity_budget_and_exclusion(pg, client):
+    d = Desk(pg, client, _SHOP)
+    d.ask(
+        "50 ml Lilac Strength Serum ki do bottles loon toh total kitna hoga?",
+        "2 ×",
+        "502.2",
+        "50 ml",
+        avoid=["90 ml"],
+    )
+    d.ask("अगर मैं 50 ml Lilac Strength Serum की दो bottles खरीदूँ तो total कितना होगा?", "502.2", "50 ml")
+    d.ask("Agar main 50 ml Lilac Strength Serum ki 3 bottles kharidu toh total kitna padega?", "753.3")
+    d.ask("How much do bottles of the 50 ml Lilac Strength Serum cost?", "251.1", avoid=["502.2"])
+    d.ask(
+        "Do you have any 50ml bottles of Lilac Strength Serum at Alto Gardens?",
+        "38",
+        avoid=["502.2", "90 ml"],
+    )
+    d.deny("Agar main 50 ml Lilac Strength Serum ki do ya 3 bottles loon toh total kitna hoga?")
+    d.deny("Total price for -3 bottles of 50 ml Lilac Strength Serum?")
+    d.deny("Total price for −3 bottles of 50 ml Lilac Strength Serum?")
+    d.ask(
+        "Mujhe 275 rupees ke andar ek skincare product chahiye jo face mask na ho. Kya hai aapke paas?",
+        "Mist",
+        "275",
+        "Lip Balm",
+        avoid=["Mask", "427.5"],
+    )
+    d.ask(
+        "I'm looking for some skincare item below 275 rupees, but it shouldn't be a face mask. What options are there?",
+        "Lip Balm",
+        avoid=["Mask", "Mist"],
+    )
+    d.ask(
+        "Kaunse skincare products hain jo 275 se kam hon?",
+        "Fig",
+        "Lip Balm",
+        avoid=["275", "Mist", "360"],
+    )
+    d.deny("Mujhe 300 rupees ke andar skincare product chahiye jo gold scrub nahi ho")
+    d.deny("Which skincare products are under 300 INR, excluding a mask or mist?")
+    d.ask(
+        "Show me all skincare items that cost less than 275 INR, except a face mask",
+        "Lip Balm",
+        avoid=["Mask", "Mist"],
+    )
+    d.change(
+        "update product_variants set effective_price=260, discount_percent=null where variant_sku='P-050'"
+    )
+    d.ask(
+        "Mujhe 275 rupees ke andar ek skincare product chahiye jo face mask na ho. Kya hai aapke paas?",
+        "Mist",
+        "260",
+        "Lip Balm",
+        avoid=["Mask", "275"],
+    )

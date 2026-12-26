@@ -43,13 +43,48 @@ def _interval(m, counts):
     )
 
 
+def _shopping_context(q, words):
+    if "avail" in words and not re.search(r"\b(?:i|we|you|to|can|may|please|want) avail\b", q):
+        q = re.sub(r"\bavail\b", "available", q)
+    if {"stock", "available", "inventory", "copies", "milega", "milta"} & words:
+        q = re.sub(r"\b(?:kahin|kahi)(?: na (?:kahin|kahi))?(?: bhi)?\b", "anywhere", q)
+        q = re.sub(
+            r"\b(?:copies|units|pieces) (?:bache|bachi|bacha)\b", lambda m: m[0].split()[0] + " left", q
+        )
+        q = re.sub(r"\b(?:abhi )?purchase ke liye available\b", "available for purchase", q)
+        q = re.sub(r"\bbuying ke liye available\b", "available for purchase", q)
+    if {"price", "prices", "cost", "total", "kitna", "pay", "much", "value", "lagega"} & words:
+        q = re.sub(r"\b(tax|gst|vat) se pehle\b", r"before \1", q)
+        q = re.sub(
+            r"\b(?:(?:koi )?aur|baaki|baki|other|extra|additional) charges (?:lagne )?se pehle\b",
+            "before other charges",
+            q,
+        )
+        q = re.sub(r"\b(?:kitna dena |kitna pay (?:karna )?)padega\b", "kitna pay karna hoga", q)
+        q = re.sub(r"\bkitna (?:ka )?padega\b", "kitna hoga", q)
+        q = re.sub(r"\bmila kar\b", "milakar", q)
+        q = re.sub(r"\bmila ke\b", "milake", q)
+    # In a shop, "within" includes equality. Keep a strict "se kam" distinct.
+    q = re.sub(
+        r"\b((?:(?:rs|inr|usd|gbp|eur) )?\d[\d,.]*(?: (?:rs|inr|usd|gbp|eur|rupee))?) ke andar\b",
+        r"within \1",
+        q,
+    )
+    q = re.sub(r"\bkam se kam (?=\d)", "at least ", q)
+    if "check" in words and {"price", "cost", "total", "stock", "rate", "available"} & words:
+        q = re.sub(r"^(?:hey )?can you (?:please )?check (?=what |the price |how much )", "", q)
+    q = re.sub(r"\bthat particular one\b", "that one", q)
+    return q
+
+
 def shopping_words(parts: tuple[str, ...]) -> tuple[str, ...]:
     """Normalize comparisons before quantities or price limits are read."""
-    if not set(parts).intersection(
+    words = set(parts)
+    q = _shopping_context(" ".join(parts), words)
+    if not words.intersection(
         {"most", "kam", "zyada", "se", "ke", "ki", "koi", "thoda", "kitna", "kuch", "isse"}
     ):
-        return parts
-    q = " ".join(parts)
+        return tuple(q.split())
     # Keep a previous selection when "se" means "among", not "from".
     q = re.sub(r"\b(in|un) sab (?:me|mein) se\b", r"\1me se", q)
     q = re.sub(r"\b(inme|unme) sab se\b", r"\1 se", q)
@@ -75,10 +110,13 @@ def shopping_words(parts: tuple[str, ...]) -> tuple[str, ...]:
     q = re.sub(r"(?<=\d) (rs |inr )?(?:se|ke|ki) (?:under|below|neeche|niche)\b", r" \1se kam", q)
     q = re.sub(r"(?<=\d) (rs |inr )?(?:se|ke|ki) (?:above|over|upar|adhik)\b", r" \1se zyada", q)
     q = re.sub(
-        r"\b((?:(?:inr|rs|usd|gbp|eur) )?\d[\d,.]*(?: (?:inr|rs|usd|gbp|eur))?)( per (?:day|night|piece|item|kg|sheet|page|person|unit|hour|pack))? se (kam nahi|zyada nahi|kam ya barabar|zyada ya barabar|kam|zyada)\b",
+        r"\b((?:(?:inr|rs|usd|gbp|eur) )?\d[\d,.]*(?: (?:inr|rs|usd|gbp|eur))?)( (?:per|a|an) (?:day|night|piece|item|kg|sheet|page|person|unit|hour|pack))? se (kam nahi|zyada nahi|kam ya barabar|zyada ya barabar|kam|zyada|niche|neeche|upar)\b",
         lambda m: (
             {
                 "kam": "under",
+                "niche": "under",
+                "neeche": "under",
+                "upar": "over",
                 "zyada": "over",
                 "kam nahi": "at least",
                 "zyada nahi": "at most",

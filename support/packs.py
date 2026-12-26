@@ -38,7 +38,7 @@ UNIT_WORDS = frozenset(
 )
 MEASURES = rf"(?<!\w)(\d+(?:\.\d+)?)\s*({retail._DIM})\b"
 _EXCEPT = re.compile(
-    r"\b(?:(?:that (?:is|are) |but )?not|excluding|except(?: for)?|other than) (?:a |an |the )?(.+?)(?= (?:what|which|do you|please|show me|under|above|up to|below|at|within|in) |$)"
+    r"\b(?:(?:that (?:is|are) |but )?not|excluding|except(?: for)?|other than) (?:a |an |the )?(.+?)(?= (?:what|which|do you|please|show me|under|above|up to|below|at|within|in|kya hai|batao|dikhao)(?: |$)|$)"
 )
 
 
@@ -90,6 +90,16 @@ def measure(o):
 def split(req):
     req = retail.normalize(req)
     q = req.q
+    # Keep the excluded phrase for re-binding on follow-up. Do not
+    # convert a negative feature, amount or quantity to a product.
+    q = re.sub(r"\b(?:but )?it shouldn t be (?:a |an )?", "excluding ", q)
+    q = re.sub(
+        r"\bjo ([^\d]{2,70}?) (?:na|nahi) ho(?:$| (?=kya hai|batao|dikhao))",
+        r"excluding \1 ",
+        q,
+    )
+    q = re.sub(r"\b(?:looking for|show me) some\b", "show me", q)
+    q = " ".join(q.split())
     spec = {}
     quantities = bounds(q, retail._DIM, equal=True)
     if quantities:

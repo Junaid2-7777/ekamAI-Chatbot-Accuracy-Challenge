@@ -317,6 +317,9 @@ class Request:
 
 
 def parse(raw: str, prior: Frame) -> Request:
+    # Tokenization drops standalone signs. Never turn a negative quantity
+    # into a positive order. Keep hyphens inside dates and reference codes.
+    require(not re.search(r"(?<!\w)[−-]\s*\d", raw))
     parts = tokens(raw, language=True)
     require(0 < len(parts) <= 180)
     codes = tuple(dict.fromkeys(_CODES.findall(digits(raw))))

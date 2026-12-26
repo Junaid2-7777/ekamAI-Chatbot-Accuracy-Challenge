@@ -90,6 +90,36 @@ def test_public_inventory_rechecks_stock_by_location(pg, client):
     d.deny("Where exactly is Lake Audio Rentals?")
 
 
+def test_daily_rate_limits_in_mixed_language(pg, client):
+    d = Desk(pg, client, _DDL)
+    d.change("""
+        insert into product_catalog values
+          ('CAM-Y','Orchid Camera','Orchid','camera',1000,1000,false,false),
+          ('CAM-W','Ash Camera','Ash','camera',1250,1000,false,false);
+        insert into location_inventory values
+          ('I-7','LOC-1','CAM-Y',1,1), ('I-8','LOC-1','CAM-W',2,2)
+    """)
+    for rate in ("a day se kam", "per day se niche", "per day se neeche"):
+        d.ask(
+            f"Sare camera items list karo jo INR 1,000 {rate} hain aur kahin stock mein bookable hain.",
+            "Silver Vision",
+            "850",
+            avoid=["Orchid", "Ash"],
+        )
+    d.ask(
+        "INR 1,000 per day se upar ke sare camera items jo bookable in stock hai list karo",
+        "Ash",
+        "1250",
+        avoid=["Orchid", "Silver Vision"],
+    )
+    d.ask(
+        "Sare camera items list karo jo INR 1,000 a day se zyada nahi hain aur kahin stock mein bookable hain.",
+        "Silver Vision",
+        "Orchid",
+        avoid=["Ash"],
+    )
+
+
 def test_charged_values_from_one_specific_booking(pg, client):
     d = Desk(pg, client, _DDL)
     d.ask(

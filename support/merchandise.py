@@ -95,9 +95,28 @@ def _bare_count(req, positions, limits):
         if i in positions or any(s.start <= m.start() < s.end for s in limits):
             continue
         word = m[0]
-        if (val := as_number(word)) is None:
+        val = as_number(word)
+        # "Do you have ...?" and "bata do" have no multiplier. Only
+        # treat do as two in a Hindi quantity phrase, not an identifier.
+        if (
+            word == "do"
+            and i + 1 < len(req.parts)
+            and req.has("kitna|hoga|hogi|ke|ka|ki|loon|kya|agar")
+            and req.has("total|kitna|cost|pay|price")
+            and not req.has(
+                "how much do|how many do|what do|why do|do i|do you|do they|do we|do u|bata do|dikha do|kar do"
+            )
+            and (
+                noun(req.parts[i + 1])
+                in packs.UNIT_WORDS
+                | {"pack", "unit", "piece", "bottle", "jar", "box", "copy", "packet", "sheet", "tub"}
+                or (i + 1 in positions and req.has("agar|kitna|kya|hoga|hogi"))
+            )
+        ):
+            val = number(2)
+        if val is None:
             continue
-        if word == "one" and (
+        if word in {"one", "ek"} and (
             not req.parts[i + 1 :]
             or (i and req.parts[i - 1] in {"that", "which", "this", "the", "each", "cheapest"})
         ):
@@ -223,7 +242,7 @@ def _filters(req, frame, hits, offers):
         frame = frame.edit(rank=req.operation)
     if req.has(
         "available|in stock|stock|have it|has it|left|where|remain|find|aisle|shelf(?! price)|inventory|copies remaining|anywhere|ready"
-    ):
+    ) or (hits.keys() & _SITES and req.has("do (?:you|u) have|have you got")):
         frame = frame.edit(stock=1)
     if req.has("free delivery|free shipping"):
         frame = frame.edit(shipping=1)
@@ -302,8 +321,12 @@ def quote(data, req):
                 frame = frame.edit(**{"match_" + k: None})
     search = Search(data, req, offers, sites, hits, frame, None, 1)
     extra = (_EXTRA | packs.UNIT_WORDS | {"returnable", "care"}) if measured else set(_EXTRA)
-    if req.has("some stock|stock available"):
+    if req.has("some stock|stock available|with stock|in stock") and (
+        req.has("color|colour") or req.has("some stock")
+    ):
         extra.update({"some", "color", "colour"})
+    if req.has("sab|sare") and req.has("list|show|which|dikhao|batao"):
+        extra.add("sab")
     if req.has("ready") and req.has("how many|kitna"):
         extra.add("ready")
     relevance.check(search, extra)

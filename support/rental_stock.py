@@ -273,6 +273,9 @@ def answer(data, req):
     ]
     require(selected)
     limits = ranges.bounds(req.q, bare=True)
+    # A new rate constraint must bind before a previous budget can be reused.
+    if req.has(r"at most|\d[\d,.]* (?:a |per )?day se (?:kam|zyada|niche|neeche|upar)"):
+        require(limits)
     if limits:
         frame = frame.edit(budget=ranges.pack(limits))
     elif frame.get("budget"):
@@ -323,7 +326,7 @@ def answer(data, req):
     if stock:
         require(
             not req.has(
-                "total|together|deposit|cheapest|lowest|highest|most|minimum|maximum|nearest|all units|any other"
+                r"total|together|deposit|cheapest|lowest|highest|(?<!at )most|minimum|maximum|nearest|all units|any other"
             )
         )
         lines = []

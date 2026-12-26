@@ -84,6 +84,19 @@ sa सा
 si सी
 koi कोई
 kuch कुछ
+aisa ऐसा
+aise ऐसे
+aisi ऐसी
+andar अंदर अन्दर
+yaani यानी
+kahi कहीं
+milakar मिलाकर
+milake मिलाके
+padega पड़ेगा पड़ेगा
+padegi पड़ेगी पड़ेगी
+buy खरीदूँ खरीदूं खरीदू खरीदना
+jagah जगह
+ispe इसपे
 sirf सिर्फ सिर्फ़ केवल
 hon हों
 isse इससे
@@ -281,6 +294,21 @@ EQUIVALENTS.update(
         "mujhko": "mujhe",
         "milaake": "milake",
         "lu": "loon",
+        "lelu": "loon",
+        "leluu": "loon",
+        "leloon": "loon",
+        "milke": "milake",
+        "milaakar": "milakar",
+        "khareedu": "buy",
+        "kharidu": "buy",
+        "kharidun": "buy",
+        "khareedun": "buy",
+        "kharidhu": "buy",
+        "kharidna": "buy",
+        "khareedna": "buy",
+        "kharidne": "buying",
+        "sare": "all",
+        "saarey": "all",
         "waale": "wale",
         "waali": "wali",
         "waalaa": "wala",
