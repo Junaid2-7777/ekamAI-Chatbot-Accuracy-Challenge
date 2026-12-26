@@ -464,6 +464,11 @@ def family(table: Relation) -> str:
     if (
         words & (_PRIVATE_TABLE - excluded)
         or (
+            order_keys
+            and words & {"traveler", "traveller", "passenger", "attendee"}
+            and not words & {"fee", "price", "fare", "rate"}
+        )
+        or (
             "partner" in words
             and not (
                 words & {"shop", "outlet", "store"}
@@ -1093,6 +1098,24 @@ def allowed(column: Column, kind: str) -> bool:
         return True
     if kind == "rule" and name in {"exception_note", "exclusion_note", "exceptions_note"}:
         return True
+    if (
+        kind in {"offer", "tariff", "trip", "local_price"}
+        and column.numeric
+        and name
+        in {
+            "per_person_fee",
+            "per_person_rate",
+            "price_per_person",
+            "fee_per_person",
+            "rate_per_person",
+            "fare_per_person",
+            "cost_per_person",
+            "per_person_price",
+        }
+    ):
+        return True
+    if name in {"guide_name", "guide_contact", "host_name", "driver_name", "captain_name"}:
+        return False
     if kind == "offer" and name in {"flavour_note", "flavor_note"}:
         return True
     if (

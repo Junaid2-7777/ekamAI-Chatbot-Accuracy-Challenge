@@ -46,12 +46,16 @@ _FILLER = (
 
 
 def leftover(search, extra=()):
-    bound = {i for hit in search.hits.values() for i in hit.positions}
+    return unbound(search.db, search.req, search.hits, extra)
+
+
+def unbound(db, req, hits, extra=()):
+    bound = {i for hit in hits.values() for i in hit.positions}
     allowed = set(extra)
-    for s in search.db.shapes.values():
+    for s in db.shapes.values():
         if s.kind in {"offer", "site", "stock"}:
             allowed.update(noun(x) for x in tokens(label(s.relation.name)))
-    for i, s in enumerate(search.req.parts):
+    for i, s in enumerate(req.parts):
         if i in bound or noun(s) in _FILLER or noun(s) in allowed:
             continue
         if as_number(s) is not None or re.fullmatch(r"\d+(?:x\d+)+", s):

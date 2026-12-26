@@ -302,3 +302,23 @@ One feature search resolved the wrong location and a pending arrival date was mi
 
 - Classify relations from the fields that are eligible to answer a question. Hidden staff annotations should never turn a rate into a calendar or an order into a staff record. Recognize partner sites, receipt ledgers and unit prices at purchase separately from current prices.
 - 50 tests passed for field layouts, historical line prices and related flows. Rerun the structural matrix against fresh control replies from this commit, including dropped foreign keys and aliases.
+
+## 26 December UTC · second structural comparison
+
+At 2f4e263, 800 control turns and 4,000 equivalent questions on changed layouts ran through PostgreSQL and HTTP again, covering 32 previously seen synthetic businesses. Exact text comparisons include punctuation, alternative display names and missing optional details. They measure stability. A stable reply can still be wrong.
+
+| Variant | Same reply | New referral | Other change |
+|---|---:|---:|---:|
+| Permute rows and columns | 800 | 0 | 0 |
+| Quoted case and spacing | 800 | 0 | 0 |
+| No declared foreign keys | 786 | 11 | 3 |
+| Alternative labels | 796 | 3 | 1 |
+| Prefix and add distracting fields | 789 | 0 | 11 |
+
+All 11 changes in the last row picked the shorter product name in the presence of a staff column. Keep the stricter privacy rule. The alternative labels lost three responses to an order service inquiry. Without declared links several secondary events became competing booking headers and an unrelated general instalment rule appeared twice. Preserve referrals where a missing link prevents proof of absence.
+
+## Public excursions
+
+- Separate a destination from the bookable itinerary, scheduled departure and per-person price band. Filter age against the itinerary AND its rate, keep weekend adjustments visible and avoid unsupported group promises. A hypothetical private group question can resolve only against public conditions. Never answer from a personal group roster.
+- Retain the question's threshold, status, date expression and requested public code across compatible turns. Resolve them again after changes. Apply strict inequalities before computing a minimum or sum. In the exposed stress examples the generated labels missed the cheapest eligible row and included counts of 10 and 8 for a strict greater-than-10 filter. Grade from the tables.
+- 56 tests passed, including both practice shuffles, departures, age and group boundaries, altered requests and mixed-language context.

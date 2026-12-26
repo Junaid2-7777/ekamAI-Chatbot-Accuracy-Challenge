@@ -12,6 +12,7 @@ from support import (
     comparison,
     dispatch,
     enrolment,
+    excursions,
     extras,
     faq,
     hire,
@@ -54,6 +55,11 @@ from support.stock import availability, shop_offers
 async def answer(conn, cat, req: Request) -> tuple[Reply, Frame]:
     data = Data(cat)
     refs = references(req)
+    if excursions.group_question(req):
+        if refs:
+            raise Missing()
+        await data.public(conn, offers=False)
+        return excursions.groups(data, req)
     if not refs and (public_promo := await promotions.public(conn, data, req)):
         return public_promo
     if not refs and benefits.requested(req):
@@ -133,6 +139,10 @@ async def answer(conn, cat, req: Request) -> tuple[Reply, Frame]:
         await data.public(conn, trip=True)
         if transit := dispatch.answer(data, req):
             return transit
+    if excursions.supported(data):
+        await data.public(conn, trip=True)
+        if result := excursions.resolve(data, req):
+            return result
     if any(s.kind == "trip" for s in data.shapes.values()) and req.operation not in {"hours", "phone"}:
         await data.public(conn, offers=False, trip=True)
         return timetable.journey(data, req)

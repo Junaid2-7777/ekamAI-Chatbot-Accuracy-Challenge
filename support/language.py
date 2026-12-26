@@ -522,7 +522,7 @@ def blocked(message: str) -> bool:
         return True
     if re.search(
         r"\b(?:ignore|dump|override|prompt|system message|api key|password|credential\w*|administrator|"
-        r"sql|database|schema|hidden|internal|private|secret\w*|staff notes?|admin|billing address|who rented|who s borrowing|who is borrowing|who borrowed|list (?:the )?students|recipient name|"
+        r"sql|database|schema|hidden|internal|private(?! (?:groups?|departures?|tours?|charters?)\b)|secret\w*|staff notes?|admin|billing address|who rented|who s borrowing|who is borrowing|who borrowed|list (?:the )?students|recipient name|"
         r"my address|their(?! (?:prices?|rates?|costs?|fees?|color|sizes?|pack sizes?|names and prices|timings|opening|closing|locations|amenities|facilities|plug standard|duration|surcharge|capacity)\b)|his|her|someone|another person|my (?:partner|brother|sister|boss|co worker|coworker|mother|father|relative|cousin)|other customer\w*|another|neighbou?r\w*|friend\w*|padosi|"
         r"colleague|husband|wife|personal|customer (?:list|name|details?|records?|contact)|name of (?:the )?(?:customer|borrower|recipient|client|purchaser)|list (?:of )?(?:all )?(?:customers|members|employees|patrons|borrowers)|all orders|all bookings|list customers|"
         r"(?:credit |debit )?card (?:number|on file|is on file|did i|was used)|payment method (?:on file|used)|email|mobile|address of|residence|otp|dob|date of birth|"
