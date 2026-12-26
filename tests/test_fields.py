@@ -224,3 +224,26 @@ def test_party_roster_is_not_an_individual_booking():
             make(name, "booking_ref attendee_id booking_status insurance_added", "attendee_id").kind
             == "hidden"
         )
+
+
+@pytest.mark.parametrize(
+    "name,key",
+    [
+        ("class_bookings", "booking_code"),
+        ("tour_reservations", "reservation_number"),
+        ("class_package_orders", "order_reference"),
+        ("product_purchases", "purchase_ref"),
+        ("service_appointments", "appointment_key"),
+        ("catalog_list", "transaction_uuid"),
+    ],
+)
+def test_an_individual_receipt_is_never_a_public_offer(name, key):
+    fields = (key, "class_code", "order_code", "booked_at", "amount_paid_inr", "email", "customer_name")
+    for pk in [(key,), ()]:
+        for order in (fields, fields[::-1]):
+            cols = tuple(
+                Column(n, i, "text", "text", True) for i, n in enumerate(dict.fromkeys(order), 1)
+            )
+            shape = describe(Relation(80, "public", name, "r", cols, pk, (), False))
+            assert shape.kind in {"hidden", "order", "other", "event", "line"}
+            assert not {"email", "customer_name"} & shape.fields.keys()

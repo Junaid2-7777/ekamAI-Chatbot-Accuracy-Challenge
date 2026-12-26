@@ -372,6 +372,67 @@ _OFFER = set(
 
 
 def family(table: Relation) -> str:
+    kind = _family(table)
+    if kind in {"hidden", "order", "line", "event", "other"}:
+        return kind
+    # A class booking or service reservation can look like a public offering.
+    # Do this check after the ordinary role inference so it covers every
+    # public projection, including a calendar and a pricing table.
+    names = {label(c.name) for c in table.columns}
+    keys = {
+        n
+        for n in names
+        if re.fullmatch(
+            r"(?:order|booking|purchase|reservation|appointment|registration|transaction|invoice|claim|subscription|repair|job|receipt|shipment|checkout)_(?:id|ref|no|number|code|reference|uuid|key)",
+            n,
+        )
+    }
+    if keys:
+        words = parts(label(table.name))
+        primary = {label(k) for k in table.pk}
+        individual = bool(
+            names
+            & {
+                "booked_at",
+                "booked_on",
+                "paid_at",
+                "placed_at",
+                "ordered_on",
+                "invoiced_at",
+                "requested_at",
+                "booking_state",
+                "order_state",
+                "booking_status",
+                "reservation_status",
+                "order_status",
+                "payment_status",
+                "payment_method",
+                "purchase_time",
+                "customer_id",
+                "client_ref",
+                "user_ref",
+                "member_id",
+            }
+        ) or any(
+            n.startswith(("amount_paid", "total_paid", "refund_amount", "order_total")) for n in names
+        )
+        if individual or words & {
+            "order",
+            "booking",
+            "purchase",
+            "reservation",
+            "transaction",
+            "appointment",
+            "registration",
+            "claim",
+            "receipt",
+            "shipment",
+        }:
+            return "order" if primary & keys or len(keys) == 1 else "hidden"
+    return kind
+
+
+def _family(table: Relation) -> str:
     table_name = label(table.name)
     names = {label(c.name) for c in table.columns}
     words = parts(table_name)
