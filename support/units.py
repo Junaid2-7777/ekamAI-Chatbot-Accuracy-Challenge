@@ -148,7 +148,7 @@ def quote(search: Search):
     available = search.select()
     if not available:
         return None
-    if not search.subjects:
+    if not search.subjects - {"grain"}:
         if not req.has("services|items|products|options"):
             return None
         require(unit)

@@ -321,6 +321,10 @@ class Search:
             for role in ("subject", "category"):
                 index.exclude_fragments(role, ("care",))
         frame = req.frame("catalog", "list")
+        if req.has(r"all (?:active |available )?(?:services|plans|memberships)") and not req.has(
+            r"there|at that|at this|same|those|these|them|us (?:center|centre)|wahan"
+        ):
+            frame = Frame("catalog", req.operation or "list")
         # Starting a new list at a shop should not inherit the last product.
         # Keep explicit references to the earlier selection or an outlet.
         if (
@@ -596,6 +600,7 @@ class Search:
             if self.limit:
                 choices = [o for o in choices if self.limit.accepts(o.price())]
             require(choices and len({o.currency(self.db) for o in choices}) == 1)
+            grain.comparable(choices)
             target = (min if self.frame.get("ranked") == "minimum" else max)(o.price() for o in choices)
             choices = [o for o in choices if o.price() == target]
         return choices
@@ -608,6 +613,7 @@ class Search:
         require(choices)
         if self.limit or self.frame.operation in {"minimum", "maximum"}:
             require(len({o.currency(self.db) for o in choices}) == 1)
+            grain.comparable(choices)
         if self.limit:
             choices = [o for o in choices if self.limit.accepts(o.price())]
         choices = sorted(choices, key=lambda o: (o.price(), o.describe()))
@@ -625,6 +631,8 @@ class Search:
             and bool(o.get("material")),
         )
         value = f"{title} costs {money(price, unit)}"
+        if period_unit := grain.billing_period(o):
+            value += f" per {period_unit}"
         if self.req.has("category") and self.subjects & {"subject", "code"}:
             category = text(o.get("category")).replace("_", " ")
             value += f". Category {category}"

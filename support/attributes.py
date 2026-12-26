@@ -2,7 +2,7 @@
 
 import re
 
-from support import relevance
+from support import grain, relevance
 from support.evidence import Missing, date_label, money, number, one, qty, reply, require, text
 from support.language import Limit, boundary
 from support.market import Offer, Search
@@ -182,7 +182,8 @@ def features(search):
                 continue
             negative = bool(
                 re.search(
-                    r"\b(?:without|except|excluding|not|non|no|nahi)(?: a| any)? $", req.q[: m.start()]
+                    r"\b(?:without|except|excluding|not(?: (?:include|offer|have|provide|support))?|non|no|nahi)(?: a| any)? $",
+                    req.q[: m.start()],
                 )
             )
             if re.match(r" (?:hai )?nahi\b", req.q[m.end() :]) or re.search(
@@ -243,6 +244,8 @@ def features(search):
             "excluding",
             "except",
             "non",
+            "not",
+            "member",
         },
     )
     if singular:
@@ -279,13 +282,16 @@ def features(search):
     search.frame = search.frame.edit(
         flag_requirements="|".join(("-" if neg else "+") + form for form, neg in remembered.items())
     )
-    if req.operation in {"", "list"} and not search.limit:
+    if req.operation in {"", "list", "tier"} and not search.limit:
         selected = search.select()
         lines = []
         for o in selected:
             name = search.describe(o)
             if o.for_role("price") or o.for_role("original"):
-                name += f" ({money(o.price(), o.currency(search.db))})"
+                cost = money(o.price(), o.currency(search.db))
+                if unit := grain.billing_period(o):
+                    cost += f" per {unit}"
+                name += f" ({cost})"
             lines.append(name)
         require(lines)
         return reply(f"Matching options for {phrase} include " + ", ".join(sorted(lines)))
