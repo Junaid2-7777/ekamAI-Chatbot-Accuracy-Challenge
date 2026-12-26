@@ -13,6 +13,7 @@ from support import (
     capacity,
     city_rates,
     comparison,
+    courier,
     crossings,
     delivery,
     dispatch,
@@ -154,6 +155,7 @@ async def answer(conn, cat, req: Request) -> tuple[Reply, Frame]:
             or aftercare.line_request(data, req)
             or menu.supported(data)
             or delivery.supported(data)
+            or courier.supported(data)
             or screenings.supported(data)
             or repairs.supported(data)
             or workshops.supported(data)
@@ -180,6 +182,10 @@ async def answer(conn, cat, req: Request) -> tuple[Reply, Frame]:
         and not req.has(r"polic\w*|rules?|conditions?|if i|can i|usually|general|what happens.*if")
     ):
         raise Missing()
+    if courier.supported(data):
+        await data.public(conn)
+        if freight := courier.resolve(data, req):
+            return freight
     if delivery.supported(data):
         await data.public(conn)
         if result := delivery.public(data, req):

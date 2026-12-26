@@ -646,6 +646,29 @@ def _family(table: Relation) -> str:
         )
     ):
         return "offer"
+    if (
+        words & {"redirection", "rerouting", "diversion", "redirect"}
+        and order_keys
+        and names & {"redirection_fee", "rerouting_charge", "diversion_fee"}
+        and names & {"is_approved", "approved", "approval_status"}
+    ):
+        return "event"
+    if not order_keys and not any(parts(k) & (_PRIVATE_TABLE | _PRIVATE_FIELD) for k in names):
+        if (
+            words & {"restriction", "prohibition", "exclusion"}
+            and names & {"is_prohibited", "prohibited", "is_banned"}
+            and names & {"allowed_tiers", "eligible_tiers", "permitted_tiers"}
+            and names & {"category_label", "category_name", "item_category"}
+        ):
+            return "rule"
+        if (
+            words & {"promise", "window", "sla"}
+            and {"origin_city", "destination_city"} <= names
+            and names & {"tier_code", "service_code", "tier_id"}
+            and names & {"promised_days_min", "min_delivery_days"}
+            and names & {"promised_days_max", "max_delivery_days"}
+        ):
+            return "calendar"
     if duration_tariff:
         return "tariff"
     if public_calendar:

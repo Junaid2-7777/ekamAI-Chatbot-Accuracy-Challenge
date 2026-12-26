@@ -188,11 +188,21 @@ class Projection:
                       WHEN {0}::text ~* '^(holiday|festival|festive|seasonal) [a-z ]*(surcharge|charge|fee)$' THEN 'seasonal'
                       WHEN {0}::text ~* '^(surcharge|extra charge|price increase)$' THEN 'surcharge'
                     END""").format(column)
+            if key and label(f.name) == "description":
+                # Settings descriptions may include private annotations.
+                # Project only a normalized known public definition.
+                expr = sql.SQL("""CASE WHEN lower(btrim({0}::text))='free_replacement_attempts'
+                      AND lower(btrim({1}::text)) ~ '^(number of )?free redirection attempts per booking[.]?$'
+                      THEN 'free redirection attempts per booking' END""").format(
+                    sql.Identifier(key.name), column
+                )
             if key and label(f.name) in terms.VALUES:
                 # A mixed key/value relation can include credentials. Discard unrecognized
                 # values in PostgreSQL, even on a row carrying a shared reference date.
                 expr = sql.SQL(
-                    "CASE WHEN lower(btrim({0}::text)) = ANY({1}::text[]) THEN {2} "
+                    "CASE WHEN lower(btrim({0}::text))='free_replacement_attempts' "
+                    "AND {3}::text !~ '^[0-9]{{1,6}}$' THEN NULL "
+                    "WHEN lower(btrim({0}::text)) = ANY({1}::text[]) THEN {2} "
                     "WHEN lower(btrim({0}::text))='system_settings' AND {3}::text=ANY({4}::text[]) THEN {2} "
                     "WHEN lower(btrim({0}::text))='system_config' AND octet_length({3}::text)<=240 "
                     "AND {3}::text ~* {5} THEN {2} END"

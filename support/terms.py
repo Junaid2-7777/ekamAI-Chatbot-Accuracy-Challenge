@@ -79,6 +79,10 @@ _BASICS = {
     "service_duration": "default_service_duration_minutes default_duration_minutes",
     "vehicles": "max_vehicles_per_day maximum_vehicles_per_day vehicles_per_day_limit",
     "cutoff": "booking_cutoff_hours reservation_cutoff_hours",
+    "fuel": "fuel_surcharge_pct fuel_surcharge_percent fuel_surcharge_percentage",
+    "cod": "cod_handling_fee cod_fee cash_on_delivery_fee",
+    "parcel_limit": "max_parcel_weight_kg maximum_parcel_weight_kg max_weight_per_parcel_kg",
+    "redirections": "free_redirections free_redirection_attempts free_reroute_attempts free_replacement_attempts",
 }
 _FIELDS = {key: tuple(dict.fromkeys(vals.split())) for key, vals in _BASICS.items()}
 CURRENCY_ONLY = (
@@ -124,7 +128,7 @@ def values(data, role):
         if not r.active():
             continue
         for key in keys:
-            if r.fields.get(key) is not None:
+            if key != "free_replacement_attempts" and r.fields.get(key) is not None:
                 found.add(str(r.fields[key]).strip())
         name = label(str(r.pick(*KEYS) or ""))
         if (
@@ -141,6 +145,15 @@ def values(data, role):
             if role == "currency" and value in CURRENCY_ONLY:
                 found.add(value)
         elif name in keys:
+            if role == "redirections" and name == "free_replacement_attempts":
+                # A replacement is not a redirection unless the key's
+                # definition explicitly describes the latter, per booking.
+                if not re.fullmatch(
+                    r"(?:number of )?free redirection attempts per booking[.]?",
+                    str(r.pick("description") or ""),
+                    re.I,
+                ):
+                    continue
             found.add(value)
         elif role in {"currency", "timezone"} and name != "system_config":
             if m := re.fullmatch(r"([A-Z]{3})\s*[,|]\s*([A-Za-z_]+/[A-Za-z_+-]+|UTC)", value):
@@ -435,7 +448,11 @@ def tax_rate(data):
     raw = text(one(values(data, "tax")), 24)
     value = number(raw.removesuffix("%"))
     explicit = raw.endswith("%") or any(
-        any(k.endswith(("percentage", "percent", "pct")) and k in r.fields for k in _FIELDS["tax"])
+        any(
+            k.endswith(("percentage", "percent", "pct"))
+            and (k in r.fields or k == label(str(r.pick(*KEYS) or "")))
+            for k in _FIELDS["tax"]
+        )
         for r in data.rows("setting")
     )
     if not explicit and 0 < value < 1:

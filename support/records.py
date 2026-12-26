@@ -10,6 +10,7 @@ from support import (
     assets,
     bulk,
     city_rates,
+    courier,
     crossings,
     delivery,
     instalments,
@@ -553,6 +554,8 @@ class Purchase:
 
     async def resolve(self, conn):
         op = self.frame.operation
+        if result := await courier.booking(conn, self):
+            return result
         if result := await delivery.receipt(conn, self):
             return result
         if result := await repairs.booking(conn, self):
