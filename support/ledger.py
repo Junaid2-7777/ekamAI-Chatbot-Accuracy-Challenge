@@ -186,6 +186,21 @@ def currency_of(data, row, key):
     return unit
 
 
+def money_fields(names):
+    return tuple(
+        n + s for n in names.split() for s in ("", "_inr", "_usd", "_eur", "_rs", "_paise", "_cents")
+    )
+
+
+def price_of(row, data, names):
+    key = one(k for k in names if row.has(k))
+    value = number(row.pick(key))
+    require(value >= 0)
+    if key.endswith(("_paise", "_cents")):
+        value /= 100
+    return Amount(value, currency_of(data, row, key))
+
+
 def payment_state(r):
     state = r.pick(
         "payment_status",

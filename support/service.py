@@ -38,6 +38,7 @@ from support import (
     relevance,
     rental_stock,
     retail,
+    rides,
     screenings,
     service_rates,
     settlements,
@@ -160,6 +161,10 @@ async def answer(conn, cat, req: Request) -> tuple[Reply, Frame]:
         and not req.has(r"polic\w*|rules?|conditions?|if i|can i|usually|general|what happens.*if")
     ):
         raise Missing()
+    if rides.supported(data):
+        await data.public(conn, stock=True, trip=True)
+        if ride := rides.resolve(data, req):
+            return ride
     if screenings.supported(data):
         await data.public(conn)
         if schedule := screenings.resolve(data, req):

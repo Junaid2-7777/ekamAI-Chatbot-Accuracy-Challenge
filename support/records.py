@@ -20,6 +20,7 @@ from support import (
     receipt,
     rental_stock,
     returns,
+    rides,
     screenings,
     service_rates,
     settlements,
@@ -549,6 +550,8 @@ class Purchase:
 
     async def resolve(self, conn):
         op = self.frame.operation
+        if result := await rides.booking(conn, self):
+            return result
         if result := screenings.booking(self):
             return result
         if crossings.supported(self.data) and (result := crossings.booked(self)):

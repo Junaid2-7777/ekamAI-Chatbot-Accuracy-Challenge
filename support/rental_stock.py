@@ -10,19 +10,12 @@ from support.market import add_sites, site_label
 from support.matching import Index
 from support.relevance import unbound
 
-
-def _names(names):
-    return tuple(
-        n + s for n in names.split() for s in ("", "_inr", "_usd", "_eur", "_rs", "_paise", "_cents")
-    )
-
-
-_RENT = _names("daily_rate rate_per_day daily_rent rent_per_day daily_price rental_per_day")
-_DEPOSIT = _names("security_deposit refundable_deposit deposit_amount deposit")
-_DAMAGE = _names("damage_fee damage_charge damage_total")
-_LATE = _names("late_fee late_charge late_return_fee")
-_BILLED = _names("total_charged charged_amount total_charge final_charge amount_charged")
-_FULL = _names("line_subtotal subtotal line_total")
+_RENT = ledger.money_fields("daily_rate rate_per_day daily_rent rent_per_day daily_price rental_per_day")
+_DEPOSIT = ledger.money_fields("security_deposit refundable_deposit deposit_amount deposit")
+_DAMAGE = ledger.money_fields("damage_fee damage_charge damage_total")
+_LATE = ledger.money_fields("late_fee late_charge late_return_fee")
+_BILLED = ledger.money_fields("total_charged charged_amount total_charge final_charge amount_charged")
+_FULL = ledger.money_fields("line_subtotal subtotal line_total")
 _ADDRESS = (
     "address_line",
     "branch_address",
@@ -49,15 +42,6 @@ def supported(data):
         s.kind == "stock" and s.fields.keys() & set(_TOTAL) and s.candidates("stock")
         for s in data.shapes.values()
     )
-
-
-def _money(row, data, names):
-    key = one(k for k in names if row.has(k))
-    value = number(row.pick(key))
-    require(value >= 0)
-    if key.endswith(("_paise", "_cents")):
-        value /= 100
-    return ledger.Amount(value, ledger.currency_of(data, row, key))
 
 
 def _rules(data, pattern):
@@ -293,7 +277,11 @@ def answer(data, req):
         frame = frame.edit(budget=ranges.pack(limits))
     elif frame.get("budget"):
         limits = ranges.unpack(frame.get("budget"))
-    active = [r for r in selected if r.active() and ranges.within(_money(r, data, _RENT).value, limits)]
+    active = [
+        r
+        for r in selected
+        if r.active() and ranges.within(ledger.price_of(r, data, _RENT).value, limits)
+    ]
     cells = _stock(data, selected, stores)
     if not active and "product" in hits and not limits:
         row = one(selected)
@@ -303,7 +291,7 @@ def answer(data, req):
         )
         require(not specific or cells)
         return reply(
-            f"{text(row.get('name'))} is discontinued. The listed rate is {_money(row, data, _RENT)} per day"
+            f"{text(row.get('name'))} is discontinued. The listed rate is {ledger.price_of(row, data, _RENT)} per day"
         ), frame
     if req.has("waiver|cover"):
         require(not req.has("fee|cost|price|pay|how much|per day|plus|days?"))
@@ -316,8 +304,8 @@ def answer(data, req):
             )
         )
         item = one(active)
-        rate = _money(item, data, _RENT)
-        deposit = _money(item, data, _DEPOSIT)
+        rate = ledger.price_of(item, data, _RENT)
+        deposit = ledger.price_of(item, data, _DEPOSIT)
         require(rate.currency == deposit.currency)
         line = f"{text(item.get('name'))}. {qty(n)} × {qty(days)} days × {rate} per day = {money(n * days * rate.value, rate.currency)} rent"
         if specific:
@@ -342,7 +330,7 @@ def answer(data, req):
         for (place, item), (n, total) in cells.items():
             if item in active and (n > 0 or (len(active) == 1 and len(stores) == 1)):
                 lines.append(
-                    f"{text(item.get('name'))} at {site_label(place)} has {qty(n)} of {qty(total)} units available at {_money(item, data, _RENT)} per day"
+                    f"{text(item.get('name'))} at {site_label(place)} has {qty(n)} of {qty(total)} units available at {ledger.price_of(item, data, _RENT)} per day"
                 )
         if not lines:
             require(selected and active and (limits or specific or "product" in hits))
@@ -364,9 +352,9 @@ def answer(data, req):
     )
     parts = []
     if not req.has("deposit") or req.has("daily|rent|per day"):
-        parts.append(f"{_money(row, data, _RENT)} per day")
+        parts.append(f"{ledger.price_of(row, data, _RENT)} per day")
     if req.has("deposit"):
-        parts.append("deposit " + str(_money(row, data, _DEPOSIT)))
+        parts.append("deposit " + str(ledger.price_of(row, data, _DEPOSIT)))
     return reply(f"{text(row.get('name'))} — " + ", ".join(parts)), frame.switch("rental_stock", "rate")
 
 
@@ -392,7 +380,7 @@ async def booking(conn, purchase):
         )
         details = []
         if req.has("late fee|late charge|penalty|late return"):
-            fee = _money(row, data, _LATE)
+            fee = ledger.price_of(row, data, _LATE)
             details.append(f"The recorded late fee is {fee}")
             scheduled = row.pick("planned_return", "planned_return_at")
             actual = row.pick("actual_return", "actual_return_at")
@@ -408,7 +396,7 @@ async def booking(conn, purchase):
             else:
                 require(not late_explanation(req))
         if req.has("damage fee|damage charge|damage waiver"):
-            fee = _money(row, data, _DAMAGE)
+            fee = ledger.price_of(row, data, _DAMAGE)
             details.append(f"The recorded damage fee is {fee}")
             await data.children(conn, [row], "event")
             reports = [
@@ -440,15 +428,15 @@ async def booking(conn, purchase):
         )
     )
     await data.children(conn, [row], "line")
-    total = _money(row, data, _BILLED)
+    total = ledger.price_of(row, data, _BILLED)
     lines = []
     for line in purchase.lines():
         item = one(data.related(line, "offer"))
         n = number(line.get("quantity"))
         days = number(line.pick("rental_days", "days_charged", "number_days"))
         require(n > 0 and n == int(n) and days > 0 and days == int(days))
-        price = _money(line, data, _RENT)
-        full = _money(line, data, _FULL)
+        price = ledger.price_of(line, data, _RENT)
+        full = ledger.price_of(line, data, _FULL)
         require(
             full.currency == total.currency == price.currency and full.value == price.value * days * n
         )
@@ -456,7 +444,7 @@ async def booking(conn, purchase):
             f"{qty(n)} × {text(item.get('name'))} for {qty(days)} days at {price} per day ({full})"
         )
         if line.pick("damage_waiver_added", "waiver_added") is True:
-            cost = _money(line, data, _names("waiver_cost waiver_fee"))
+            cost = ledger.price_of(line, data, ledger.money_fields("waiver_cost waiver_fee"))
             require(cost.currency == total.currency)
             description += f", waiver listed at {cost}"
         lines.append(description)
