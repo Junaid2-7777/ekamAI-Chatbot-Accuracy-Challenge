@@ -455,8 +455,8 @@ def protected(q: str, raw: str) -> bool:
     # Detect a person's name attached to a history lookup in Hindi or English.
     # Exclude common self references, policy predicates and explicit price queries.
     for m in re.finditer(
-        rf"\b([a-z]{{2,}})(?:(?: ka| ki| ke)(?: koi| last| recent| cancelled| canceled){{0,2}} (?:{_ACCOUNT})|"
-        rf" ne (?:aakhri|kitna|{_ACCOUNT}|paid|pay)|['’]s (?:{_ACCOUNT}))\b",
+        rf"\b([a-z]{{2,}})(?:(?: ka| ki| ke)(?: (?:paas|koi|last|recent|cancelled|canceled|care|service|class|event|workshop|group|visit|ticket|activity|repair|tour|hotel|car|gym|private|rental)){{0,3}} (?:{_ACCOUNT})|"
+        rf" ne (?:aakhri|kitna|last|recent|kab|pich[lh]\w*|{_ACCOUNT}|paid|pay)|['’]s (?:{_ACCOUNT}))\b",
         raw,
     ):
         if m[1] not in {

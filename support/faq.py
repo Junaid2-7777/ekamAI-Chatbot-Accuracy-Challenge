@@ -681,6 +681,16 @@ def candidate(data: Data, req: Request):
         keys.add("refund")
     if not keys:
         return None
+    # A listing or an attribute question is not answered by an unrelated
+    # policy about the same item. Full terms also need a matching topic.
+    if (
+        req.has("which|list|show me")
+        and req.has("items|products|events|sessions|classes")
+        and not req.has(
+            "polic\\w*|rules?|terms?|conditions?|eligib\\w*|exempt|allowed|covered|can i|can be"
+        )
+    ):
+        return None
     requested = keys & {
         "refund",
         "return",
@@ -748,6 +758,17 @@ def candidate(data: Data, req: Request):
             words.add("grace")
         if r.pick("is_refundable") is True:
             words.add("refund")
+        if "discount" in keys and not {
+            "discount",
+            "deal",
+            "concession",
+            "off",
+            "waive",
+            "waived",
+            "reduction",
+            "save",
+        } & (title | words):
+            continue
         if keys & {"cod", "deal"} - (title | words):
             continue
         overlap = (title | words) & keys

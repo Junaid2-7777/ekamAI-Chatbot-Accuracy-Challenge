@@ -423,6 +423,32 @@ class Purchase:
                     if actual
                     else "No actual pickup is recorded"
                 )
+        # Generic service milestones do not certify arrival or delivery.
+        schedule = header.pick("scheduled_for", "scheduled_at")
+        completed = header.field("delivered") in {"completed_at", "completed_on", "fulfilled_at"}
+        if schedule or (completed and lower != "delivered"):
+            if self.req.has(
+                "when.*deliver|when.*arriv|delivery date|delivered|on time|late|early|delay"
+            ):
+                require(delivered and not completed and not self.req.has("late|early|delay|on time"))
+            if schedule:
+                parts.append("Scheduled for " + _render_date(self.data, schedule))
+            if completed and delivered:
+                parts.append("Completed on " + _render_date(self.data, delivered))
+            elif delivered:
+                parts.append("Delivered on " + _render_date(self.data, delivered))
+            elif self.req.has("completed|completion|finished"):
+                require(completed)
+                parts.append("No completion time is recorded")
+            if self.req.has("date|when|kab|time"):
+                require(schedule or delivered)
+            if self.req.has("scheduled"):
+                require(schedule)
+            if shipped:
+                parts.append("Dispatched on " + _render_date(self.data, shipped))
+            if promised and header.field("promised") != "scheduled_for":
+                parts.append("Expected on " + _render_date(self.data, promised))
+            return reply(". ".join(parts))
         if delivered:
             parts.append(f"Delivered on {_render_date(self.data, delivered)}")
         elif shipped:
@@ -555,6 +581,13 @@ class Purchase:
 
     async def resolve(self, conn):
         op = self.frame.operation
+        # Payment evidence says nothing about the customer's arrival.
+        if self.req.has(
+            r"i (?:was|am|arrived|got there|reached)|we (?:were|arrived|reached)|stuck in traffic"
+        ) and self.req.has(
+            "how late|time i was late|late i was|late we were|qualify for|how many min late"
+        ):
+            raise Missing()
         if result := venues.booking(self):
             return result
         if result := await courier.booking(conn, self):
@@ -721,6 +754,10 @@ class Purchase:
             require(
                 not self.req.has(
                     "seat|kit|details|outage|inspection|credits|deposit|refund|damage|quoted|trip|when|which|where was|what did|time|reason|charged|bill|fee|invoice|pickup|payment|amount|discount|planned|how much|was used|which|what about|procedure|value|price|unit|door|cost|pay|collect|warranty|distance|eligible|approved|kwh|kilometre|wear|rate|type|age|number of|duration|hours spent|can i|how many|can you change|allowed"
+                )
+                or (
+                    self.req.has("scheduled|completed|completion")
+                    and self.header.has("scheduled_for", "scheduled_at")
                 )
                 or self.req.has(
                     "delivered|kab deliver|delivery date|on time|arrive|late|early|dispatched|shipped|status of (?:my |the )?bill|booking status|invoice status"
