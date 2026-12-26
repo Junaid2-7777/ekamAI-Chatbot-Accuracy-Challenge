@@ -203,13 +203,17 @@ def _service(search, local, matched, prices):
     return reply(". ".join(lines))
 
 
-def quote(data, req):
-    """Never substitute a catalog rate for a missing outlet rate."""
-    sources = {
+def rate_tables(data):
+    return {
         s.oid
         for s in data.shapes.values()
         if s.kind == "offer" and any(k.startswith(_PRICE) for k in s.candidates("price"))
     }
+
+
+def quote(data, req):
+    """Never substitute a catalog rate for a missing outlet rate."""
+    sources = rate_tables(data)
     if not sources:
         return None
     parents = {

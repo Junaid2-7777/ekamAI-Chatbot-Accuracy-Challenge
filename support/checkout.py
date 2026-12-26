@@ -9,11 +9,12 @@ import re
 from dataclasses import dataclass, replace
 from decimal import Decimal
 
-from support import baskets, faq, policy, relevance, terms, thresholds
+from support import baskets, faq, grain, outlets, policy, relevance, terms, thresholds
 from support.dialogue import Frame
 from support.evidence import Missing, money, number, one, reply, require, text
 from support.language import Limit, as_number, noun, parse
-from support.market import Search
+from support.market import Search, add_sites, site_label
+from support.matching import Index
 from support.ranges import bounds
 
 _SIMPLE = set(
@@ -185,6 +186,60 @@ def _explicit(req):
     return Limit("eq", value)
 
 
+@dataclass(frozen=True)
+class Line:
+    currency: str
+    amount: Decimal
+    description: str
+    basis: str
+
+
+def _basis(item):
+    kind = grain.kind(item.rows[0].shape)
+    if kind not in {"plan", "service"}:
+        require(not grain.billing_period(item))
+        return "item"
+    require(len(item.rows) == 1)
+    row = item.rows[0]
+    require(
+        not row.has(
+            "minimum_order",
+            "minimum_units",
+            "minimum_minutes",
+            "minimum_charge",
+            "minimum_fee",
+            "billing_unit",
+            "price_unit",
+            "rate_unit",
+            "charge_unit",
+            "per_person_fee",
+            "price_per_person",
+            "hourly_rate",
+            "price_per_hour",
+            "charge_per_km",
+            "per_km_rate",
+            "unit_of_measure",
+            "per_unit_fee",
+            "billing_increment",
+        )
+    )
+    period = grain.billing_period(item)
+    if kind == "plan":
+        require(period in {"day", "week", "month", "year"})
+        return period
+    require(not period)
+    # Only a single catalogue fee can stand on its own here. A price
+    # per unit of work needs a separate quote with a known billing unit.
+    price = row.field("price") or row.field("original") or ""
+    require(
+        re.fullmatch(
+            r"(?:base_price|base_fee|base_charge|standard_price|base_rate|listed_price|flat_fee|price|service_fee|fee|standard_fee|sale_price|selling_price|discounted_price|current_price|price_per_session)(?:_inr|_rs|_usd|_eur|_gbp|_paise|_cents)?",
+            price,
+        )
+    )
+    return "service"
+
+
 def _line(data, frame):
     require(frame.topic == "catalog" and not frame.get("budget") and not frame.get("ranked"))
     search = Search.bind(data, parse("price", frame))
@@ -197,10 +252,15 @@ def _line(data, frame):
     n = search.count
     cost = item.price()
     require(0 <= cost and 0 < n <= 100000)
-    return (
-        unit,
-        cost * n,
-        f"{search.describe(item)}. {n} × {money(cost, unit)} = {money(n * cost, unit)}",
+    basis = _basis(item)
+    require(not frame.get("per") or basis == frame.get("per"))
+    rate = money(cost, unit)
+    if basis == "service":
+        rate += " listed service fee"
+    elif basis != "item":
+        rate += " per " + basis
+    return Line(
+        unit, cost * n, f"{search.describe(item)}. {n} × {rate} = {money(n * cost, unit)}", basis
     )
 
 
@@ -217,9 +277,10 @@ def _frames(frame):
 def _total(data, frames):
     require(1 <= len(frames) <= 5)
     items = [_line(data, f) for f in frames]
-    unit = one({item[0] for item in items})
-    price = sum(item[1] for item in items)
-    return unit, price, ". ".join(item[2] for item in items)
+    unit = one({item.currency for item in items})
+    basis = one({item.basis for item in items})
+    price = sum(item.amount for item in items)
+    return unit, price, ". ".join(item.description for item in items), basis
 
 
 def _add(data, req):
@@ -236,7 +297,7 @@ def _add(data, req):
 
 
 def _combine(data, req, frames):
-    unit, price, details = _total(data, frames)
+    unit, price, details, basis = _total(data, frames)
     thresholds.currency_check(req, unit)
     frame = Frame("checkout", "total").edit(lines=len(frames))
     for i, f in enumerate(frames):
@@ -244,11 +305,88 @@ def _combine(data, req, frames):
             **{
                 f"{i}_{k}": v
                 for k, v in f.slots
-                if k.startswith("match_") or k in {"quantity", "label_size", "label_unit"}
+                if k.startswith("match_") or k in {"quantity", "label_size", "label_unit", "per"}
             }
         )
-    require(_total(data, _frames(frame)) == (unit, price, details))
-    return reply(details + ". Combined subtotal " + money(price, unit)), frame
+    require(_total(data, _frames(frame)) == (unit, price, details, basis))
+    return reply(_summary(details, price, unit, basis)), frame
+
+
+def _summary(details, price, unit, basis):
+    amount = money(price, unit)
+    if basis == "service":
+        return f"{details}. Combined listed service fees {amount}"
+    if basis != "item":
+        return f"{details}. Combined fees {amount} per {basis}"
+    return f"{details}. Combined subtotal {amount}"
+
+
+_TOGETHER = "dono|together|combined|milakar|milkar|milake|ek saath|altogether|jointly|in total"
+_DURATIONS = r"(?:for (?:one |a |1 )?|per |(?:ek |1 |one ))(month|week|day|year)(?: ke liye)?\b|monthly|weekly|daily|yearly|annually"
+
+
+def _period(req):
+    spans = list(re.finditer(r"\b(?:" + _DURATIONS + r")\b", req.q))
+    if not spans:
+        return "", req.q
+    match = one(spans)
+    unit = (
+        match[1]
+        or {"monthly": "month", "weekly": "week", "yearly": "year", "annually": "year", "daily": "day"}[
+            match[0]
+        ]
+    )
+    return unit, (req.q[: match.start()] + req.q[match.end() :]).replace("  ", " ").strip()
+
+
+def _at_each(data, req):
+    """A hypothetical base-price total cannot confirm supply at either site."""
+    left = re.fullmatch(
+        r"(.+?) (?:aur|and) (.+?) (?:dono |both )?(?:centers|centres|branches|locations|outlets|workshops) (?:par |pe |mein )?(?:ek ek|one each) (.+?)",
+        req.q,
+    )
+    right = re.fullmatch(
+        r"(?:how much (?:would it cost )?(?:for )?|total (?:cost )?for )?(?:a |one )?(.+?) (?:once )?(?:at|in) (.+?) (?:and|aur) (.+?) (?:one )?each(?: in total)?",
+        req.q,
+    )
+    if not left and not right:
+        return None
+    a, b, thing = left.groups() if left else (right[2], right[3], right[1])
+    sites = data.rows("site")
+    index = Index()
+    add_sites(index, sites)
+    places = []
+    for user in (a, b):
+        query = parse(user, Frame())
+        hits, _ = index.search(query, Frame())
+        require(
+            hits
+            and set(hits) <= {"city", "place"}
+            and set(range(len(query.parts))) == {i for hit in hits.values() for i in hit.positions}
+        )
+        site = one([s for i, s in enumerate(sites) if all(i in hit.values for hit in hits.values())])
+        require(site.active() and site not in places)
+        places.append(site)
+    search = Search.bind(data, parse(thing, Frame()))
+    require(search.subjects & {"code", "subject"} and not search.at_sites(one(search.select())))
+    require(not (search.limit or search.frame.get("quantity") or search.hits.keys() & {"city", "place"}))
+    require(not list(relevance.leftover(search, {"karwaye", "karvaye", "karwaun", "karwana", "karaye"})))
+    require(
+        all(
+            as_number(p) is None or any(i in h.positions for h in search.hits.values())
+            for i, p in enumerate(search.req.parts)
+        )
+    )
+    require(
+        not any(s.kind in {"local_price", "stock", "tariff", "calendar"} for s in data.shapes.values())
+    )
+    line = _line(data, search.frame.edit(quantity=2))
+    thresholds.currency_check(req, line.currency)
+    require(line.basis == "service")
+    labels = " and ".join(site_label(s) for s in places)
+    return reply(
+        f"At the listed rate, one service each at {labels} would cost {money(line.amount, line.currency)}. {line.description}. Availability at those locations is unconfirmed"
+    ), Frame("estimate", "total")
 
 
 def _cart(data, req):
@@ -259,31 +397,70 @@ def _cart(data, req):
         not req.has("and|aur|plus")
         or not req.has("total|subtotal|cost|how much|kitna|together|altogether|pay")
         or req.has(
-            "stock|shipping|delivery|gst|tax|vat|with|without|remaining|before|after|discount|includes?|bought|purchase|one of|each of|or|extra|difference|buying again|under|over|already|was|did|change|instead|plus tax|additional"
+            "stock|shipping|delivery|gst|tax|taxes|vat|with|without|remaining|before|after|discount|includes?|bought|purchase|one of|each of|or|extra|difference|buying again|under|over|already|was|did|change|instead|plus tax|additional|cheaper|cheapest|save|not|nahi|except|exclude|minus|refund|available|cashback|card|member|coupon|free|balance|installments|booked|deposit|net|actual|final|off|percent|duration|long|time|hours|minutes|km|credits?|points?|loyalty|sessions?|visits?|class(?:es)?|days?|validity"
         )
         or not any(
-            s.kind == "offer" and "product_name" in s.fields and "unit_price" in s.fields
+            s.kind == "offer"
+            and (
+                ("product_name" in s.fields and "unit_price" in s.fields)
+                or grain.kind(s) in {"service", "plan"}
+            )
             for s in data.shapes.values()
         )
     ):
         return None
-    pieces = re.split(r" (?:and|aur|plus) ", req.q)
+    has_fees = any(
+        s.kind == "offer" and grain.kind(s) in {"service", "plan"} for s in data.shapes.values()
+    )
+    if has_fees and outlets.rate_tables(data):
+        return None
+    if has_fees and (req.has("ek ek") or req.has("each")):
+        if result := _at_each(data, req):
+            return result
+    per, wording = _period(req) if has_fees and req.has(_TOGETHER) else ("", req.q)
+    wording = re.sub(r"\bek saath\b", "together", wording)
+    # "Plus" is also common inside a tier or product name.
+    joiner = r" (?:and|aur) " if req.has("and|aur") else r" plus "
+    pieces = re.split(joiner, wording)
     require(len(pieces) <= 6)
     if len(pieces) < 2:
         return None
+    hindi_count = req.has("aur|kitna|hoga|hogi|mein|agar|dono|ek|ka|ke|ki") and not req.has(
+        "do i|do we|do you|how much do"
+    )
+    if not hindi_count:
+        pieces[0] = re.sub(r"^(how much )?do ", r"\1", pieces[0])
     pieces[0] = re.sub(
-        r"^(?:(?:what is|what s|the|sum|how much|would|will|do|i|we|if|want|buy|get|cost|pay|for|a|total|subtotal|cost of|of|agar|main|koi|mujhe) )+",
+        r"^(?:(?:what is|what s|the|sum|how much|would|will|i|we|if|want|buy|get|cost|pay|for|a|total|subtotal|cost of|of|combined|agar|main|koi|mujhe) )+",
         "",
         pieces[0],
     )
-    lead = r"^(\d+|one|two|three|four|five|six|seven|eight|nine|ten|ek|teen|chaar|paanch) (.+)"
-    if not all(re.match(lead, p) for p in pieces):
+    lead = r"^(\d+|one|two|three|four|five|six|seven|eight|nine|ten|ek|do|teen|chaar|paanch|an?) (.+)"
+    explicit = [re.match(lead, p) for p in pieces]
+    if not all(explicit) and not req.has(_TOGETHER):
         return None
+    if not all(explicit) and (
+        req.has(
+            "time|compare|cheapest|highest|difference|between|which|better|more|less|minimum|maximum|can|how many|list"
+        )
+        or req.operation not in {"price", "total", "monthly"}
+    ):
+        return None
+    require(not re.search(r"(?:%|(?:^|\s)[-−]\s*\d|(?:₹|£|€|\$)\s*\d)", req.raw))
     require(2 <= len(pieces) <= 5)
+    if not all(explicit):
+        # Do not silently turn e.g. "two red and green tickets" into
+        # different quantities. Both lines need independent quantities.
+        require(all(not a or a[1] in {"one", "a", "an", "1", "ek"} for a in explicit))
+        require(not req.has("each") and len(pieces) == 2)
+    require(not any(s.kind == "local_price" for s in data.shapes.values()))
     frames = []
-    for p in pieces:
-        count, phrase = re.match(lead, p).groups()
-        v = as_number(count)
+    for p, part in zip(pieces, explicit, strict=True):
+        count, phrase = part.groups() if part else ("one", p)
+        if count == "do":
+            require(hindi_count)
+            count = "two"
+        v = number(1) if count in {"a", "an"} else as_number(count)
         require(v and 1 <= v <= 10000 and int(v) == v)
         scoped = Search.bind(data, parse("i want " + phrase, Frame()))
         require(
@@ -304,6 +481,14 @@ def _cart(data, req):
                         "hoga",
                         "lagega",
                         "milake",
+                        "milakar",
+                        "milkar",
+                        "padega",
+                        "padenge",
+                        "jointly",
+                        "karwaye",
+                        "karvaye",
+                        "combined",
                         "together",
                         "altogether",
                         "subtotal",
@@ -321,12 +506,14 @@ def _cart(data, req):
             )
         )
         item = one(scoped.select())
+        require(len(item.rows) == 1 and item.active())
+        row = item.rows[0]
         require(
-            len(item.rows) == 1
-            and item.rows[0].has("unit_price")
-            and item.rows[0].has("product_name")
-            and item.active()
+            (row.has("unit_price") and row.has("product_name"))
+            or grain.kind(row.shape) in {"service", "plan"}
         )
+        require(not scoped.hits.keys() & {"city", "place"})
+        require(not per or _basis(item) == per)
         require(all(site.active() for site in scoped.at_sites(item)))
         require(
             not item.rows[0].has(
@@ -340,7 +527,7 @@ def _cart(data, req):
                 "billing_unit",
             )
         )
-        frames.append(scoped.frame.edit(quantity=int(v)))
+        frames.append(scoped.frame.edit(quantity=int(v), per=per or None))
     return _combine(data, req, frames)
 
 
@@ -374,9 +561,9 @@ def quote(data, req):
         require(
             not req.has(r"\d+") or (req.has("tax|gst|vat") and ("%" in req.raw or req.has("percent")))
         )
-        unit, price, details = _total(data, _frames(prior))
+        unit, price, details, basis = _total(data, _frames(prior))
         tail, frame = baskets.tax_quote(data, req, prior, price, unit)
-        return reply(details + ". Combined subtotal " + money(price, unit) + "." + tail), frame
+        return reply(_summary(details, price, unit, basis) + "." + tail), frame
     continuing = prior.operation in {"delivery_fee", "shipping"} and prior.topic in {
         "catalog",
         "checkout",
@@ -410,8 +597,8 @@ def quote(data, req):
         spend = Limit(prior.get("rel"), number(prior.get("spend")))
         frame = prior
     else:
-        unit, price, _ = _total(data, _frames(prior))
-        require(unit == rule.currency)
+        unit, price, _, basis = _total(data, _frames(prior))
+        require(basis == "item" and unit == rule.currency)
         spend = Limit("eq", price)
         frame = replace(prior, operation="delivery_fee")
     return reply(_render(rule, spend, gap=gap)), frame

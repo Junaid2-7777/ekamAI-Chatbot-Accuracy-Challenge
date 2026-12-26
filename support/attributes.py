@@ -442,6 +442,13 @@ def details(search: Search):
             and not search.limit
             and search.count == 1
         )
+        require(
+            not req.has(
+                "tax|taxes|gst|vat|shipping|delivery|deposit|coupon|cashback|surcharge|extra|after|before|including|plus fees"
+            )
+        )
+        relevance.check(search, {"dono", "combined", "plus", "costlier", "vs", "versus"})
+        grain.comparable(choices)
         # A union of names is a list of constraints, not a request for
         # every pack size or every outlet listing that shares those names.
         unions = [h for h in search.hits.values() if " | " in h.utterance]
@@ -459,6 +466,7 @@ def details(search: Search):
             else:
                 lines.append("Both cost the same")
         else:
-            lines.append(f"The combined price is {money(sum(o.price() for o in choices), unit)}")
+            suffix = f" per {period}" if (period := grain.billing_period(choices[0])) else ""
+            lines.append(f"The combined price is {money(sum(o.price() for o in choices), unit)}{suffix}")
         return reply(". ".join(lines))
     return None

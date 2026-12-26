@@ -683,13 +683,22 @@ class Search:
                 percentage = qty(round(diff * 100 / original, 1))
                 value += f" (originally {money(original, unit)}, save {money(diff, unit)}, about {percentage}%)"
             elif self.frame.operation == "discount":
-                require(original == price)
+                # A base price may fill both roles. Equality then says
+                # nothing about discounts, membership or other promotions.
+                require(
+                    original == price
+                    and r.field("price")
+                    and r.get("price") is not None
+                    and r.field("price") != r.field("original")
+                )
                 value += " (no discount)"
         elif self.frame.operation == "discount":
             raise Missing()
         return value
 
     def catalog(self):
+        if self.req.has("can i book|can i reserve|can you book|book for me|can we book|book now"):
+            raise Missing()
         if self.req.has("on sale|sale price|discounted") and self.frame.operation != "discount":
             require(
                 all(

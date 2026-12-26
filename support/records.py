@@ -193,6 +193,18 @@ def references(req: Request) -> tuple[str, ...]:
         )
     ):
         return ()
+    if (
+        not refs
+        and req.has("and|aur|plus")
+        and req.has("kitna|total|subtotal|how much|cost")
+        and req.has(
+            "dono|together|combined|milakar|milkar|milake|if i buy|if i get|if i take|ek saath|altogether"
+        )
+        and not req.has(
+            r"this|that|those|them|my|our|it|mera|meri|usme|same|did|past|paid|charged|booked|included|invoice|order|booking|appointment"
+        )
+    ):
+        return ()
     # A past transaction is not a filter on the public listing. Distinguish
     # "how much was my advance?" from a rule about booking in advance.
     if (
