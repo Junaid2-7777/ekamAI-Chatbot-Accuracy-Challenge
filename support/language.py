@@ -348,7 +348,10 @@ def parse(raw: str, prior: Frame) -> Request:
         ),
         ("publisher", r"publisher|publishing house|who published|published by"),
         ("shelf", r"which (?:shelf|aisle|rack)|shelf|where (?:can i |to )?find (?:the )?book"),
-        ("material", r"what (?:is|are) .* made (?:of|from)|what material|material used|which fabric"),
+        (
+            "material",
+            r"what (?:is|are) .* made (?:of|from)|what material|material used|which fabric|fabric kya|what fabric|what(?: s| is) (?:its|the) fabric",
+        ),
         (
             "code",
             r"what(?: s| is| are)? (?:the )?(?:sku|item code|isbn|product code|barcode)|which code",

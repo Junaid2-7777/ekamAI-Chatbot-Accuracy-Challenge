@@ -32,12 +32,12 @@ _FILLER = (
     collection catalogue catalog option variant model category choice product item service course class workshop
     package plan session title book copy thing type group available active seat spot slot room ticket program
     how far away there today at least most less cheaper biggest biggest costliest larger smaller difference
-    actually again too only instead for other in about also current now currently alt alternative remaining still
-    selling have off are per each any option version range extra too know dollar enough every brand new range
+    actually somewhere again too only instead for other in about also current now currently alt alternative remaining still
+    selling buying have off are per each any option version range extra too know dollar enough every brand new range
     ki ke ka kya hai hain ho tha thi aap aapke aapka aapki batao bataiye bhi karo dekhna dikhao mujhe me mera meri mere
     liye aur se tak kam neeche niche zyada upar abhi ha milta milte milega milegi mil sakta chahie h
     kitna kuch kis want wale wala wali wala nahi kidhar hai sirf mein mai main wo woh ye yeh woh ab par pe iska uska isme iska
-    hoga hogi dena chalega hoon option chahte ko inme isme usme unme paas yahan filhal kya toh to milti hota hoti hote dikha do sakte denge kar paunga milenge stock
+    hua hoga hogi dena chalega hoon option chahte ko inme isme usme unme paas yahan filhal kya toh to milti hota hoti hote dikha do sakte denge kar paunga milenge stock
     है हैं क्या का की के मुझे भी तो चाहिए मिलेगा में
 """.split()
     )
@@ -75,6 +75,11 @@ def check(search, extra=()):
         "for me|please book|place an order|now book|reserve now"
     ):
         require(False)
+    extra = set(extra)
+    if req.has("pick up") and req.has("cost|price|total"):
+        extra.add("pick")
+    if req.has("available for purchase|available for new orders"):
+        extra.update({"purchase", "order", "right"})
     unresolved = list(leftover(search, extra))
     if not unresolved:
         return

@@ -55,11 +55,11 @@ ALIASES = {
     ),
     "size": (
         "size dimension dimensions option variant variant_name configuration style pack_size "
-        "size_label size_name volume_label pack_label variant_label model_variant serving_size "
+        "size_label size_name listed_size size_tag volume_label pack_label variant_label model_variant serving_size "
         "option_label option_name portion portion_size size_option option_value"
     ),
-    "material": "material fabric composition made_of fabric_type material_type fabric_name",
-    "brand": "brand manufacturer make maker brand_name",
+    "material": "material fabric composition made_of fabric_type material_type fabric_name base_material",
+    "brand": "brand manufacturer make maker brand_name brand_label",
     "price": (
         "sale_price selling_price effective_price offer_price discounted_price final_price "
         "current_price special_price price_now override_price markdown_price price unit_price retail_price unit_cost tariff "
@@ -75,7 +75,7 @@ ALIASES = {
     "original": (
         "mrp list_price original_price retail_price_before_discount regular_price base_price "
         "full_price standard_price rrp face_value price_before_discount crossed_price "
-        "normal_price advertised_price rack_rate retail_mrp"
+        "normal_price advertised_price rack_rate retail_mrp nominal_price"
     ),
     "quantity": (
         "quantity qty units count pieces copies pax guests passengers piece_count "
@@ -1435,8 +1435,12 @@ def describe(table: Relation) -> Shape:
     product = (
         kind == "offer"
         and bool(parts(label(table.name)) & {"product", "model", "sku"})
-        and bool(
-            {label(c.name) for c in table.columns} & {"model_sku", "sku", "product_sku", "product_code"}
+        and (
+            bool(
+                {label(c.name) for c in table.columns}
+                & {"model_sku", "sku", "product_sku", "product_code"}
+            )
+            or {"family_id", "family_name", "category"} <= {label(c.name) for c in table.columns}
         )
         and not any(
             parts(label(c.name)) & {"user", "customer", "client", "buyer", "person", "member"}
@@ -1595,6 +1599,11 @@ def describe(table: Relation) -> Shape:
         "reference": "sub_id sub_ref inv_id session_id session_ref request_code payment_code awb_no bill_id registration_id return_id return_code return_ref return_number invoice_id",
         "price": "base_charge base_price base_monthly_fee add_cost menu_price pass_fee monthly_cost selling_fee base_tariff ticket_cost entry_price charge_per_unit price_each list_price",
     }
+    if kind == "offer":
+        contextual["enabled"] += " is_supported is_currently_supported"
+        contextual["state"] += " lifecycle_state availability_state"
+        if "variant_label" in fields:
+            contextual["name"] = "family_name"
     for role, spec in ALIASES.items():
         spec += " " + contextual.get(role, "")
         candidates = []

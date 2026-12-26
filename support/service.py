@@ -208,7 +208,7 @@ async def answer(conn, cat, req: Request) -> tuple[Reply, Frame]:
     stock = (
         req.operation == "stock"
         or req.prior.operation == "stock"
-        or req.has("stock|inventory|remaining quantity")
+        or req.has("stock|inventory|remaining quantity|do (?:you|u) have|have you got")
     )
     await data.public(
         conn,

@@ -160,6 +160,11 @@ def add_offers(index: Index, offers: list[Offer], *, skip_label=None):
                 elif name in {"female", "women", "women's", "womens", "f"}:
                     for v in ("women", "female", "womens"):
                         index.add(i, "audience", v)
+            if fit := r.pick("fit_type", "fit_name"):
+                index.add(i, "fit", fit)
+                index.add(i, "fit", f"{fit} fit")
+            if rating := r.pick("season_rating"):
+                index.add(i, "season", rating, exact=True)
             if r.pick("edition", "edition_number") is not None:
                 index.add(i, "edition", f"edition {r.pick('edition', 'edition_number')}")
             for role in ("name", "code", "category", "brand", "size", "colour", "material"):
@@ -168,6 +173,8 @@ def add_offers(index: Index, offers: list[Offer], *, skip_label=None):
                 v = r.get(role)
                 if v is not None:
                     index.add(i, "subject" if role == "name" else role, v)
+                    if role == "category" and str(v).casefold().endswith((" bag", " bags")):
+                        index.add(i, "category", "bag")
             if r.field("capacity") and r.field("taken"):
                 index.add(i, "mode", r.pick(*MODE), exact=True)
             for role, columns in {
@@ -233,6 +240,14 @@ class Search:
         )
         previous = frame.get("match_place") or frame.get("match_city")
         hits, frame = index.search(req, frame, {"place", "city"} if expand else ())
+        if (
+            req.operation == "list"
+            and req.has("do (?:you|u) have|have you got")
+            and hits.keys() & {"city", "place"}
+            and hits.keys() - {"city", "place", "feature"}
+            and (data.rows("stock") or any(o.for_role("stock") for o in offers))
+        ):
+            frame = frame.switch("catalog", "stock")
         if (
             frame.operation == "stock"
             and previous
@@ -327,7 +342,9 @@ class Search:
             value = as_number(word)
             if value is not None and (
                 i == 0
-                or req.parts[i - 1] in {"for", "buy", "want", "need", "of", "get", "order", "total"}
+                or req.parts[i - 1]
+                in {"for", "buy", "buying", "want", "need", "of", "get", "order", "total", "take"}
+                or req.parts[max(0, i - 2) : i] == ("pick", "up")
                 or (
                     i + 1 < len(req.parts)
                     and req.parts[i + 1] in {"units", "pieces", "pcs", "of", "items", "x", "quantity"}
@@ -478,7 +495,11 @@ class Search:
             require(1 <= len(names) <= 5)
             status = "currently unavailable"
             if all(
-                any(str(r.get("state")).casefold() == "discontinued" for r in o.rows)
+                any(
+                    str(r.get("state")).casefold() == "discontinued"
+                    or r.pick("is_discontinued", "discontinued") is True
+                    for r in o.rows
+                )
                 for o in all_matches
             ):
                 status = "discontinued"

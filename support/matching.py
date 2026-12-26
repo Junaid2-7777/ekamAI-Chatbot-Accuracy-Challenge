@@ -186,6 +186,21 @@ class Index:
                     ):
                         continue
                     if (
+                        a
+                        and role == "size"
+                        and (
+                            (phrase == ("m",) and words[a - 1] == "i")
+                            or (
+                                phrase == ("s",)
+                                and words[a - 1]
+                                in {"what", "when", "where", "that", "it", "here", "there", "how"}
+                            )
+                        )
+                    ):
+                        continue
+                    if a and phrase == ("heavy",) and words[a - 1] == "how":
+                        continue
+                    if (
                         role == "place"
                         and len(phrase) == 1
                         and len(phrase[0]) == 1
@@ -267,6 +282,8 @@ class Index:
                         "brand",
                         "extra",
                         "audience",
+                        "fit",
+                        "season",
                         "edition",
                         "level",
                         "region",
@@ -286,6 +303,8 @@ class Index:
                         "material",
                         "brand",
                         "audience",
+                        "fit",
+                        "season",
                         "edition",
                         "level",
                         "region",

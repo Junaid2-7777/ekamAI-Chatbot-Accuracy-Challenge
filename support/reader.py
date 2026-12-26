@@ -77,10 +77,12 @@ class Row:
             return False
         for n in self.shape.candidates("enabled", "disabled"):
             require(self.fields[n] is not None)
-        state = self.pick("status", "listing_status", "product_status", "availability_status")
-        if "status" in self.fields:
-            require(state is not None)
-        return str(state).strip().casefold() not in {
+        keys = ("status", "listing_status", "product_status", "availability_status")
+        if self.shape.kind == "offer":
+            keys += ("lifecycle_state", "availability_state", "class_status")
+        states = [self.fields[k] for k in keys if k in self.fields]
+        require(None not in states)
+        unavailable = {
             "inactive",
             "disabled",
             "retired",
@@ -98,9 +100,14 @@ class Row:
             "out of service",
             "unpublished",
             "archived",
-            "out_of_stock",
+            "out of stock",
             "blocked",
+            "unsupported",
+            "withdrawn",
+            "end of life",
+            "not available",
         }
+        return not any(str(s).strip().casefold().replace("_", " ") in unavailable for s in states)
 
     def visible(self) -> bool:
         if self.has("visibility", "audience", "access_level", "scope_type"):
