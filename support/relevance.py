@@ -39,6 +39,14 @@ _FILLER = (
     kitna kuch kis want wale wala wali wala nahi kidhar hai sirf mein mai main wo woh ye yeh woh ab par pe iska uska isme iska
     hua hoga hogi dena chalega hoon option chahte ko inme isme usme unme paas yahan filhal kya toh to milti hota hoti hote dikha do sakte denge kar paunga milenge stock
     है हैं क्या का की के मुझे भी तो चाहिए मिलेगा में
+    agar toh jo jin jinka jinki jinme jisme jiske jinke jahan jiska jab koi
+    kisi bata de dein denge dijiye zara zarra saath uske iske uski iski
+    sakti karte karta karti karun karu karoge karenge sakenge karna milta jaaye
+    lagta lagte lagti lagega lagegi banega banegi banta banti
+    le loon lena lene leta leti lete lenge lein chahunga kharidna kharidta
+    hum hu hume aapki tum tumhare haan hui hoti rahe raha rahi
+    mile milenge vaale vaala vaali usi unme
+    hey hello hi ok okay alright thanks along
 """.split()
     )
     | _GRAMMAR

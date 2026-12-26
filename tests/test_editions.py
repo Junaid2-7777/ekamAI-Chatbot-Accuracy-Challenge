@@ -46,6 +46,8 @@ def test_named_title_edition_and_store(pg, client):
     d.ask("Price of River Race Deluxe?", "2350", "english")
     d.ask("And Telugu Standard?", "1350", "telugu", avoid=("2350", "1199"), same=True)
     d.ask("Price for 3 copies of River Race Standard in English please", "3597")
+    d.ask("River Race Standard English ki 3 copies ka price bata do.", "3597")
+    d.ask("River Race Standard English की दो copies का price कितना है?", "2398")
     d.ask("Is River Race Standard in Tamil available in any store?", "Tamil", "unavailable")
     d.deny("Price of River Race Standard in Swedish?")
     d.deny("When will the next batch of River Race Deluxe arrive in Chennai?")

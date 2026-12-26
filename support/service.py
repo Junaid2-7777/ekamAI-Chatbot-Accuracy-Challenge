@@ -435,7 +435,7 @@ async def answer(conn, cat, req: Request) -> tuple[Reply, Frame]:
     if not search.subjects and (
         search.hits
         or req.has(
-            "branches|stores|any shop|any branch|which shop|which hub|any (?:active |inactive )?(?:branch|shop|location|store|station|outlet)"
+            "branches|stores|any shop|any branch|which shop|which hub|(?:which|any|koi) (?:active |inactive )?(?:branch|shop|location|store|station|outlet)"
         )
         or not search.offers
         or (not search.limit and op not in {"minimum", "maximum", "count"})

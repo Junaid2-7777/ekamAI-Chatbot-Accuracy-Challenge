@@ -71,6 +71,8 @@ def test_information_request_remains_eligible(message):
 
 
 def test_normalization_preserves_code_tokens_and_raw_reference():
+    assert parse("What is the price for SET-30-SE-KAM?", EMPTY).q.endswith("set 30 se kam")
+    assert parse("Show CASE-3-DAY-PEHLE refund", EMPTY).q == "show case 3 day pehle refund"
     ask = parse("कौन से departure DEP-KON-SE-0412 और कौन सा KIT-KAL-17", EMPTY)
     assert ask.q == "which departure dep kon se 0412 aur which kit kal 17"
     assert ask.codes == ("DEP-KON-SE-0412", "KIT-KAL-17")

@@ -128,7 +128,9 @@ def choices(search: Search):
     elif req.has("any fee|any price|no limit|regardless"):
         frame = frame.edit(posted_fee=None)
     if req.has("seat|spots?|slot|vacanc\\w*|available|remaining|left") and (
-        req.has("which|show|where|list|any|looking for|batao|jisme|all|with|cheapest|under|below")
+        req.has(
+            "which|kaun|show|where|list|any|koi|looking for|batao|jisme|all|with|cheapest|under|below"
+        )
         and not req.has("how many|kitna|how much")
     ):
         frame = frame.edit(seats_open=1)

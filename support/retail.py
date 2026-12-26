@@ -6,7 +6,7 @@ from dataclasses import dataclass, replace
 from support import relevance
 from support.dialogue import Frame
 from support.evidence import money, number, one, qty, reply, require, text
-from support.language import as_number, noun, tokens
+from support.language import as_number, noun, parse, tokens
 from support.market import Search, add_sites
 from support.matching import Index
 from support.ranges import bounds, pack, unpack, within
@@ -161,7 +161,9 @@ def normalize(req):
     )
     raw = re.sub(r"(?i)\b([a-g]) (?=energy (?:rating|label|class))", lambda m: _rating(m[1]) + " ", raw)
     raw = re.sub(rf"(?i)(\d)({_DIM})\b", r"\1 \2", raw)
-    parts = tokens(raw, language=True)
+    # Inserting A+ and A++ labels must not undo a price constraint.
+    # Use exactly the same grammar as the initial request.
+    parts = parse(raw, req.prior).parts
     return replace(req, parts=parts, q=" ".join(parts))
 
 
@@ -227,6 +229,20 @@ def _numbers(req, hits, frame):
         if i not in bound and not any(s.start <= pos < s.end for s in (*dimensions, *price)):
             n = as_number(word)
             if n is not None and not (word == "one" and req.has("that one|which one|this one|the one")):
+                # Currency markers are not part of the numeric token.
+                # Never treat an unmatched budget or comparison as units.
+                require(not re.search(r"[₹$€£]|[<>≤≥]", req.raw) or price)
+                require(
+                    not req.has(
+                        "budget|se kam|se zyada|ke neeche|ke andar|maximum|minimum|inr|rupees?|rs"
+                    )
+                    or price
+                )
+                require(
+                    not req.has("up to|above|below|less than|more than|at least|under|over")
+                    or price
+                    or dimensions
+                )
                 counts.append(n)
         pos += len(word) + 1
     if counts:

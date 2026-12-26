@@ -247,13 +247,19 @@ def _unknown_city(search, extra):
         return None
     if (
         req.has(_SITE_WORDS)
-        and req.has("any|is there|are there|do you have|do we have|do you operate")
+        and req.has("any|koi|is there|are there|do you have|do we have|do you operate")
         and not search.hits.keys() & {"place", "city"}
     ):
         ix = left[0][0]
         if (
-            0 < ix
-            and req.parts[ix - 1] in {"in", "mein"}
+            (
+                (ix > 0 and req.parts[ix - 1] in {"in", "mein"})
+                or (
+                    req.has("koi")
+                    and (not ix or req.parts[:ix] == ("kya",))
+                    and req.parts[ix + len(left) : ix + len(left) + 1] == ("mein",)
+                )
+            )
             and len(left) <= 3
             and [i for i, _ in left] == list(range(ix, ix + len(left)))
         ):
@@ -447,9 +453,11 @@ def location(search: Search):
             "oldest",
         }
         | _EXTRA
-        | {"code", "s"}
+        | {"code", "s", "dono"}
         | {noun(w) for name, _ in asks for w in name.split()}
     )
+    if metric == "surcharge":
+        extra.update({"charging", "lagta", "kiska", "don", "t"})
     if metric == "daily_capacity":
         extra.update("jinki jiska jiske daily per order handle accept maximum limit".split())
     if metric == "established":
@@ -458,7 +466,7 @@ def location(search: Search):
         extra.update("accept accepting le leta taking new order kar raha rahi".split())
         deliberate = True
     if deliberate:
-        extra.update({"operate", "operating"})
+        extra.update({"operate", "operating", "particular"})
     if asks:
         extra.update({"allow", "allowed", "support", "accept", "offer", "permit", "provide"})
     if "wide format" not in {name for name, _ in asks}:
@@ -587,7 +595,11 @@ def location(search: Search):
             search.frame = search.frame.edit(site_order="last" if ranked == "first" else "first")
         specific = len(places) == 1
     if metric == "surcharge":
-        if req.has("without|no surcharge|zero|none"):
+        if req.has(
+            "without|no surcharge|zero|none|surcharge (?:bilkul )?nahi|don t have (?:any |a )?surcharge"
+        ):
+            require(not req.has("non zero|not zero|except|not without|not none|more|above|under|below"))
+            require(not re.search(r"\b[0-9]+(?:\.\d+)? (?:percent|surcharge)\b", req.q))
             search.frame = search.frame.edit(surcharge_filter="0")
         elif m := re.search(r"\b(\d+(?:\.\d+)?)\s*(?:percent(?:age)?|surcharge)\b", req.q):
             search.frame = search.frame.edit(surcharge_filter=m[1])

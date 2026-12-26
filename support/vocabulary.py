@@ -22,6 +22,34 @@ hai है
 hain हैं
 hoon हूं हूँ
 kya क्या
+jahan जहाँ जहां
+jinke जिनके
+jisme जिसमें
+jiska जिसका
+jiske जिसके
+jin जिन
+jinhe जिन्हें
+sab सब
+unki उनकी
+unme उनमें
+dono दोनों
+rahe रहे
+karte करते
+karta करता
+karti करती
+jab जब
+lena लेना
+leta लेता
+leti लेती
+loon लूं लूँ
+lekar लेकर
+banega बनेगा
+banegi बनेगी
+banta बनता
+banti बनती
+lagti लगती
+lagte लगते
+waise वैसे
 main मैं
 hum हम हमें हमको
 maine मैंने मैने
@@ -205,6 +233,34 @@ EQUIVALENTS.update(
         "kindly": "please",
         "btao": "batao",
         "bta": "bata",
+        "bataiye": "batao",
+        "bataye": "batao",
+        "batana": "batao",
+        "dikhaiye": "dikhao",
+        "dikhaao": "dikhao",
+        "kahaan": "where",
+        "kaha": "where",
+        "idhar": "here",
+        "donon": "dono",
+        "unmein": "unme",
+        "inmein": "inme",
+        "usmein": "usme",
+        "ismein": "isme",
+        "jinmein": "jinme",
+        "jismein": "jisme",
+        "humein": "hum",
+        "mujhko": "mujhe",
+        "milaake": "milake",
+        "lu": "loon",
+        "waale": "wale",
+        "waali": "wali",
+        "waalaa": "wala",
+        "mehngi": "costlier",
+        "mehgi": "costlier",
+        "mehangi": "costlier",
+        "mahengi": "costlier",
+        "sastaa": "cheapest",
+        "sabsay": "most",
         "muje": "mujhe",
         "mujhey": "mujhe",
         "kyaaa": "kya",

@@ -43,6 +43,49 @@ def _interval(m, counts):
     )
 
 
+def shopping_words(parts: tuple[str, ...]) -> tuple[str, ...]:
+    """Normalize comparisons before quantities or price limits are read."""
+    if not set(parts).intersection({"most", "kam", "zyada", "se", "ke", "ki", "koi", "thoda", "kitna"}):
+        return parts
+    q = " ".join(parts)
+    q = re.sub(r"\bmost (?:kam|low)\b", "lowest", q)
+    q = re.sub(r"\bmost costlier\b", "most expensive", q)
+    q = re.sub(r"\bmost (?:cheap|affordable)\b", "cheapest", q)
+    q = re.sub(r"\bmost (?:zyada|high)\b", "highest", q)
+    q = re.sub(r"\bzyada expensive\b", "costlier", q)
+    q = re.sub(
+        r"\b(?:koi aur|aur koi) (?=flavou?rs?|sizes?|colors?|options?|alternatives?)\b", "other ", q
+    )
+    q = re.sub(r"\bthoda stock\b", "some stock", q)
+    if "total" in parts:
+        q = re.sub(r"\bkitna (?:aayega|aayegi)\b", "kitna hoga", q)
+    # The numeral is a bound, never an item count. Keep any named
+    # dimension alongside it, including a price per physical unit.
+    q = re.sub(
+        r"(\d[\d,.]* (?:rs|inr|usd|gbp|eur)) (base fee|price|cost) se (kam|zyada)\b", r"\2 \1 se \3", q
+    )
+    q = re.sub(r"(?<=\d) (rs |inr )?(?:se|ke|ki) (?:under|below|neeche|niche)\b", r" \1se kam", q)
+    q = re.sub(r"(?<=\d) (rs |inr )?(?:se|ke|ki) (?:above|over|upar|adhik)\b", r" \1se zyada", q)
+    q = re.sub(
+        r"\b((?:(?:inr|rs|usd|gbp|eur) )?\d[\d,.]*(?: (?:inr|rs|usd|gbp|eur))?)( per (?:day|night|piece|item|kg|sheet|page|person|unit|hour|pack))? se (kam nahi|zyada nahi|kam ya barabar|zyada ya barabar|kam|zyada)\b",
+        lambda m: (
+            {
+                "kam": "under",
+                "zyada": "over",
+                "kam nahi": "at least",
+                "zyada nahi": "at most",
+                "kam ya barabar": "at most",
+                "zyada ya barabar": "at least",
+            }[m[3]]
+            + " "
+            + m[1]
+            + (m[2] or "")
+        ),
+        q,
+    )
+    return tuple(q.split())
+
+
 def policy_words(parts: tuple[str, ...], counts: dict[str, str]) -> tuple[str, ...]:
     if not set(parts).intersection(
         {

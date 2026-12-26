@@ -45,6 +45,10 @@ insert into policy_faq values
 @pytest.mark.postgres
 def test_one_quote_for_every_line_and_changed_rates(pg, client):
     d = Desk(pg, client, DDL)
+    d.ask("Agar main 3 Marble Coasters loon toh total kitna hoga?", "448.5")
+    d.ask("Aur agar do le loon toh?", "299", same=True)
+    d.ask("Shipping charge kitna lagega?", "299", "71", same=True)
+    d.ask("Agar total 1301 hota toh?", "1301", "meets", same=True, avoid=["each", "149.5"])
     d.ask("If I buy 2 Marble Coasters, what is the total?", "299")
     d.ask("Add 2 Ash Trays also.", "coaster", "610", "909", same=True)
     d.ask("Is that enough for free delivery?", "909", "does not meet", "1300", "remote", "71", same=True)

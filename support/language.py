@@ -9,7 +9,7 @@ import regex
 
 from support.dialogue import Frame
 from support.evidence import number, require
-from support.phrases import policy_words
+from support.phrases import policy_words, shopping_words
 from support.vocabulary import EQUIVALENTS
 
 _TOKEN = regex.compile(
@@ -317,10 +317,27 @@ class Request:
 
 
 def parse(raw: str, prior: Frame) -> Request:
-    parts = policy_words(tokens(raw, language=True), _NUM_WORDS)
+    parts = tokens(raw, language=True)
+    require(0 < len(parts) <= 180)
+    codes = tuple(dict.fromkeys(_CODES.findall(digits(raw))))
+    # Whole-code tokenization precedes input grammar. A model reference
+    # ending in "30-SE-KAM" cannot become a budget of less than 30.
+    spans = [tokens(c) for c in codes if re.search("[a-zA-Z]", c) and re.search("[_/-]", c)]
+    masks = {}
+    if spans:
+        words = list(parts)
+        for span in spans:
+            for i in range(len(words) - len(span) + 1):
+                if tuple(words[i : i + len(span)]) == span:
+                    marker = f"\x00{len(masks)}\x00"
+                    masks[marker] = span
+                    words[i : i + len(span)] = [marker]
+        parts = tuple(words)
+    parts = shopping_words(policy_words(parts, _NUM_WORDS))
+    if masks:
+        parts = tuple(t for part in parts for t in masks.get(part, (part,)))
     require(0 < len(parts) <= 180)
     q = " ".join(parts)
-    codes = tuple(dict.fromkeys(_CODES.findall(digits(raw))))
     operation = ""
     for op, pattern in (
         (
@@ -411,7 +428,7 @@ def parse(raw: str, prior: Frame) -> Request:
         ("renewal", r"renew\w*"),
         (
             "hours",
-            r"opens?|opening|closes?|closing|timings?|hours?|weekly off|open until|closed on|khu\w*|band kab|band hota|band hoti|kitna time band",
+            r"opens?|opening|closes?|closing|shuts?(?: for the day)?|timings?|hours?|weekly off|open until|closed on|khu\w*|band kab|band hota|band hoti|kitna time band",
         ),
         ("phone", r"extension|call|phone|contact|helpline|telephone"),
         (
@@ -428,7 +445,7 @@ def parse(raw: str, prior: Frame) -> Request:
         ("total", r"total|grand total|altogether|pay now|due now|bill amount|combined|cost for"),
         (
             "stock",
-            r"stock|availability|available|remaining|remain|vacancies|spots? left|left|balance|how many.*have|anywhere else|still have|other (?:stores?|branches)|mil(?:ega|egi|te|ta|ti)|in hand|kitna.*(?:units?|stock)",
+            r"stock|availability|available|remaining|remain|vacancies|spots? left|left|balance|how many.*have|anywhere else|still have|other (?:stores?|branches)|mil(?:ega|egi|te|ta|ti)|mil rah[aei]|(?:store|shop|outlet|branch)(?:s|es)? (?:mein|pe|par) (?:hai|hain|milega)(?: kya)?$|in hand|kitna.*(?:units?|stock)",
         ),
         (
             "price",

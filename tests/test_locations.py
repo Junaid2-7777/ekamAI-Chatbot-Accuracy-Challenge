@@ -23,7 +23,12 @@ def test_location_attributes_and_unknowns(pg, client):
     d.ask("Is Wind Mill still active?", "no", "inactive")
     d.ask("Are there any active branches in Kochi?", "no", "active")
     d.ask("Do you have any branches in Bareilly?", "no", "bareilly")
+    d.ask("Bareilly mein koi active branch hai kya?", "no", "bareilly")
     d.ask("Which branches charge a 5.5 percent surcharge?", "Gate", "Arch", "5.5%", avoid=["Lane"])
+    d.ask(
+        "Kaunse active branches hain jahan koi surcharge nahi hai?", "Lane", "0%", avoid=["Gate", "Arch"]
+    )
+    d.ask("Which active branches don't have any surcharge?", "Lane", "0%", avoid=["Gate", "Arch"])
     d.ask("Which active branches have zero surcharge?", "Lane", "0%", avoid=["Gate"])
     d.ask("What about inactive branches?", "no", same=True)
     d.ask("Which active branch has the lowest surcharge?", "Lane", same=True)

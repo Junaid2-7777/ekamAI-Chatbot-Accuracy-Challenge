@@ -81,7 +81,7 @@ def inspect(search: Search):
     if not supports(data) or not search.subjects:
         return None
     asking = req.has(
-        "color|colors|shade|sizes?|inventory|stock|quantity|qty|how many|left|in stores?|at stores?|in shops?|in outlets?|pairs?|variant|sell offline"
+        "color|colors|shade|sizes?|inventory|stock|quantity|qty|how many|left|in stores?|at stores?|in shops?|in outlets?|(?:stores?|outlets?|shops?) (?:pe|par|mein)|pairs?|variant|sell offline"
     )
     if not asking and not (
         search.frame.operation == "stock" and not req.has("under|less than|budget|cheaper|price range")
@@ -103,9 +103,9 @@ def inspect(search: Search):
             for r in data.related(parent, "stock", parents=False):
                 if r.has(*_SIZE, *_COLOUR):
                     require(by_row.setdefault(r, o) is o)
-    if req.has("in stores?|offline|in shops?|in outlets?|at stores?") and all(
-        o.pick("is_ecommerce_only", "online_only", "is_online_only") is True for o in options
-    ):
+    if req.has(
+        "in stores?|offline|in shops?|in outlets?|at stores?|(?:stores?|outlets?|shops?) (?:pe|par|mein)"
+    ) and all(o.pick("is_ecommerce_only", "online_only", "is_online_only") is True for o in options):
         relevance.check(search, {"shoe", "offline", "physical"})
         return reply("No. The matching products are marked online only")
     require(by_row and all(o.active() for o in options))

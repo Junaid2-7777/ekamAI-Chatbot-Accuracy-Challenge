@@ -386,7 +386,7 @@ class Search:
         if (
             req.operation == "stock"
             and req.has(
-                "their prices|with prices|show prices|and prices|and the price|available .* prices"
+                "their prices|their rates|unke prices|unke rates|with prices|show prices|and prices|and the price|available .* prices"
             )
             and not req.has("how many|units left|how much stock")
         ):
@@ -422,6 +422,18 @@ class Search:
             if i + 1 < len(req.parts) and req.parts[i + 1] in {
                 "kg",
                 "g",
+                "gb",
+                "gsm",
+                "mb",
+                "inch",
+                "inches",
+                "cm",
+                "rupee",
+                "rs",
+                "inr",
+                "usd",
+                "eur",
+                "gbp",
                 "kilo",
                 "kilos",
                 "litre",
@@ -443,11 +455,35 @@ class Search:
                 "weeks",
             }:
                 continue
+            after = req.parts[i + 1] if i + 1 < len(req.parts) else ""
+            before = req.parts[i - 1] if i else ""
+            # Prices and measurements must not become multipliers. A new
+            # quantity requires a purchase cue, not simply a nearby numeral.
+            if before in {"rs", "rupee", "usd", "inr", "eur", "gbp"}:
+                continue
+            unit = after in {"copies", "packs", "pieces", "units", "bottles", "packets", "pcs"}
+            buying = req.has("loon|le|leta|leti|lena|lene|kharidna|kharidta|buying")
+            intent = req.has("total|price|cost|kitna|amount|how much|pay") or buying
             value = as_number(word)
+            if (
+                word == "do"
+                and (unit or i + 1 in positions or (buying and after in {"le", "loon"}))
+                and intent
+                and req.has("kitna|ka|ki|ke|loon|lena|hoga|hogi|hai")
+            ):
+                value = number(2)
             if value is not None and (
-                i == 0
+                (unit and intent)
+                or (before in {"ke", "ki", "ka"} and after == "want" and intent)
+                or (buying and after in {"le", "loon", "leta", "leti", "lena", "lene"})
+                or (
+                    i + 1 in positions
+                    and intent
+                    and before in {"main", "mujhe", "agar", "aur", "and", "need", "getting", "buying"}
+                )
+                or i == 0
                 or req.parts[i - 1]
-                in {"for", "buy", "buying", "want", "need", "of", "get", "order", "total", "take"}
+                in {"for", "buy", "buying", "want", "need", "of", "get", "order", "take"}
                 or (
                     req.parts[i - 1] in {"aur", "and", "instead"}
                     and "size" in hits
@@ -460,6 +496,7 @@ class Search:
                 )
             ):
                 require(1 <= value <= 100000 and value == int(value))
+                require(not re.search(r"[₹$€£]\s*" + re.escape(word) + r"(?![\d,])", req.raw))
                 count = int(value)
                 frame = frame.edit(quantity=count)
                 if (
@@ -472,7 +509,13 @@ class Search:
                 break
         if frame.get("quantity"):
             count = int(frame.get("quantity"))
-        if expand:
+        if expand or (
+            req.prior.operation == "stock"
+            and hits.keys() & {"city", "place"}
+            and req.has("kitna|in|mein|pe")
+            and not req.has("price|rate|cost|how much|charge|fare|total|fee|which|where")
+            and not any(h.positions for k, h in hits.items() if k not in {"city", "place"})
+        ):
             frame = frame.switch("catalog", "stock")
         if (
             req.operation in {"phone", "hours"}

@@ -60,6 +60,7 @@ def test_filter_presentation_and_brand_traits(pg, client):
     d.ask("Is Storm Sky unisex?", "yes", "unisex")
     d.ask("What is the weight of it?", "172", "g", same=True, avoid=["499"])
     d.ask("Can I find any Rafter shoes in stores?", "no", "online")
+    d.ask("Kya stores mein Rafter shoes mil rahe hain?", "no", "online")
     d.deny("Is Storm Sky unisex and waterproof?")
     d.deny("Is it available in Pune?")
     d.deny("Are unisex shoes under 1000 available in Atlantis?")

@@ -19,6 +19,8 @@ _GRAMMAR = set(
     stock branch store address shop outlet product catalog location item unit rate count total mrp discount
     delivery charges charge assembly warranty problem phone number details give detail site hour open close
     kitna hai hain ka ke ki me mein se kya aur bhi ji par tak most seat person people day change same
+    agar toh koi wale wala wali kaha hai hoon sakta sakte milta milega hota hoga batao bata dikhao karo kaun
+    mujhe mere meri mera kitni kitne main le loon bataiye jahan
 """.split()
 )
 _FRAGMENT = set(

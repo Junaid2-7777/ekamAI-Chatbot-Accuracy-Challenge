@@ -39,6 +39,14 @@ def test_sku_dimensions_and_material_scope(pg, client):
         "A++",
         avoid=["A+++", "TV-HD"],
     )
+    d.ask(
+        "₹50,000 के नीचे वाले सारे televisions बताओ जिनकी energy rating A++ हो।",
+        "TV-UHD-58",
+        "34500",
+        avoid=["each", "50000", "TV-HD"],
+    )
+    d.ask("34,500 se kam ki TVs dikhao", "TV-HD-30", "TV-HD-28", avoid=["each", "TV-UHD"])
+    d.deny("A++ televisions price ₹47000?")
     d.ask("Show all A+++ televisions.", "TV-HD-30", "18500", avoid=["TV-UHD", "TV-HD-28"])
     d.ask("Any TVs with energy rating A?", "TV-HD-28", "9600", avoid=["TV-UHD", "A++"])
     d.ask("Price of the 280 litre fridge?", "FR-A-280", "18500", avoid=["24500"])

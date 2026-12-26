@@ -390,7 +390,7 @@ def requested(req: Request):
         ),
         (
             "shipping",
-            r"free (?:shipping|delivery) (?:threshold|limit|minimum)|(?:threshold|minimum (?:order|amount|value)).*free (?:shipping|delivery)",
+            r"free (?:shipping|delivery) (?:ka |ke liye )?(?:threshold|limit|minimum)|(?:threshold|minimum (?:order|amount|value)).*free (?:shipping|delivery)",
         ),
         (
             "tax",

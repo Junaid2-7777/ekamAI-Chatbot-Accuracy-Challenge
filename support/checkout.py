@@ -23,7 +23,7 @@ and at to my the or much more get eligible qualify enough reach need spend add d
 order orders basket cart amount items total grand value comes come worth stuff over under above below than be
 before discount after just online threshold minimum min exactly rupees rupee rs inr usd eur gbp dollars dollar
 do yes buy buying can we what happens how s with much short am far away from still there that please
-kitna kitne ka lagega lagegi milega milegi kya hai aur hoga h ya toh agar mujhe pe par se cross
+kitna kitne ka lagega lagegi milega milegi kya hai aur hoga h ya toh agar mujhe pe par se cross hota hoti ho bane came
 """.split()
 )
 _COST = r"(?:free (?:standard )?(?:shipping|delivery)|(?:ship|ships|delivered|delivery|shipping) (?:is )?free)"
