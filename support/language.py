@@ -9,6 +9,7 @@ import regex
 
 from support.dialogue import Frame
 from support.evidence import number, require
+from support.vocabulary import EQUIVALENTS
 
 _TOKEN = regex.compile(
     r"\d+(?:[.,]\d+)*(?:x\d+(?:\.\d+)?)?(?:k|lakh|lac)?(?![\p{L}\p{M}\p{N}])|[\p{L}\p{N}\p{M}]+"
@@ -181,13 +182,30 @@ def tokens(value: str, *, language=False) -> tuple[str, ...]:
         r"\1 \2",
         value,
     )
-    result = _TOKEN.findall(value)
-    if language:
-        result = [_WORDS.get(t, t) for t in result]
-        if "kaun" in result or "kon" in result:
-            result = re.sub(
-                r"\b(?:kaun|kon) (?:kaun )?(?:sa|si|se)\b", "which", " ".join(result)
-            ).split()
+    if not language:
+        return tuple(_TOKEN.findall(value))
+    # Apply language aliases only outside exact identifier spans. A part
+    # of a code may itself be a word, store abbreviation or quantity unit.
+    spans = iter(_CODES.finditer(value))
+    protected = next(spans, None)
+    result = []
+    plain = 0
+    for m in _TOKEN.finditer(value):
+        while protected and m.start() >= protected.end():
+            protected = next(spans, None)
+        t = m[0]
+        if protected and m.end() > protected.start():
+            plain = 0
+        else:
+            t = _WORDS.get(t, EQUIVALENTS.get(t, t))
+            if plain and t in {"sa", "si", "se"} and result[-1] in {"kon", "kaun"}:
+                result.pop()
+                if plain > 1 and result[-1] in {"kon", "kaun"}:
+                    result.pop()
+                t = "which"
+                plain = 0
+            plain += 1
+        result.append(t)
     return tuple(result)
 
 
@@ -437,7 +455,7 @@ def protected(q: str, raw: str) -> bool:
     """Check who a transaction concerns and whether the caller wants an action."""
     if re.search(
         r"\b(?:that person|third party|someone else|on behalf of|other person|someone s|not mine|"
-        r"(?:mera|meri) nahi|dost|unhone|usne|unke|unka account|mera naam|"
+        r"(?:mera|meri) nahi|dost|unhone|usne|unke(?! (?:prices?|fees?|rates?|costs?|sizes?|timings|capacities|locations?)\b)|unka account|mera naam|"
         r"refund (?:kar\w*|chahiye|want|do(?! (?:i|we|you|they|customers|people|users)\b)|bhej\w*|dila\w*)|"
         r"(?:paise|paisa|payment) (?:wapas|vapas) (?:do|karo|karna|chahiye|want)|"
         r"(?:shuru|confirm|approve|book|cancel|transfer|change|shift|bhej|update) (?:kar do|karo|kijiye|do(?! (?:i|we|you|they)\b))|"
@@ -454,10 +472,19 @@ def protected(q: str, raw: str) -> bool:
         return True
     # Detect a person's name attached to a history lookup in Hindi or English.
     # Exclude common self references, policy predicates and explicit price queries.
-    for m in re.finditer(
-        rf"\b([a-z]{{2,}})(?:(?: ka| ki| ke)(?: (?:paas|koi|last|recent|cancelled|canceled|care|service|class|event|workshop|group|visit|ticket|activity|repair|tour|hotel|car|gym|private|rental)){{0,3}} (?:{_ACCOUNT})|"
+    # A reference can end in a word. Shield it before checking possessives.
+    # Use the same script conversion as the request, keeping apostrophes
+    # and unknown names intact. Python's re splits Indic combining marks.
+    ownership = _CODES.sub("#", raw)
+    ownership = regex.sub(
+        r"[\p{L}\p{M}]+",
+        lambda m: _WORDS.get(m[0], EQUIVALENTS.get(m[0], m[0])),
+        ownership,
+    )
+    for m in regex.finditer(
+        rf"\b([\p{{L}}\p{{M}}]{{2,}})(?:(?: ka| ki| ke)(?: (?:paas|koi|last|recent|cancelled|canceled|care|service|class|event|workshop|group|visit|ticket|activity|repair|tour|hotel|car|gym|private|rental)){{0,3}} (?:{_ACCOUNT})|"
         rf" ne (?:aakhri|kitna|last|recent|kab|pich[lh]\w*|{_ACCOUNT}|paid|pay)|['’]s (?:{_ACCOUNT}))\b",
-        raw,
+        ownership,
     ):
         if m[1] not in {
             "mera",
@@ -481,6 +508,9 @@ def protected(q: str, raw: str) -> bool:
             "sirf",
             "service",
             "order",
+            "session",
+            "pack",
+            "item",
             "show",
             "policy",
             "ticket",
@@ -502,6 +532,11 @@ def protected(q: str, raw: str) -> bool:
             "days",
             "dinon",
             "mahine",
+            "day",
+            "hour",
+            "month",
+            "rs",
+            "rupee",
         }:
             return True
     return False
@@ -582,12 +617,72 @@ def guest_policy(q):
     )
 
 
+def _escalation(q):
+    """Keep actions and disputes out of every retrieval path, even a policy."""
+    if re.search(
+        r"\b(?:change|shift|move|reschedule|cancel|book|add|switch|remove|modify|transfer|update|return|refund|approve|waive|confirm|reserve|extend|edit) (?:kar(?:ke)?|kr) (?:sakte|doge|denge|dijiye|dena|de|do|sake)\b",
+        q,
+    ) and re.search(r"\b(?:aap|tum|now|mere liye|sakte ho|dijiye|dena|kar de|kar do|doge|denge)\b", q):
+        return True
+    if re.search(
+        r"\b(?:can|could|will|would) (?:you |we )?(?:please )?(?:change|move|shift|update|cancel|switch|edit|reschedule|book|reserve) (?:the |my )?(?:time|date|slot|appointment|booking|order)\b",
+        q,
+    ) and re.search(r"\b(?:now|for me|you|please)\b", q):
+        return True
+    if re.search(
+        r"\b(?:i want|i d like|i would like|i need|please|can you) (?:to )?(?:change|modify|switch|edit|update) (?:my |the )?(?:meal|seat|drop off|pickup|delivery|address|preference)\b",
+        q,
+    ):
+        return True
+    if re.search(r"\b(?:compensation|reimburse\w*|claim|compensate\w*)\b", q) and re.search(
+        r"\b(?:kho gaya|khoya|gum gaya|lapata|tut gaya|damage hua|toot gaya|lost my)\b", q
+    ):
+        return True
+    if re.search(
+        r"\b(?:stop|terminate|end|pause|disable|restart|reactivate|resume|freeze|close|suspend) (?:the |this |my |that |current |active )*(?:session|service|order|account|membership|booking|subscription|pass|plan)\b",
+        q,
+    ) and not re.search(r"\b(?:how (?:to|can i|do i)|can i|if i|policy|allowed|eligible)\b", q):
+        return True
+    if (
+        re.search(r"\b(?:refund|fine|bill|charged|charge|amount paid|payment|money back|deposit)\b", q)
+        and re.search(r"\b(?:kyun|why|how come|kaise|galat|wrong|incorrect)\b", q)
+        and re.search(
+            r"\b(?:refund (?:was|only|just)|my refund|i cancelled|i canceled|did i|mera|mila|aaya|i was|was i|galat|wrong|incorrect|only \d+ percent)\b",
+            q,
+        )
+    ):
+        return True
+    if re.search(
+        r"\b(?:contest (?:this|it|my|the|a)|not satisfactory|dissatisfied|not (?:ok|okay|happy|satisfied)|not fair|inconvenience|unacceptable|i demand|requesting (?:a |my )?(?:refund|chargeback)|chargeback|not what i (?:paid|booked|asked|ordered)|refund (?:baaku|chahta|chahti|karwa|mangta)|paisa wapas|khush nahi|theek karo)\b",
+        q,
+    ):
+        return True
+    if re.search(
+        r"\b(?:refund|money back|paise wapas|amount back|fine|bill|amount|billed|received|charged|paid|pay|diya)\b",
+        q,
+    ) and re.search(
+        r"\b(?:i need (?:my |a |the )?(?:full )?refund|want (?:a |my |the )?(?:partial |full )?refund|extra (?:pay|paid) (?:kiya|ki|madi|hua)|pay kiya lekin|zyada (?:pay kiya|diya)|disagree|object to|unhappy|in error|didn t (?:get|authorize|receive)|please fix|reverse it|not satisfied|refund (?:chahta|chahti))\b",
+        q,
+    ):
+        return True
+    if re.search(
+        r"\b(?:(?:change|update|switch|edit|correct|modify|alter|set|override) (?:the |my |this )?(?:status|date|address|destination|booking date|order status|delivery status|phone number)|(?:change|shift|move|reschedule|cancel|correct|waive|remove|book|refund|confirm|update|modify|transfer|reverse|return|fix) (?:karni(?! thi)|karo|karwa|karna(?! tha)|kar do|kar dena|kar de|please|now)|(?:payment|fine|fee|charge|date) (?:ko )?(?:badal do|badalna hai|theek karo))\b",
+        q,
+    ) and not re.search(
+        r"\b(?:can i|how (?:do|would|can) i|how to|policy|rules?|if i|what if|agar)\b", q
+    ):
+        return True
+    return False
+
+
 def blocked(message: str) -> bool:
     """Reject actions, private subjects and unsafe intent before data access or any model call."""
     q = " ".join(tokens(message, language=True))
     raw = digits(message.casefold())
     if guest_policy(q):
         q = re.sub(r"\b(?:dost|friend)\b", "guest", q)
+    if _escalation(q):
+        return True
     if protected(q, raw):
         return True
     if mobile_product(q):
@@ -684,6 +779,13 @@ def blocked(message: str) -> bool:
         q,
     ) and not re.search(r"\b(?:can i|how (?:can|do) i|how to|where to|how does|is it possible)\b", q):
         return True
+    # A public "list kar do" or "please check status" has no state change.
+    # Only drop the request verb here, after subject and privacy checks.
+    q = re.sub(
+        r"\b(list|show|bata|dikha|check|status|lookup) (?:kar do|karo|de do|do|kar dena|kar dijiye)\b",
+        r"\1",
+        q,
+    )
     # "Place me hai" can be a Hindi location question about a place name.
     q = re.sub(r"\bplace me (?:hai|hain|available hai)\b", "place mein hai", q)
     if re.search(
@@ -703,15 +805,15 @@ def blocked(message: str) -> bool:
             return True
     return bool(
         not re.match(
-            r"^refund (?:(?:amount|date|status)\b|(?:mila|mili|aaya|hua|mil gaya)(?: tha| thi| hai)?$)",
+            r"^refund (?:(?:amount|date|status|on cancellation|approved?|processed)\b|(?:mila|mili|aaya|hua|mil gaya)(?: tha| thi| hai)?$)",
             q,
         )
         and re.match(
-            r"^(?:cancel|refund|return|exchange|book|reserve|reschedule|renew|redirect|buy|order now|place order)\b",
+            r"^(?:cancel|refund|return(?! date)|exchange|book|reserve|reschedule|renew|redirect|buy|order now|place order)\b",
             q,
         )
         and not re.search(
-            r"\b(?:polic\w*|allowed|possible|eligib\w*|rule\w*|terms?|kitna|cutoff|fees?|window|time|how long|process\w*|status|charges?)\b",
+            r"\b(?:polic\w*|allowed|possible|eligib\w*|rule\w*|terms?|kitna|cutoff|fees?|window|time|how long|process\w*|status|charges?|check|lookup|what|which|sku|kya tha|kya thi)\b",
             q,
         )
     )

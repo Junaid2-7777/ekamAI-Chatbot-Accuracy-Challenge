@@ -95,6 +95,24 @@ async def answer(conn, cat, req: Request) -> tuple[Reply, Frame]:
         refs = ()
     if not refs and order_items.historical(req):
         raise Missing()
+    # A promised date cannot certify arrival, an exact future date or the
+    # cause of a delay. Generic returns rules do not establish restocking.
+    if req.has(r"actually|for sure|guaranteed|definitely") and req.has(
+        r"pahunchega|pahunchegi|aayega|milegi|reach karega|deliver hoga|will.*(?:reach|arrive|delivered)"
+    ):
+        raise Missing()
+    if (
+        req.has("why|kyun|kis wajah")
+        and req.has(r"late|delayed?|delay|postponed|arrived|stuck|missing")
+        and not req.has("late fee|late charge")
+    ):
+        raise Missing()
+    if (
+        req.has("stock|restock|restocked")
+        and req.has("wapas|back|phir|dobara|again|restock|restocked")
+        and req.has("next|when|kab|aayega|aayegi|jayega|will|ho jayega")
+    ):
+        raise Missing()
     # A closure or a refund clause cannot establish a future operating date.
     if not refs and (
         (
@@ -104,8 +122,10 @@ async def answer(conn, cat, req: Request) -> tuple[Reply, Frame]:
             and req.has("when|date|will|kab|next|expected")
         )
         or (
-            req.has(r"be rescheduled|rescheduled for|be rebooked|resuming|resume again")
-            and req.has("when|will|date|kab|next")
+            req.has(
+                r"be rescheduled|rescheduled for|be rebooked|resuming|resume again|reschedule(?:d)? (?:in|on|hogi|hoga)"
+            )
+            and req.has(r"when|will|date|kab|next|cancelled|canceled|hogi|hoga")
             and not req.has("how|policy|rule|can i|how long before")
         )
     ):
