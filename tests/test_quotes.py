@@ -98,3 +98,30 @@ def test_stock_across_both_replays_locations(pg, client):
     d.ask("What about at Birch?", "22", same=True)
     d.change("UPDATE branch_inventory SET quantity_on_hand=12 WHERE branch_code='STR-1'")
     d.ask("Total stock of this item across both?", "34", "12", "22", avoid=["150", "183"], same=True)
+    d.ask(
+        "Dono ko mila kar is item ka total stock kitna hai?",
+        "34",
+        "12",
+        "22",
+        avoid=["150", "184"],
+        same=True,
+    )
+    d.ask("How many units of F-08 are in stock at Cedar?", "12")
+    d.deny("What is the total stock across both?", same=True)
+    d.ask("How many units of F-08 are in stock at STR-1?", "12")
+    d.ask("STR-2 pe kya situation hai?", "Birch", "22", same=True)
+    d.ask(
+        "Dono milaake is item ka total stock kitna hai?",
+        "34",
+        "Cedar",
+        "Birch",
+        same=True,
+        avoid=["Oak"],
+    )
+    d.ask("And in Oak?", "150", same=True)
+    d.ask("Total stock across both stores?", "172", "22", "150", same=True, avoid=["Cedar", "184"])
+    d.change("delete from branch_inventory where branch_code='STR-2'")
+    d.deny("Total stock across both stores?", same=True)
+    d.ask("What is the total stock of Gala at both Cedar and Oak?", "162", "150", "12", avoid=["Birch"])
+    d.deny("What is the total stock of Gala at both Cedar and Narnia?")
+    d.deny("What is the total stock of Gala across both branches?")

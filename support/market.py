@@ -372,23 +372,29 @@ class Search:
         ):
             frame = frame.edit(previous_place=previous)
         if (
-            req.has("both|those two")
+            req.has("both|those two|dono")
             and req.has("stock|inventory|quantity|units|pieces|available|total")
-            and frame.get("previous_place")
-            and previous
+            and (req.has("stock|inventory|quantity|units|pieces") or req.prior.operation == "stock")
+            and not any(" | " in h.utterance for k, h in hits.items() if k not in {"place", "city"})
         ):
-            groups = []
-            for v in [frame.get("previous_place"), previous]:
-                match = index._lookup(tuple(noun(t) for t in v.split()), "place") or index._lookup(
-                    tuple(noun(t) for t in v.split()), "city"
+            # "Both" cannot be the last single store, or an implicit sum
+            # across the entire database. Rebind exactly two user selectors.
+            place = hits.get("place") or hits.get("city")
+            if place and " | " in place.utterance:
+                require(len(place.values) == 2)
+            else:
+                require(place and not place.positions and frame.get("previous_place") and previous)
+                groups = []
+                for v in [frame.get("previous_place"), previous]:
+                    key = tuple(noun(t) for t in v.split())
+                    matched = [m for role in ("place", "city") if (m := index._lookup(key, role))]
+                    require(matched)
+                    groups.append(one(set().union(*(m[3] for m in matched))))
+                require(len(set(groups)) == 2)
+                hits.pop("city", None)
+                hits["place"] = Hit(
+                    "place", previous + " | " + frame.get("previous_place"), frozenset(groups)
                 )
-                require(match)
-                groups.append(match[3])
-            require(not (groups[0] & groups[1]))
-            hits.pop("city", None)
-            hits["place"] = Hit(
-                "place", previous + " | " + frame.get("previous_place"), frozenset(groups[0] | groups[1])
-            )
             frame = frame.switch("catalog", "stock")
         if req.has(
             "total stock|total inventory|stock across|combined stock|total quantity|how many.*in stock"

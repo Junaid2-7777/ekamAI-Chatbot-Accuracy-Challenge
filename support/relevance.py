@@ -99,6 +99,19 @@ def check(search, extra=()):
         extra.add("effective")
     if req.has("sab (?:batao|dikhao|bataiye|bata do)"):
         extra.add("sab")
+    if (
+        req.prior.operation == "stock"
+        and search.frame.operation == "stock"
+        and (
+            req.has(
+                "(?:pe|par|mein|me) kya situation hai|what s the situation (?:at|in)|what about (?:at|in)"
+            )
+            and any(h.positions for k, h in search.hits.items() if k in {"place", "city"})
+        )
+    ):
+        extra.add("situation")
+    if search.frame.operation == "stock" and req.has("both|dono") and req.has("total|combined"):
+        extra.update({"dono", "mila", "milakar", "milake", "milkar"})
     if req.has("right now"):
         extra.add("right")
     if req.has("per kg") and req.has("stock") and search.subjects:
