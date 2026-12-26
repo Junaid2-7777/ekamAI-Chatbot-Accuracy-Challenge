@@ -66,7 +66,7 @@ from support import (
 from support.contracts import REFER, Reply
 from support.dialogue import EMPTY, Frame
 from support.evidence import Missing
-from support.language import Request, blocked, mobile_product, parse
+from support.language import Request, blocked, guest_policy, mobile_product, parse
 from support.market import Search
 from support.reader import Data, Projection
 from support.records import PrivateSubject, Purchase, check_subject, line_scope, references
@@ -76,6 +76,9 @@ from support.stock import availability, shop_offers, stock_required
 
 async def answer(conn, cat, req: Request) -> tuple[Reply, Frame]:
     data = Data(cat)
+    if guest_policy(req.q):
+        await data.public(conn, offers=False)
+        return faq.guest(data, req), Frame("policy", "guest")
     refs = references(req)
     if mobile_product(req.q):
         # A model-price exception to the contact guard can read only a

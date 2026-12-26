@@ -682,6 +682,28 @@ def _family(table: Relation) -> str:
             }
             and not (
                 words & {"rule", "policy", "price", "fee", "rate", "type", "plan", "ticket", "category"}
+                or (
+                    "faq" in words
+                    and names & {"rule_text", "faq_answer", "policy_text", "answer"}
+                    and names & {"topic", "faq_title", "heading", "question", "faq_question"}
+                    and not any(
+                        parts(n)
+                        & (
+                            _PRIVATE_FIELD
+                            | {
+                                "person",
+                                "member",
+                                "participant",
+                                "attendee",
+                                "individual",
+                                "guest",
+                                "registration",
+                                "survey",
+                            }
+                        )
+                        for n in names
+                    )
+                )
                 or order_keys
             )
         )

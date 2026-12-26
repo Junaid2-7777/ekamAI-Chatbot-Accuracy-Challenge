@@ -199,7 +199,9 @@ def references(req: Request) -> tuple[str, ...]:
         not refs
         and req.has("agar|what if|what happens.*if|if i")
         and not req.has("this|that|my booking|my order|it|mera|meri")
-        and req.has("warranty|guarantee|pick ?up|pick nahi|miss.*pick|refund|cancellation")
+        and req.has(
+            "warranty|guarantee|pick ?up|pick nahi|miss.*pick|refund|cancellation|return|exchange|replacement|late.*slot|slot.*late"
+        )
     ):
         return ()
     if (

@@ -4,7 +4,7 @@ import re
 from dataclasses import dataclass
 from itertools import pairwise
 
-from support import policy
+from support import policy, time_rules
 from support.evidence import Missing, money, number, one, qty, reply, require, text
 from support.language import Request, as_number, noun, tokens
 from support.reader import Data, Row
@@ -47,7 +47,8 @@ _GROUPS = {
     "restrict": "restricted prohibited ban banned forbidden",
     "fee": "charge fees charges charged",
     "book": "booking booked reservation reservations",
-    "meal": "meals food",
+    "meal": "meals food khana khaana",
+    "photography": "photos photograph photographs photo",
     "before": "prior advance",
     "start": "starts started starting",
     "show": "screening showtime",
@@ -263,7 +264,68 @@ def _shipping_scope(req: Request):
     )
 
 
+def guest(data, req):
+    keys = set(req.parts)
+    tiers = {"basic", "standard", "premium", "gold", "silver", "bronze", "platinum"}
+    options = []
+    for row in data.rows("rule"):
+        if (
+            not row.get("body")
+            or not allowed(row)
+            or not policy.current_rule(data, row)
+            or row.pick("is_enforced") is False
+        ):
+            continue
+        terms = set(tokens(policy.clause_text(row), language=True))
+        if not terms & {"guest", "guests"} or (keys & tiers) - terms:
+            continue
+        if keys & {"cost", "fee", "charge", "free", "complimentary"} and not terms & {
+            "free",
+            "complimentary",
+            "pay",
+            "fee",
+            "charge",
+            "cost",
+            "charges",
+        }:
+            continue
+        if keys & {"bring", "invite", "la"} and not terms & {
+            "bring",
+            "invite",
+            "allowed",
+            "entitled",
+            "admit",
+        }:
+            continue
+        options.append(Clause(row, set(), terms, 1))
+    return reply(one(options).render(req))
+
+
 def prioritized(req: Request):
+    if (
+        req.has("class|session|service|visit|booking")
+        and req.has(r"cancel\w*|reschedul\w*")
+        and req.has("fee|extra charge|refund|free|pehle|before|late|cost")
+    ):
+        return True
+    if (
+        req.has("group class|group classes")
+        and req.has("pass|membership")
+        and req.has("participate|access|can i|allowed|include|milega")
+    ):
+        return True
+    if req.has("return|returns|exchange") and req.has("report|within|time|return window|how long"):
+        return True
+    if req.has("outside food|apna khana|apna khaana|drone|photography|tripods?|camera") and req.has(
+        "allowed|can|bring|permitted|sakte|sakta|sakti|allow|banned"
+    ):
+        return True
+    if (
+        req.has("late|delay|der")
+        and req.has("arrive|reach|arrival|slot|pahunche|pahunchu")
+        and req.has("if|agar|what happens|what if|hoga")
+    ):
+        return True
     if req.has("how early|how long before|how far in advance") and req.has(
         "reach|arrive|check in|report|depart|boarding|gate"
     ):
@@ -673,6 +735,12 @@ def candidate(data: Data, req: Request):
     ):
         return None
     keys = concepts(req.q)
+    if (
+        req.has("park")
+        and not req.has("parking|car|bike|vehicle|park my")
+        and keys & {"photography", "meal", "drone"}
+    ):
+        keys.discard("parking")
     generic_shipping = _general_freight(req)
     shipping_scope = _shipping_scope(req)
     if "deal" in keys and req.has("two|together|more than one|multiple|stack"):
@@ -785,8 +853,11 @@ def candidate(data: Data, req: Request):
             "parking",
             "allergy",
             "gluten",
+            "drone",
             "bicycle",
         }
+        if keys & {"drone", "photography", "camera"} and "meal" in keys:
+            scope.add("meal")
         if scope - overlap:
             continue
         if not overlap or (requested and not overlap & requested and len(overlap - _WEAK) < 2):
@@ -830,10 +901,24 @@ def candidate(data: Data, req: Request):
         if shipping_scope:
             raise Missing()
         return None
+    if {"cancel", "refund"} <= keys and req.has("before|ahead|pehle|pahle|prior"):
+        paired = [m for m in matches if {"refund", "cancel"} <= (m.heading | m.body)]
+        if result := time_rules.refund(req, paired):
+            return result
     if generic_shipping:
         require(any(re.search(r"\b(?:free|waiv\w*)\b", str(c.row.get("body")), re.I) for c in matches))
     best = max(c.score for c in matches)
     winners = [c for c in matches if c.score == best]
+    if (
+        {"cancel", "refund"} <= keys
+        and req.has("pehle|before|late|timing|deadline|cutoff")
+        and not req.has("pack|pass|subscription|fee|deposit|advance|refund time")
+    ):
+        # A general refund on a membership product is not a cancellation
+        # deadline for a class booked with that product.
+        scoped = [w for w in winners if {"refund", "cancel"} <= (w.heading | w.body)]
+        if scoped:
+            winners = scoped
     if req.has(
         "time (?:is )?left|hours? left|time remaining|how much.*(?:back|receive|in my|will i get)"
     ) and req.has(r"refund\w*|cancel\w*"):
@@ -931,6 +1016,8 @@ def candidate(data: Data, req: Request):
         )
         for r in winners
     )
+    if not exception and (evaluated := time_rules.late(req, winners)):
+        return evaluated
     return reply(
         (_threshold(req, lines[0]) if len(lines) == 1 and not exception else "") + " ".join(lines)
     )

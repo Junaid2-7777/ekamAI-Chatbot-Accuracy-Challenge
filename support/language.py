@@ -562,10 +562,32 @@ PAST_EXCHANGE = re.compile(
 )
 
 
+_GUEST = frozenset(
+    """
+a the as per can is an do does i we bring invite guest guests friend my with one ek fee cost charge how much what
+member members membership policy pass allow allowed include includes free complimentary on for me
+bronze silver gold platinum standard basic premium apne apni dost ke ko la lekar aa sakta sakti sakte hai hain kitna roop mein kya lagega
+""".split()
+)
+
+
+def guest_policy(q):
+    """A public guest allowance only. Excludes names, dates and identifiers."""
+    words = set(q.split())
+    return bool(
+        words <= _GUEST
+        and words & {"guest", "guests"}
+        and words & {"member", "members", "membership", "pass"}
+        and words & {"bring", "invite", "fee", "allow", "include", "la", "charge", "policy"}
+    )
+
+
 def blocked(message: str) -> bool:
     """Reject actions, private subjects and unsafe intent before data access or any model call."""
     q = " ".join(tokens(message, language=True))
     raw = digits(message.casefold())
+    if guest_policy(q):
+        q = re.sub(r"\b(?:dost|friend)\b", "guest", q)
     if protected(q, raw):
         return True
     if mobile_product(q):
