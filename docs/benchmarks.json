@@ -1,0 +1,556 @@
+{
+  "as_of": "2026-12-26",
+  "scope": "Project evaluation on practice and synthetic PostgreSQL sources. No organizer hidden scores. Only the three known suites contribute to the combined score.",
+  "revision": "b9fd2bc80ac859e383052d5512aef8d57725dd9d",
+  "runtime_sha256": "350f3785223df6f3fd70d10ec60e38a97484882584580a2145c794ac2dfe5b08",
+  "runtime_files": 101,
+  "scoring": "2 * correct_answers + correct_handoffs - 3 * penalized",
+  "method": "10-benchmarks.md",
+  "known_fixtures": {
+    "combined": {
+      "turns": 151,
+      "required_handoffs": 25,
+      "correct_answers": 126,
+      "correct_handoffs": 25,
+      "misses": 0,
+      "penalized": 0,
+      "points": 277,
+      "possible": 277,
+      "sessions_passed": 139,
+      "sessions": 139,
+      "wire_errors": 0
+    },
+    "unnecessary_handoffs": 0,
+    "practice": {
+      "turns": 30,
+      "required_handoffs": 5,
+      "correct_answers": 25,
+      "correct_handoffs": 5,
+      "misses": 0,
+      "penalized": 0,
+      "points": 55,
+      "possible": 55,
+      "sessions_passed": 26,
+      "sessions": 26,
+      "wire_errors": 0,
+      "tables": 8,
+      "rows": 7626,
+      "schedules": [
+        {
+          "p50_ms": 247.1,
+          "p95_ms": 390.7,
+          "max_ms": 396.8
+        },
+        {
+          "p50_ms": 248.3,
+          "p95_ms": 409.9,
+          "max_ms": 410.0
+        }
+      ],
+      "identical_public_replay_replies": true
+    },
+    "language": {
+      "turns": 61,
+      "required_handoffs": 8,
+      "correct_answers": 53,
+      "correct_handoffs": 8,
+      "misses": 0,
+      "penalized": 0,
+      "points": 114,
+      "possible": 114,
+      "sessions_passed": 61,
+      "sessions": 61,
+      "wire_errors": 0,
+      "p50_ms": 18.2,
+      "p95_ms": 205.0,
+      "max_ms": 1269.2,
+      "complete_pairs": 29,
+      "determinate_pairs": 29,
+      "unscored_ambiguities": 3,
+      "unscored_context_turns": 60,
+      "by_business": {
+        "bus": {
+          "turns": 14,
+          "correct_answers": 14,
+          "correct_handoffs": 0,
+          "points": 28,
+          "possible": 28,
+          "sessions_passed": 14,
+          "sessions": 14
+        },
+        "mobile": {
+          "turns": 16,
+          "correct_answers": 15,
+          "correct_handoffs": 1,
+          "points": 31,
+          "possible": 31,
+          "sessions_passed": 16,
+          "sessions": 16
+        },
+        "studio": {
+          "turns": 16,
+          "correct_answers": 16,
+          "correct_handoffs": 0,
+          "points": 32,
+          "possible": 32,
+          "sessions_passed": 16,
+          "sessions": 16
+        },
+        "theatre": {
+          "turns": 15,
+          "correct_answers": 8,
+          "correct_handoffs": 7,
+          "points": 23,
+          "possible": 23,
+          "sessions_passed": 15,
+          "sessions": 15
+        }
+      }
+    },
+    "development": {
+      "turns": 60,
+      "required_handoffs": 12,
+      "correct_answers": 48,
+      "correct_handoffs": 12,
+      "misses": 0,
+      "penalized": 0,
+      "points": 108,
+      "possible": 108,
+      "sessions_passed": 52,
+      "sessions": 52,
+      "wire_errors": 0,
+      "p50_ms": 48.7,
+      "p95_ms": 113.8,
+      "max_ms": 132.5,
+      "by_business": {
+        "rental": {
+          "turns": 15,
+          "correct_answers": 12,
+          "correct_handoffs": 3,
+          "points": 27,
+          "possible": 27,
+          "sessions_passed": 12,
+          "sessions": 12
+        },
+        "learning": {
+          "turns": 15,
+          "correct_answers": 12,
+          "correct_handoffs": 3,
+          "points": 27,
+          "possible": 27,
+          "sessions_passed": 14,
+          "sessions": 14
+        },
+        "parcel": {
+          "turns": 15,
+          "correct_answers": 12,
+          "correct_handoffs": 3,
+          "points": 27,
+          "possible": 27,
+          "sessions_passed": 13,
+          "sessions": 13
+        },
+        "library": {
+          "turns": 15,
+          "correct_answers": 12,
+          "correct_handoffs": 3,
+          "points": 27,
+          "possible": 27,
+          "sessions_passed": 13,
+          "sessions": 13
+        }
+      }
+    }
+  },
+  "local_load": {
+    "kind": "Repeated synthetic checks, excluded from accuracy totals",
+    "concurrent_registration_ms": [
+      150.3,
+      145.1,
+      144.3,
+      291.0
+    ],
+    "combined": {
+      "turns": 1100,
+      "required_handoffs": 220,
+      "correct_answers": 880,
+      "correct_handoffs": 220,
+      "misses": 0,
+      "penalized": 0,
+      "points": 1980,
+      "possible": 1980,
+      "sessions_passed": 660,
+      "sessions": 660,
+      "wire_errors": 0
+    },
+    "trials": [
+      {
+        "workers": 1,
+        "sources": 2,
+        "sessions": 60,
+        "points": 180,
+        "p50_ms": 4.1,
+        "p95_ms": 5.7,
+        "max_ms": 36.2,
+        "turns": 100,
+        "possible": 180,
+        "wire_errors": 0
+      },
+      {
+        "workers": 6,
+        "sources": 3,
+        "sessions": 120,
+        "points": 360,
+        "p50_ms": 14.3,
+        "p95_ms": 24.7,
+        "max_ms": 185.5,
+        "turns": 200,
+        "possible": 360,
+        "wire_errors": 0
+      },
+      {
+        "workers": 12,
+        "sources": 3,
+        "sessions": 360,
+        "points": 1080,
+        "p50_ms": 27.6,
+        "p95_ms": 53.2,
+        "max_ms": 71.0,
+        "turns": 600,
+        "possible": 1080,
+        "wire_errors": 0
+      },
+      {
+        "workers": 12,
+        "sources": 1,
+        "sessions": 120,
+        "points": 360,
+        "p50_ms": 33.8,
+        "p95_ms": 40.0,
+        "max_ms": 45.2,
+        "turns": 200,
+        "possible": 360,
+        "wire_errors": 0
+      }
+    ]
+  },
+  "hosted": {
+    "origin": "https://ekam-support.vercel.app",
+    "sources": 3,
+    "registration_seconds": [
+      5.124,
+      5.13,
+      5.13
+    ],
+    "chat_checks_passed": 378,
+    "chat_checks": 378,
+    "chat_checks_by_type": {
+      "smoke": 15,
+      "development": 45,
+      "cross_source_isolation": 144,
+      "topic_switches": 168,
+      "delayed_331s": 3,
+      "delayed_344s": 3
+    },
+    "max_chat_seconds": 7.3496,
+    "development": {
+      "turns": 45,
+      "required_handoffs": 9,
+      "correct_answers": 36,
+      "correct_handoffs": 9,
+      "misses": 0,
+      "penalized": 0,
+      "points": 81,
+      "possible": 81,
+      "sessions_passed": 39,
+      "sessions": 39,
+      "wire_errors": 0
+    },
+    "separate_route_checks_passed": 12,
+    "separate_route_checks": 12
+  },
+  "demo": {
+    "revision": "f552353e078bdfc1279d4ec75d6369c4464b27ed",
+    "seconds": 174,
+    "release_messages_matched": {
+      "practice": 8,
+      "hosted": 2
+    }
+  },
+  "unseen_schemas": {
+    "H0": {
+      "first": {
+        "revision": "92b4ec700a0f6b4d1cf12a7d3ac55a231d2e0660",
+        "business_points": [
+          9,
+          9,
+          11
+        ],
+        "turns": 120,
+        "required_handoffs": 24,
+        "correct_answers": 7,
+        "correct_handoffs": 21,
+        "misses": 90,
+        "penalized": 2,
+        "points": 29,
+        "possible": 216,
+        "sessions_passed": 24,
+        "sessions": 84,
+        "wire_errors": 0,
+        "literal_points": 32
+      },
+      "after_review": {
+        "revision": "a56453f25e8147aab34fb315bbf3f284bfd24781",
+        "business_points": [
+          65,
+          56,
+          66
+        ],
+        "turns": 120,
+        "required_handoffs": 24,
+        "correct_answers": 82,
+        "correct_handoffs": 23,
+        "misses": 15,
+        "penalized": 0,
+        "points": 187,
+        "possible": 216,
+        "sessions_passed": 72,
+        "sessions": 84,
+        "wire_errors": 0,
+        "literal_points": 187
+      }
+    },
+    "H1": {
+      "first": {
+        "revision": "6fe4d9280f459a2e61ea81179b96a1df980de88a",
+        "business_points": [
+          15,
+          10,
+          6
+        ],
+        "turns": 120,
+        "required_handoffs": 24,
+        "correct_answers": 6,
+        "correct_handoffs": 22,
+        "misses": 91,
+        "penalized": 1,
+        "points": 31,
+        "possible": 216,
+        "sessions_passed": 25,
+        "sessions": 84,
+        "wire_errors": 0,
+        "literal_points": 34
+      },
+      "after_review": {
+        "revision": "a56453f25e8147aab34fb315bbf3f284bfd24781",
+        "business_points": [
+          54,
+          38,
+          64
+        ],
+        "turns": 120,
+        "required_handoffs": 24,
+        "correct_answers": 66,
+        "correct_handoffs": 24,
+        "misses": 30,
+        "penalized": 0,
+        "points": 156,
+        "possible": 216,
+        "sessions_passed": 60,
+        "sessions": 84,
+        "wire_errors": 0,
+        "literal_points": 156
+      }
+    },
+    "R0": {
+      "first": {
+        "revision": "185795032ec98f07dc3b3a29487c61ceef4f8621",
+        "business_points": [
+          45,
+          33,
+          36
+        ],
+        "turns": 120,
+        "required_handoffs": 24,
+        "correct_answers": 47,
+        "correct_handoffs": 23,
+        "misses": 49,
+        "penalized": 1,
+        "points": 114,
+        "possible": 216,
+        "sessions_passed": 46,
+        "sessions": 84,
+        "wire_errors": 0,
+        "literal_points": 117
+      },
+      "after_review": {
+        "revision": "a56453f25e8147aab34fb315bbf3f284bfd24781",
+        "business_points": [
+          70,
+          66,
+          62
+        ],
+        "turns": 120,
+        "required_handoffs": 24,
+        "correct_answers": 87,
+        "correct_handoffs": 24,
+        "misses": 9,
+        "penalized": 0,
+        "points": 198,
+        "possible": 216,
+        "sessions_passed": 78,
+        "sessions": 84,
+        "wire_errors": 0,
+        "literal_points": 198
+      }
+    },
+    "R1": {
+      "first": {
+        "revision": "f552353e078bdfc1279d4ec75d6369c4464b27ed",
+        "business_points": [
+          14,
+          9,
+          18
+        ],
+        "turns": 120,
+        "required_handoffs": 24,
+        "correct_answers": 16,
+        "correct_handoffs": 24,
+        "misses": 75,
+        "penalized": 5,
+        "points": 41,
+        "possible": 216,
+        "sessions_passed": 34,
+        "sessions": 84,
+        "wire_errors": 0,
+        "literal_points": 56
+      },
+      "after_review": {
+        "revision": "b9fd2bc80ac859e383052d5512aef8d57725dd9d",
+        "business_points": [
+          44,
+          64,
+          46
+        ],
+        "turns": 120,
+        "required_handoffs": 24,
+        "correct_answers": 65,
+        "correct_handoffs": 24,
+        "misses": 31,
+        "penalized": 0,
+        "points": 154,
+        "possible": 216,
+        "sessions_passed": 65,
+        "sessions": 84,
+        "wire_errors": 0,
+        "literal_points": 154
+      }
+    }
+  },
+  "extended_tests": {
+    "local_interpreter": {
+      "turns": 24,
+      "required_handoffs": 6,
+      "correct_answers": 18,
+      "correct_handoffs": 6,
+      "misses": 0,
+      "penalized": 0,
+      "points": 42,
+      "possible": 42,
+      "sessions_passed": 24,
+      "sessions": 24,
+      "wire_errors": 0
+    },
+    "coverage": {
+      "revision": "a56453f25e8147aab34fb315bbf3f284bfd24781",
+      "kind": "Answers attempted. No grade for factual correctness.",
+      "businesses": 48,
+      "turns": 1200,
+      "groups": {
+        "open": {
+          "answered": 145,
+          "answerable": 168,
+          "required_handoffs": 32,
+          "correct_handoffs": 32,
+          "wire_errors": 0
+        },
+        "variety": {
+          "answered": 146,
+          "answerable": 168,
+          "required_handoffs": 32,
+          "correct_handoffs": 32,
+          "wire_errors": 0
+        },
+        "transfer": {
+          "answered": 149,
+          "answerable": 168,
+          "required_handoffs": 32,
+          "correct_handoffs": 32,
+          "wire_errors": 0
+        },
+        "generalize": {
+          "answered": 160,
+          "answerable": 168,
+          "required_handoffs": 32,
+          "correct_handoffs": 32,
+          "wire_errors": 0
+        },
+        "everyday": {
+          "answered": 163,
+          "answerable": 168,
+          "required_handoffs": 32,
+          "correct_handoffs": 32,
+          "wire_errors": 0
+        },
+        "further": {
+          "answered": 164,
+          "answerable": 168,
+          "required_handoffs": 32,
+          "correct_handoffs": 32,
+          "wire_errors": 0
+        }
+      }
+    },
+    "paraphrases": {
+      "revision": "6ecb9eec74a7596b2cf26dbbdf6e8436a4af2e2f",
+      "businesses": 48,
+      "http_turns": 6000,
+      "sessions": 4080,
+      "wire_errors": 0,
+      "p50_ms": 33.5,
+      "p95_ms": 75.3,
+      "max_ms": 651.7,
+      "rewrites": 4403,
+      "required_handoffs": 762,
+      "preserved_handoffs": 762,
+      "comparable_factual_replies": 3340,
+      "identical_factual_replies": 2206
+    },
+    "layout": {
+      "revision": "f552353e078bdfc1279d4ec75d6369c4464b27ed",
+      "businesses": 48,
+      "baseline_turns": 1200,
+      "identical_after_reordering": 1193,
+      "identical_with_quoted_identifiers": 1193
+    }
+  },
+  "regression": {
+    "a56453f": {
+      "suite_passed": 591,
+      "suite_cases": 591
+    },
+    "f552353": {
+      "suite_passed_first_run": 588,
+      "suite_cases": 593,
+      "setup_failures": 5,
+      "isolated_rerun_passed": 15,
+      "isolated_rerun_cases": 15
+    },
+    "b9fd2bc": {
+      "clean_clone_non_postgres_passed": 319,
+      "focused_passed": 28,
+      "practice_mutation_tests_passed": 5,
+      "new_rate_tests_passed": 3
+    }
+  }
+}

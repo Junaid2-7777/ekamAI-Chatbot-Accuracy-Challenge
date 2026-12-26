@@ -2,6 +2,8 @@
 
 The public entry is an API. The root path does not serve a page. The [wire contract](02-contract.md) distinguishes the event requirements from implementation choices. These notes are for the owner and authorized evaluators under the [repository license](../LICENSE).
 
+Compare your results with the [measured scorecard](10-benchmarks.md) and [aggregate JSON](benchmarks.json). The scorecard separates known fixtures, first attempts on unseen schemas and repeated load tests.
+
 ## Local verification
 
 Use a normal, non-root account with uv, Python 3.13 and PostgreSQL server tools. The test harness needs `initdb`, `postgres` and `pg_ctl`. It checks `PGBIN`, the executable search path, default Windows installation directories and `pg_config --bindir`. A psql client alone is insufficient. Set `PGBIN` to the directory containing the server tools when discovery fails. Run from the repository root.

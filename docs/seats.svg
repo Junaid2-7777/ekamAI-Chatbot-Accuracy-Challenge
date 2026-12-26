@@ -1,0 +1,35 @@
+<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" viewBox="0 0 960 146" width="960" height="146" role="img" aria-labelledby="title description">
+  <title id="title">Clay Basics has four available seats</title>
+  <desc id="description">The class has ten seats. Four are confirmed and two have active holds. Four seats remain for a group of five.</desc>
+  <defs>
+    <g id="seat" stroke-width="3.2" stroke-linejoin="round" stroke-linecap="round">
+      <path d="M-17 2v-17q0-8 8-8H9q8 0 8 8V2Z"/>
+      <rect x="-22" y="2" width="44" height="11" rx="5.5"/>
+      <path d="M-15 14v7m30-7v7"/>
+    </g>
+  </defs>
+  <rect width="960" height="146" rx="16" fill="#112338"/>
+  <path d="M355 23v100m250-100v100" stroke="#385167" stroke-width="1.5"/>
+  <g font-family="Segoe UI, DejaVu Sans, sans-serif" font-size="26" font-weight="600" text-anchor="middle">
+    <g transform="translate(178 49)" fill="#b0c5dc">
+      <g stroke="#b0c5dc">
+        <use xlink:href="#seat" x="-108"/><use xlink:href="#seat" x="-36"/>
+        <use xlink:href="#seat" x="36"/><use xlink:href="#seat" x="108"/>
+      </g>
+      <text y="68">4 confirmed</text>
+    </g>
+    <g transform="translate(480 49)" fill="#ffcc78">
+      <g stroke="#ffcc78">
+        <use xlink:href="#seat" x="-36"/><use xlink:href="#seat" x="36"/>
+      </g>
+      <text y="68">2 on hold</text>
+    </g>
+    <g transform="translate(782 49)" fill="#66ebc7">
+      <g stroke="#66ebc7" fill="none">
+        <use xlink:href="#seat" x="-108"/><use xlink:href="#seat" x="-36"/>
+        <use xlink:href="#seat" x="36"/><use xlink:href="#seat" x="108"/>
+      </g>
+      <text y="68">4 available</text>
+    </g>
+  </g>
+</svg>
