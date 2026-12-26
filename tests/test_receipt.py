@@ -48,6 +48,7 @@ def test_booking_contents_and_assignment(pg, client):
     d.deny("Is my seat on booking TR-550 an aisle seat?")
     d.ask("Booking TR-550 kit details please", "2", "Travel Pillow", "1", "Notebook")
     d.ask("Total amount for these kits?", "150", avoid=["225", "275", "170"], same=True)
+    d.ask("In kits ka total amount kitna hai?", "150", avoid=["225"], same=True)
     d.ask("And the booking status?", "confirmed", same=True)
     d.ask("What is the total fee charged for TR-550 and TR-551?", "405", "225", "180")
     d.ask("Add the cost of the kits for these two bookings.", "830", "150", "275", same=True)
@@ -57,6 +58,9 @@ def test_booking_contents_and_assignment(pg, client):
     )
     d.ask("What is the total fee charged for TR-550 and TR-551?", "405")
     d.ask("Add the cost of the kits for both", "849", "169", same=True)
+    d.ask("What is the total fee charged for TR-550 and TR-551?", "405")
+    d.ask("In dono bookings ke kits ka cost bhi isme jod dijiye.", "849", "169", same=True)
+    d.ask("Us total se TR-551 ki fee minus kar dijiye.", "669", "180", same=True)
 
 
 def test_booking_with_service_in_relation_name_is_not_a_line(pg, client):

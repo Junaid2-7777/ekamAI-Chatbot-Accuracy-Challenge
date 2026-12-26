@@ -170,6 +170,15 @@ want चाहिए चाहिये
 bina बिना
 le ले
 pehle पहले
+pehli पहली
+pehla पहला
+dusri दूसरी
+dusra दूसरा
+teesri तीसरी
+teesra तीसरा
+ghatane घटाने
+jod जोड़ जोड
+jodo जोड़ो जोडो
 badal बदल
 lagta लगता
 lagega लगेगा

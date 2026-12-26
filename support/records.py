@@ -34,7 +34,7 @@ from support import (
 )
 from support.dialogue import Frame
 from support.evidence import Missing, money, number, one, qty, reply, require, text
-from support.language import Request, digits, tokens
+from support.language import Request, digits, protected, tokens
 from support.ledger import render_date as _render_date
 from support.market import Offer, site_label
 from support.reader import Data, Row
@@ -214,6 +214,7 @@ def references(req: Request) -> tuple[str, ...]:
             or activity.site_requested(req)
             or (req.has("agar|what if|if i") and req.has("sheets?|copies|units?"))
             or req.has("install?ments?|emis?|outstanding|balance|baaki|baki|pending (?:payment|amount)")
+            or req.has("(?:in|un|these|those|the) kits?|kis package")
             or req.operation in _RECORDOPS
             or req.has(_NOUN)
             or req.has(
@@ -291,8 +292,12 @@ def check_subject(req: Request):
                 q,
             ):
                 q = q.replace("customer ", "", 1)
+    subject = digits(req.raw.casefold())
     if req.has("paper|print|sheets?|gsm|bulk rate|job"):
         q = re.sub(r"\b(?:art card|card stock)\b", "paper", q)
+        subject = re.sub(r"\b(?:art card|card stock)\b", "item", subject)
+    if protected(q, subject, transaction=True):
+        raise PrivateSubject()
     if rental_stock.late_explanation(req):
         q = re.sub(r"\bwhy\b", "", q)
     req = replace(req, q=q)
@@ -372,9 +377,9 @@ class Purchase:
             choices = [r for r in data.rows("event") if data.identifies(r, ref)]
         require(choices)
         frame = req.frame("record", req.prior.operation if req.prior.topic == "policy" else "status")
-        if req.prior.get("ref") and ref != req.prior.get("ref"):
+        if req.prior.get("calculation") or (req.prior.get("ref") and ref != req.prior.get("ref")):
             frame = Frame("record", req.operation or req.prior.operation or "status")
-            if not req.operation and req.has("what about|and|how about|instead"):
+            if not req.operation and req.has("what about|and|how about|instead|ka|aur|ke baare mein"):
                 frame = frame.edit(measure=req.prior.get("measure"))
         if activity.site_requested(req) and not req.operation:
             frame = frame.switch("record", "site").edit(measure=None)

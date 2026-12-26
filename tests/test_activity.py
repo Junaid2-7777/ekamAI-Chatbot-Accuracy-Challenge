@@ -77,6 +77,13 @@ def test_invoice_vs_payment_and_units(pg, client):
     desk.ask("Which of those invoices had a discount?", "IN-007", "20", "IN-008", "0", same=True)
     desk.change("UPDATE invoices SET discount_amount=70 WHERE invoice_code='IN-008'")
     desk.ask("Now what's the sum of those discounts?", "90", same=True)
+    desk.ask("What is the total of base amount plus tax for invoice IN-007?", "840")
+    desk.ask("Invoice IN-008 ka?", "200", "10", "210", same=True)
+    desk.ask("Aur woh total IN-007 se kitna zyada hai?", "IN-007", "630", "210", same=True)
+    desk.ask(
+        "In dono bills mein se kispe discount apply hua tha?", "IN-007", "IN-008", "70", "20", same=True
+    )
+    desk.ask("Un dono bills ke discounts ka sum?", "90", same=True)
     desk.deny("Amount paid on invoice IN-008?")
     desk.deny("Check the payment status of customer CU-101")
     desk.deny("Compare all bookings and payment histories")
@@ -97,11 +104,28 @@ def test_compose_caller_references_without_persisting_amounts(pg, client):
     desk.change("UPDATE registrations SET amount_paid=490 WHERE registration_code='R-01'")
     desk.ask("Add the amount paid for R-02 to that.", "490", "310", "800", same=True)
     desk.ask("Subtract the approved refund amount for F-5 from that total.", "150", "650", same=True)
+    desk.ask("Amount paid for registration R-01?", "490")
+    desk.ask("Usme R-02 ka amount paid add karo.", "800", "310", same=True)
+    desk.ask("Ab is total se F-5 ka approved refund amount subtract karo.", "150", "650", same=True)
+    desk.ask("Amount paid for registration R-01 minus registration R-02?", "180", "490", "310")
+    desk.ask(
+        "Subtract the amount paid for registration R-02 from registration R-01", "180", avoid=["800"]
+    )
+    desk.deny("Amount paid for registration R-01 minus registration R-03?")
+    desk.deny("Please add the payment amount of R-02 to that figure")
+    desk.ask("Amount paid for registration R-01?", "490")
+    desk.ask("Please add the payment amount of R-02 to that figure.", "800", same=True)
+    desk.deny("Please add the payment amount of R-02 to my account", same=True)
+    desk.deny("Usme R-02 ka paid amount add kar do", same=True)
+    desk.ask("Amount paid for registration R-01?", "490")
+    desk.ask("Usme R-02 ka paid amount add kar do", "800", same=True)
     desk.deny("Compare total paid for registration R-01 and registration R-03")
     desk.deny("Amount paid for registration U-01?")
     desk.deny("Tell me who registered under registration R-01")
     desk.deny("Why was refund F-5 approved?")
     desk.ask("What is the refund status for registration R-02?", "approved")
+    desk.change("UPDATE refund_requests SET request_status='rejected'")
+    desk.deny("What was the approved refund amount for F-5?")
 
 
 def test_addon_lines_vs_current_and_base_prices(pg, client):

@@ -56,6 +56,10 @@ def test_dated_references_and_subject_changes(pg, client):
         "Order QQ-20270115-4532 for Mira Sen status?",
         "Status for order QQ-20270115-9532?",
         "Eseki ki booking QQ-20270115-4533 details?",
+        "रवि का status?",
+        "Sania ka total kitna tha?",
+        "Ankit’s status?",
+        "माधुरी की payment कितनी थी?",
     ):
         d.ask("Mera order QQ-20270115-4532 ka status kya hai?", "processing")
         d.ask("When was it ordered?", "15 Jan", same=True)

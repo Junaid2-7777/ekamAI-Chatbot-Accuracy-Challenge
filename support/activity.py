@@ -298,7 +298,7 @@ def _linked(data, header, req):
         ("plug", "plug code|plug standard"),
         ("course", "which course|what course"),
         ("service", "which service|what service"),
-        ("package", "which package|what package"),
+        ("package", "which package|what package|kis package"),
         ("zone", "which zone|what zone"),
         ("deal", "which deal|what deal"),
         ("batch", "which batch|what batch"),
@@ -412,7 +412,7 @@ def _tracking(data, events):
 
 def needs_catalog(req: Request):
     return site_requested(req) or req.has(
-        r"kya kya items?|what items?|what products?|what plan|which (?:plan|branch|location|store|hub|outlet|shop|station|site|center|centre|service|product|batch|class|course|room|tour)|which (?:package|zone|deal)|what (?:package|zone|deal|location|service|branch|course|store|shop|hub|station|batch|class|room|tour|subscription)|plug|plan name|sku|item code|product (?:code|name)|kits?|add ons?|line items?|what did i|contents|which (?:book|items?)"
+        r"kya kya items?|what items?|what products?|what plan|kis package|which (?:plan|branch|location|store|hub|outlet|shop|station|site|center|centre|service|product|batch|class|course|room|tour)|which (?:package|zone|deal)|what (?:package|zone|deal|location|service|branch|course|store|shop|hub|station|batch|class|room|tour|subscription)|plug|plan name|sku|item code|product (?:code|name)|kits?|add ons?|line items?|what did i|contents|which (?:book|items?)"
     )
 
 
@@ -504,7 +504,7 @@ async def report(conn, purchase):
         and frame.get("measure")
         and not req.operation
         and req.codes
-        and req.has("and|what about|how about|instead|other")
+        and req.has("and|what about|how about|instead|other|ka|aur|ke baare mein")
     ):
         roles = [frame.get("measure")]
     if (

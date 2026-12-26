@@ -469,7 +469,7 @@ _DATED_REF = re.compile(r"(?<!\w)[a-z]{2,10}[-_](?:19|20)\d{6}[-_]\d{3,7}(?!\w)"
 _ACCOUNT = r"orders?|booking\w*|purchases?|payments?|refund\w*|loans?|appointments?|subscription\w*|reservations?|invoices?|tickets?|registration\w*"
 
 
-def protected(q: str, raw: str) -> bool:
+def protected(q: str, raw: str, *, transaction=False) -> bool:
     """Check who a transaction concerns and whether the caller wants an action."""
     if re.search(
         r"\b(?:that person|third party|someone else|on behalf of|other person|someone s|not mine|"
@@ -481,7 +481,9 @@ def protected(q: str, raw: str) -> bool:
         q,
     ):
         return True
-    if not re.search(rf"\b(?:{_ACCOUNT}|customer|account|paid|billed|pay|borrowed|kharcha)\b", q):
+    if not transaction and not re.search(
+        rf"\b(?:{_ACCOUNT}|customer|account|paid|billed|pay|borrowed|kharcha)\b", q
+    ):
         return False
     if re.search(
         r"\b(?:he|she|him|his|hers|that customer|other people|kisne|bought by|registered under the name|from their)\b",
@@ -499,9 +501,14 @@ def protected(q: str, raw: str) -> bool:
         lambda m: _WORDS.get(m[0], EQUIVALENTS.get(m[0], m[0])),
         ownership,
     )
+    fields = _ACCOUNT
+    if transaction:
+        fields += (
+            r"|bills?|status|history|balance|total|amount|charges?|details?|fees?|booked|paid|returns?"
+        )
     for m in regex.finditer(
-        rf"\b([\p{{L}}\p{{M}}]{{2,}})(?:(?: ka| ki| ke)(?: (?:paas|koi|last|recent|cancelled|canceled|care|service|class|event|workshop|group|visit|ticket|activity|repair|tour|hotel|car|gym|private|rental)){{0,3}} (?:{_ACCOUNT})|"
-        rf" ne (?:aakhri|kitna|last|recent|kab|pich[lh]\w*|{_ACCOUNT}|paid|pay)|['’]s (?:{_ACCOUNT}))\b",
+        rf"\b([\p{{L}}\p{{M}}]{{2,}})(?:(?: ka| ki| ke)(?: (?:paas|koi|last|recent|cancelled|canceled|care|service|class|event|workshop|group|visit|ticket|activity|repair|tour|hotel|car|gym|private|rental)){{0,3}} (?:{fields})|"
+        rf" ne (?:aakhri|kitna|last|recent|kab|pich[lh]\w*|{fields}|paid|pay)|['’]s (?:{fields}))\b",
         ownership,
     ):
         if m[1] not in {
@@ -555,6 +562,22 @@ def protected(q: str, raw: str) -> bool:
             "month",
             "rs",
             "rupee",
+            "payment",
+            "invoice",
+            "bill",
+            "kits",
+            "kit",
+            "purchase",
+            "registration",
+            "reservation",
+            "membership",
+            "plan",
+            "delivery",
+            "shipping",
+            "tax",
+            "return",
+            "exchange",
+            "discount",
         }:
             return True
     return False
@@ -693,13 +716,32 @@ def _escalation(q):
     return False
 
 
+def arithmetic_follow_up(raw: str) -> bool:
+    """Arithmetic on an already recorded amount, never a payment instruction."""
+    if not re.search(r"\b(?:add|minus|subtract)\b", raw, re.I):
+        return False
+    # A broad exception for "please add" would admit cart and account changes.
+    # Match the entire utterance, including just one reference or an explicit
+    # set of earlier bookings. The comparison path must then find that scope.
+    q = " ".join(tokens(_CODES.sub("recordcode", digits(raw)), language=True))
+    return bool(
+        re.fullmatch(
+            r"(?:(?:please )?add (?:the )?(?:payment amount|amount paid|paid amount) (?:of|for) recordcode to (?:that|this|the) (?:amount|total|figure)|"
+            r"(?:usme|isme) recordcode ka (?:amount paid|paid amount|payment amount) add (?:kar do|karo|kar dijiye)|"
+            r"(?:us|is) total se recordcode (?:ka|ki) (?:fee|approved refund amount) (?:minus|subtract) (?:kar do|karo|kar dijiye)|"
+            r"(?:in|un) (?:do|dono) bookings ke kits ka cost (?:bhi )?add (?:kar do|karo|kar dijiye))",
+            q,
+        )
+    )
+
+
 def blocked(message: str) -> bool:
     """Reject actions, private subjects and unsafe intent before data access or any model call."""
     q = " ".join(tokens(message, language=True))
     raw = digits(message.casefold())
     if guest_policy(q):
         q = re.sub(r"\b(?:dost|friend)\b", "guest", q)
-    if _escalation(q):
+    if _escalation(q) and not arithmetic_follow_up(raw):
         return True
     if protected(q, raw):
         return True
@@ -797,6 +839,8 @@ def blocked(message: str) -> bool:
         q,
     ) and not re.search(r"\b(?:can i|how (?:can|do) i|how to|where to|how does|is it possible)\b", q):
         return True
+    if arithmetic_follow_up(raw):
+        return False
     # A public "list kar do" or "please check status" has no state change.
     # Only drop the request verb here, after subject and privacy checks.
     q = re.sub(

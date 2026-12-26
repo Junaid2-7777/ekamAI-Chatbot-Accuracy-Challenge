@@ -343,8 +343,11 @@ def measure(data, header, events, req, role):
         require(a and b)
         return a.add(b, -1), [row]
     row = _monetary_row(header, events, role)
-    if role == "refund" and req.has("approved") and not row.has("approved_amount", "approved_refund"):
-        require(str(row.get("state")).casefold() in {"approved", "processed", "completed", "refunded"})
+    if role == "refund" and req.has("approved"):
+        if row.get("state") or not row.has("approved_amount", "approved_refund"):
+            require(
+                str(row.get("state")).casefold() in {"approved", "processed", "completed", "refunded"}
+            )
     v = amount(data, row, role)
     require(v)
     return v, [row]
@@ -387,7 +390,9 @@ def metrics(req: Request):
             found.append(role)
     if "base" in found and "tax" in found and req.has("plus|total|sum|combined|add"):
         return ["base_tax"]
-    if "discount" in found and req.has("subtracting|minus|subtract|less the|deducting"):
+    if "discount" in found and req.has(
+        "subtracting|minus|subtract|less the|deducting|discount (?:deducted|ghatane ke baad)|taking off any discount"
+    ):
         return ["after_discount"]
     if req.has(
         r"payments?|did i pay|last paid|paid (?:when|how much)|amount paid|total paid|paid in total|how much (?:have i |was |is )?paid|i paid|paid amount"
@@ -412,12 +417,12 @@ def metrics(req: Request):
                         set(found) & {"net", "discount", "refund", "deposit", "value", "unit", "balance"}
                     )
                     and req.has(
-                        "how much|total paid|amount paid|paid in total|paid amount|sum|total of|amount.*payment|payments|did i pay|when did i pay|payment date|paid on"
+                        "how much|total paid|amount paid|paid in total|paid amount|sum|total of|amount.*payment|payment amount|payments|did i pay|when did i pay|payment date|paid on"
                     )
                 ):
                     found.append("paid")
     if not found and req.has(
-        "total|billed amount|was billed|how much.*billed|fee charged|bill amount|amount due|cost in total|how much (?:did|does|was|is|will) .*cost"
+        "total|billed amount|was billed|(?:what|how much).*billed|fee charged|bill amount|amount due|cost in total|how much (?:did|does|was|is|will) .*cost"
     ):
         found.append("total")
     if not found and req.has("how much.*charged|amount charged|gross (?:amount|charge)"):
