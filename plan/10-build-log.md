@@ -387,3 +387,15 @@ All 11 changes in the last row picked the shorter product name in the presence o
 - For a network with separately keyed stations or ports, routes, assigned craft and departures, bind origin and destination in order. Resolve the service date locally. Report actual and planned times separately. A minimum passenger condition on a scheduled route is distinct from sales on one departure.
 - Recompute combined fares from the user's ticket classes and counts each turn. Check active dates, per-passenger basis, base fare, discount and the vessel class. Read a past passenger count, recorded rate, payment and refund from its exact booking. Do not use today's fare to reconstruct past spend.
 - 127 direct checks passed across routes, settlement and policy fixtures. They include re-priced baskets, reversed travel, changing active dates, midnight offsets, missing actuals and hidden terms.
+
+## Locked run at 4032713
+
+- All 352 tests passed. The unchanged practice pack scored 55/55 on both orders, all 26 sessions. The slower practice p95 was 309 ms. Language scored 114/114 with all 29 paired contrasts and development scored 108/108 across all four businesses. Local timings include harness and host load. They are distinct from public latency.
+- On the 32 previously exposed development businesses there were zero wire errors and 128/128 labelled referrals. The first two sets attempted 145 and 146 of 168 factual questions. The next two had 149 and 160 reviewed correct answers respectively out of 168, with 330/368 and 352/368 points. The latter improved from a strict 201/368 at 84d7d17. Checked rows rather than trusting reference prose, including a wrongly assumed city multiplier and an explicit positive camera stock count.
+- The exposed three-business holdout replay stayed at 187/216, 82 factual successes, 23 expected referrals, 15 misses, 72/84 whole sessions and no observed fabrication. The original blind result remains on record.
+
+## New transfer experiment
+
+- Prepare two independent eight-business development groups from invented data through Adaption. No organizer prompts, examples, database content or solution code are supplied. The first covers retail, the second service businesses. Use the pinned 4032713 implementation for all first runs. Keep the remaining blind material sealed.
+- First retail results before adaptation were much weaker. 69/168 factual attempts and 31/32 required referrals. Strict manual review counted 43 supported replies, 31 correct referrals, 120 zeroes and 6 risky assertions (117/368 literal, 99/368 pessimistic). This is an exposed development set going forward.
+- First priorities are changes to the requested variant, missing antecedents, discounts versus store-level prices, and multi-part questions. A branch existing is not evidence that a given item is in stock there. A policy about cancellations cannot answer a future reschedule request. An itemized receipt and order status may be asked for together. Apply changes by structural role and meaning, never by a sample family or case name.
