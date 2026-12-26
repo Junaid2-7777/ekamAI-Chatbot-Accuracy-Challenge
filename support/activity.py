@@ -183,7 +183,9 @@ def times(data, header, events, req):
         return []
     a, b = row.pick(*fields), row.pick(*recorded)
     out = []
-    both = actual == planned or req.has("delay|late|early|on time|difference")
+    both = actual == planned or req.has(
+        "delay|late|early|on time|difference|compared to|compared with|versus|vs"
+    )
     if row.has(*fields) and (planned or both):
         require(a)
         out.append(f"Planned {kind} was {render_date(data, a)}")
@@ -192,7 +194,7 @@ def times(data, header, events, req):
             out.append(f"Actual {kind} was {render_date(data, b)}")
         else:
             out.append(f"No actual {kind} is recorded")
-    if req.has("delay|late|early|on time|difference") and a and b:
+    if req.has("delay|late|early|on time|difference|compared to|compared with|versus|vs") and a and b:
         diff = datetime.fromisoformat(str(b)) - datetime.fromisoformat(str(a))
         minutes = number(diff.total_seconds()) / 60
         if minutes == 0:

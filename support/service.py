@@ -4,6 +4,7 @@ from support import (
     activity,
     aftercare,
     allowances,
+    amendments,
     assets,
     attributes,
     benefits,
@@ -55,6 +56,12 @@ from support.stock import availability, shop_offers
 async def answer(conn, cat, req: Request) -> tuple[Reply, Frame]:
     data = Data(cat)
     refs = references(req)
+    if not refs and amendments.question(req):
+        await data.public(conn, offers=False)
+        if result := amendments.quoted_fee(data, req) or amendments.deadline(data, req):
+            return result
+        if req.has("was there|was it|has it|were there|did i|recorded|what fee|i paid"):
+            raise Missing()
     if excursions.group_question(req):
         if refs:
             raise Missing()

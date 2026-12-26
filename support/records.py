@@ -6,6 +6,7 @@ from dataclasses import dataclass, replace
 from support import (
     activity,
     aftercare,
+    amendments,
     assets,
     bulk,
     instalments,
@@ -544,6 +545,8 @@ class Purchase:
 
     async def resolve(self, conn):
         op = self.frame.operation
+        if result := await amendments.recorded(conn, self):
+            return result
         if result := await instalments.report(conn, self):
             return result
         if result := await bulk.report(conn, self):
