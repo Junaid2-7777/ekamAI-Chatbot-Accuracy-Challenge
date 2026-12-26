@@ -614,6 +614,26 @@ def family(table: Relation) -> str:
     ):
         return "offer"
     if (
+        words & {"price", "pricing", "rate", "multiplier"}
+        and not order_keys
+        and names & {"city", "city_name", "service_city", "municipality", "city_code"}
+        and names
+        & {"multiplier", "price_multiplier", "regional_multiplier", "rate_multiplier", "city_multiplier"}
+        and names
+        & {
+            "service_id",
+            "product_id",
+            "service_code",
+            "offer_id",
+            "sku",
+            "sku_id",
+            "item_code",
+            "job_type_id",
+            "service_type_id",
+        }
+    ):
+        return "local_price"
+    if (
         words & {"override", "markdown", "special"}
         and words & {"price", "pricing", "rate", "offer"}
         and names

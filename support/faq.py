@@ -300,6 +300,84 @@ def prioritized(req: Request):
     ) or req.operation in {"refund", "cancel", "return"}
 
 
+def _cancellation_bands(data, req):
+    """A series of cancellation clauses can include a penalty with no word 'refund'."""
+    if not req.has("cancel|cancelled|canceled|cancelling|canceling") or not req.has(
+        "refund|money back|charge|penalty|deduction"
+    ):
+        return None
+    rows = [
+        r
+        for r in data.rows("rule")
+        if r.get("body")
+        and allowed(r)
+        and policy.current_rule(data, r)
+        and re.fullmatch(
+            r"(?:cancellation|cancellations)(?: policy| rules| charges)?", str(r.get("heading")), re.I
+        )
+    ]
+    if len(rows) < 2 or not any(
+        re.search(r"\bbetween \d+ and \d+ hours?\b", str(r.get("body")), re.I) for r in rows
+    ):
+        return None
+    require(
+        not req.has(
+            "operator|company|provider|carrier|promo|weather|medical|waiver|emergency|if they|within|no more than|over|under|more than|less than|at least|approximately|about|before or after"
+        )
+    )
+    m = one(re.findall(r"\b(\d+(?:\.\d+)?) (hour|day|min) (?:before|prior to|ahead)\b", req.q))
+    hours = number(m[0]) * {"hour": 60, "min": 1, "day": 1440}[m[1]] / 60
+    matches = []
+    for row in rows:
+        body = policy.clause_text(row)
+        require(
+            not re.search(
+                r"\b(?:unless|only if|except|operator|company|weather|after|promo|additional|member|peak|special)\b",
+                body,
+                re.I,
+            )
+        )
+        band = re.search(r"\bbetween (\d+) and (\d+) hours?\b", body, re.I)
+        if band:
+            low, high = map(number, band.groups())
+            require(low < high and hours not in (low, high))
+            active = low < hours < high
+        else:
+            rule = one(
+                re.findall(
+                    r"\b(?:(less than|more than|at least|at most|within|under|over) )?(\d+) hours? before\b",
+                    body.casefold(),
+                )
+            )
+            op, limit = rule[0], number(rule[1])
+            active = {
+                "less than": hours < limit,
+                "under": hours < limit,
+                "more than": hours > limit,
+                "over": hours > limit,
+                "at most": hours <= limit,
+                "within": hours <= limit,
+                "at least": hours >= limit,
+                "": hours == limit,
+            }[op]
+        if active:
+            matches.append(row)
+    result = Clause(one(matches), set(), set(), 0).render(req)
+    penalty = re.fullmatch(
+        r"(\d+(?:\.\d+)?)% (?:charge|penalty) applies if cancelle?d between \d+ and \d+ hours?\.?",
+        result,
+        re.I,
+    )
+    if penalty and req.has("refund|money back"):
+        pct = number(penalty[1])
+        require(0 <= pct <= 100)
+        result = (
+            result.rstrip(".")
+            + f". On a fully prepaid booking that leaves {qty(100 - pct)}% after this charge."
+        )
+    return reply(result)
+
+
 def _brackets(data, req):
     rows = [
         r
@@ -445,7 +523,7 @@ def candidate(data: Data, req: Request):
         for code in req.codes
     ):
         return None
-    if result := _brackets(data, req):
+    if result := _brackets(data, req) or _cancellation_bands(data, req):
         return result
     if not explicit and not req.has(
         r"how|what|when|polic\w*|rules?|terms?|documents?|bring|require\w*|conditions?|need|do i|can i|allowed"

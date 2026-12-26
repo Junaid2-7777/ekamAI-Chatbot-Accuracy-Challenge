@@ -102,6 +102,10 @@ CURRENCY_ONLY = (
     "MXN",
     "THB",
 )
+# A key/value settings row with an explicit public compound field. Refuse
+# unknown keys in the projection before the composite can leave PostgreSQL.
+_CONFIG_PART = r" *(currency *: *[a-z]{3}|timezone *: *[a-z_]+(/[a-z_+-]+){0,3}|asof *: *[0-9]{4}-[0-9]{2}-[0-9]{2}) *"
+CONFIG_PATTERN = "^" + _CONFIG_PART + "(;" + _CONFIG_PART + "){1,2}$"
 _COMPOSITE = ("business_config", "env_config", "currency_timezone", "locale_settings")
 PUBLIC_KEYS = tuple(sorted({k for v in _FIELDS.values() for k in v} | set(_COMPOSITE)))
 
@@ -116,7 +120,11 @@ def values(data, role):
             if r.fields.get(key) is not None:
                 found.add(str(r.fields[key]).strip())
         name = label(str(r.pick(*KEYS) or ""))
-        if name not in keys and name not in _COMPOSITE and name != "system_settings":
+        if (
+            name not in keys
+            and name not in _COMPOSITE
+            and name not in {"system_settings", "system_config"}
+        ):
             continue
         value = next((r.fields[k] for k in VALUES if r.fields.get(k) is not None), None)
         if value is None:
@@ -127,9 +135,14 @@ def values(data, role):
                 found.add(value)
         elif name in keys:
             found.add(value)
-        elif role in {"currency", "timezone"}:
+        elif role in {"currency", "timezone"} and name != "system_config":
             if m := re.fullmatch(r"([A-Z]{3})\s*[,|]\s*([A-Za-z_]+/[A-Za-z_+-]+|UTC)", value):
                 found.add(m[1 if role == "currency" else 2])
+        elif name == "system_config" and role in {"timezone", "currency", "asof"}:
+            for item in value.split(";"):
+                m = re.fullmatch(r"\s*(currency|timezone|asof)\s*:\s*([a-z0-9_./+:-]+)\s*", item, re.I)
+                if m and m[1].casefold() == role:
+                    found.add(m[2])
     return found
 
 

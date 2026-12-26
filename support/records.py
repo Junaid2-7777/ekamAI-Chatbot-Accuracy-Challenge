@@ -9,6 +9,7 @@ from support import (
     amendments,
     assets,
     bulk,
+    city_rates,
     instalments,
     ledger,
     menu,
@@ -548,6 +549,8 @@ class Purchase:
 
     async def resolve(self, conn):
         op = self.frame.operation
+        if result := await city_rates.guarantee(conn, self):
+            return result
         if result := await menu.receipt(conn, self):
             return result
         if result := await amendments.recorded(conn, self):

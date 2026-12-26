@@ -74,6 +74,7 @@ _MONETARY = {
     "refund": "approved_amount approved_refund refund_approved refund_amount amount_refunded refunded_amount refund_total total_refunded",
     "net": "net_amount net_charge net_total final_amount net_paid paid_amount amount_paid",
     "charge": "charged_amount gross_amount amount_charged charge_amount total_charged total_charge",
+    "final_charge": "final_charge final_charges final_charge_amount final_cost",
     "fee": "change_fee reschedule_fee amendment_fee modification_fee",
     "room": "total_room_charge room_charge room_charges accommodation_charge accommodation_amount",
     "amenity": "amenity_charge amenities_charge amenity_charges amenities_total amenity_total",
@@ -92,6 +93,7 @@ LABELS = {
     "refund": "refund amount",
     "net": "net amount",
     "charge": "amount charged",
+    "final_charge": "final charge",
     "fee": "change fee",
     "room": "room charge",
     "amenity": "amenity charge",
@@ -347,6 +349,7 @@ def metrics(req: Request):
             r"refund amount|approved (?:refund|amount)|amount refunded|how much (?:was |is )?refunded",
         ),
         ("net", r"net (?:amount|paid|charge\w*|cost|payment)|amount after discount"),
+        ("final_charge", r"final charges?"),
         ("fee", r"(?:modification|change|amendment|reschedule) (?:cost|fee|charge)"),
         ("deposit", r"(?:security )?deposit|advance paid"),
         (

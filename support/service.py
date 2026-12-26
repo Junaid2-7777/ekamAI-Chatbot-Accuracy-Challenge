@@ -11,6 +11,7 @@ from support import (
     benefits,
     bulk,
     capacity,
+    city_rates,
     comparison,
     dispatch,
     enrolment,
@@ -131,6 +132,10 @@ async def answer(conn, cat, req: Request) -> tuple[Reply, Frame]:
         and not req.has(r"polic\w*|rules?|conditions?|if i|can i|usually|general|what happens.*if")
     ):
         raise Missing()
+    if city_rates.supported(data) and not refs:
+        await data.public(conn)
+        if offer := city_rates.quote(data, req):
+            return offer
     if menu.supported(data):
         await data.public(conn)
         if option := menu.quote(data, req):

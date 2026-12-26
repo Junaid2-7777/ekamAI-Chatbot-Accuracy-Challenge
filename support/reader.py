@@ -162,13 +162,16 @@ class Projection:
                 # values in PostgreSQL, even on a row carrying a shared reference date.
                 expr = sql.SQL(
                     "CASE WHEN lower(btrim({0}::text)) = ANY({1}::text[]) THEN {2} "
-                    "WHEN lower(btrim({0}::text))='system_settings' AND {3}::text=ANY({4}::text[]) THEN {2} END"
+                    "WHEN lower(btrim({0}::text))='system_settings' AND {3}::text=ANY({4}::text[]) THEN {2} "
+                    "WHEN lower(btrim({0}::text))='system_config' AND octet_length({3}::text)<=240 "
+                    "AND {3}::text ~* {5} THEN {2} END"
                 ).format(
                     sql.Identifier(key.name),
                     sql.Literal(list(terms.PUBLIC_KEYS)),
                     expr,
                     column,
                     sql.Literal(list(terms.CURRENCY_ONLY)),
+                    sql.Literal(terms.CONFIG_PATTERN),
                 )
             expressions.append(expr)
         args = []
