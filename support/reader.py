@@ -121,11 +121,23 @@ class Row:
         )
 
 
-@dataclass(frozen=True, slots=True)
+def _owner_fields(shape):
+    return [
+        c.name
+        for c in shape.relation.columns
+        if label(c.name)
+        in {"customer_ref", "customer_reference", "client_ref", "customer_code", "cust_ref"}
+        and c.kind in {"varchar", "bpchar", "text"}
+    ]
+
+
+@dataclass(frozen=True, slots=True, repr=False)
 class Projection:
     shape: Shape
     # OR of AND clauses. Only internally constructed exact predicates against projected fields.
     scope: tuple[tuple[tuple[str, str], ...], ...] = ()
+
+    owner: str | None = None
 
     def compile(self, cap: int, byte_cap: int):
         s = self.shape
@@ -186,6 +198,13 @@ class Projection:
             clauses.append(sql.SQL("({})").format(sql.SQL(" AND ").join(predicates)))
         require(s.kind not in {"order", "event", "line"} or clauses)
         filters = [sql.SQL("({})").format(sql.SQL(" OR ").join(clauses))] if clauses else []
+        if self.owner is not None:
+            require(s.kind == "order" and self.scope)
+            # Compare the user-supplied code. Never project a customer identifier.
+            ids = _owner_fields(s)
+            require(len(ids) == 1)
+            filters.append(sql.SQL("{}::text = %s").format(sql.Identifier(ids[0])))
+            args.append(self.owner)
         for c in s.relation.columns:
             name = label(c.name)
             col = sql.Identifier(c.name)
@@ -364,16 +383,24 @@ class Data:
             for name in self.identifiers(row.shape)
         )
 
-    async def records(self, conn, refs: tuple[str, ...], kind="order"):
+    async def records(self, conn, refs: tuple[str, ...], kind="order", *, owner=None):
         require(0 < len(refs) <= 6)
         projections = []
+        if owner:
+            require(
+                kind == "order"
+                and len(refs) == 1
+                and not any(s.oid in self.tables and s.kind == kind for s in self.shapes.values())
+            )
         for s in self.shapes.values():
+            if owner and len(_owner_fields(s)) != 1:
+                continue
             if s.kind != kind or s.oid in self.tables:
                 continue
             names = self.identifiers(s)
             if names:
                 projections.append(
-                    Projection(s, tuple(((name, v),) for name in names[:5] for v in refs))
+                    Projection(s, tuple(((name, v),) for name in names[:5] for v in refs), owner)
                 )
         await self.load(conn, projections)
 

@@ -30,7 +30,7 @@ from support.structure import label, stem
 
 _NOUN = r"order|booking|reservation|purchase|ticket|tracking|parcel|shipment|member(?:ship)?|subscription|contract|job|appointment|invoice|bill|payment|return|registration|enrollment|enrolment|session|claim|application|request|waybill|case|dispatch|work order|receipt|loan|consignment|rental|repair|transaction|ref(?:erence)?"
 _CODE = re.compile(
-    rf"\b(?:{_NOUN})\s*(?:ref(?:erence)?|no\.?|id|number|code)?\s*[#:=-]?\s*((?=[\w/-]*\d)[\w/-]+)\b",
+    rf"(?<![\w/-])(?:{_NOUN})\s*(?:ref(?:erence)?|no\.?|id|number|code)?\s*[#:=-]?\s*((?=[\w/-]*\d)[\w/-]+)\b",
     re.I,
 )
 _RECORDOPS = {
@@ -59,6 +59,16 @@ def _exact(m, req):
     # A contiguous token like ORDER-112 can coexist with 112. A separated
     # label like "order: 112" is not part of the reference.
     return m[0] if m[0] in req.codes else m[1]
+
+
+def _account_filter(req: Request):
+    """If offered, use the exact first-person customer code as an extra predicate only."""
+    m = re.match(
+        r"^\s*(?:i['’]m|i am)\s+(cust(?:omer)?[-_]ref(?:erence)?[-_][a-z0-9]{1,20})(?![\w/-])",
+        digits(req.raw),
+        re.I,
+    )
+    return m[1] if m else None
 
 
 def references(req: Request) -> tuple[str, ...]:
@@ -207,6 +217,12 @@ class PrivateSubject(Missing):
 
 
 def check_subject(req: Request):
+    if req.has(
+        r"(?:other|another|all|previous|next|latest|last|second) (?:bookings?|rentals?|orders?|purchases?|reservations?)"
+    ) and not _CODE.search(req.raw):
+        raise PrivateSubject()
+    if req.has("cust ref|cust reference") and not _account_filter(req):
+        raise PrivateSubject()
     if (
         req.prior.topic == "record"
         and req.prior.get("returned")
@@ -287,8 +303,15 @@ class Purchase:
             and not req.has("items?|buy|what was in|product|kya kya|contents?")
         ):
             req = replace(req, operation="status")
-        await data.records(conn, refs)
+        owner = _account_filter(req)
+        if owner and (
+            owner == ref or not _CODE.search(req.raw) or not req.has("my|what did i|did i|was i|have i")
+        ):
+            raise PrivateSubject()
+        await data.records(conn, refs, owner=owner)
         choices = [r for r in data.rows("order") if data.identifies(r, ref)]
+        if owner and len(choices) != 1:
+            raise PrivateSubject()
         if not choices and (
             req.has(_NOUN)
             or req.prior.topic == "record"

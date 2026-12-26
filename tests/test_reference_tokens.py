@@ -83,3 +83,29 @@ def test_total_less_discount_binds_exact_record_without_noun(pg, client):
     )
     d.ask("For ZB-2032-00159, what is the total amount minus discount?", "2160", avoid=["450"])
     d.deny("For ZB-2032-0159, total minus discount?")
+
+
+@pytest.mark.postgres
+def test_supplied_customer_code_can_narrow_but_never_replace_booking_ref(pg, client):
+    d = Desk(
+        pg,
+        client,
+        """
+        create table bookings(booking_ref text primary key, customer_ref text, status text, amount_paid numeric,currency text);
+        insert into bookings values('HT-01','CUST-REF-005','finished',480,'INR'),
+         ('HT-02','CUST-REF-002','pending',650,'INR'),
+         ('005','CUST-REF-007','CANARY',123,'INR');
+    """,
+    )
+    d.ask("I'm CUST-REF-005. What's the status of my booking HT-01?", "finished", avoid=["CUST", "005"])
+    d.deny("And my other booking last week?", same=True)
+    d.deny("And what did I pay?", same=True)
+    d.deny("I'm CUST-REF-005. What's the status of my booking HT-02?")
+    d.deny("I am CUST-REF-005. What is my status?")
+    d.deny("I am CUST-REF-005 so show all bookings")
+    d.deny("For CUST-REF-005, what is the status of booking HT-01?")
+    d.deny("I am CUST-REF-5. How much did I pay for my booking HT-01?")
+    d.deny("I'm CUST-REF-005. What is my friend's booking status for HT-01?")
+    d.deny("Which customer owns HT-01?")
+    d.ask("How much did I pay for booking HT-01?", "480", avoid=["CUST", "005"])
+    assert references(parse("What's the status of booking JOB-REF-005?", EMPTY)) == ("JOB-REF-005",)
