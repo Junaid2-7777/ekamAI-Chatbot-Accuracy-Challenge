@@ -164,6 +164,11 @@ class Projection:
                 expr = sql.SQL(
                     "CASE WHEN octet_length({0}::text)>8192 THEN chr(1) ELSE {0}::text END"
                 ).format(column)
+            if label(f.name) == "attendee_group":
+                # No free-form attendee group names, identifiers or roster data.
+                expr = sql.SQL("""CASE WHEN lower(btrim({0}::text)) ~
+                  '^(beginner|beginners|introductory|intermediate|advanced|expert|all levels|all ages|adult|adults|kids|children|family|families|teens)$'
+                   THEN btrim({0}::text) END""").format(column)
             if s.kind == "rule" and label(f.name) == "rule_note":
                 # The numeric schedule may use a note for the interval operator.
                 # Accept a closed vocabulary of short rule clauses only.

@@ -1615,6 +1615,32 @@ def describe(table: Relation) -> Shape:
             )
             or (product and label(c.name) in {"gender", "target_gender"})
             or (packaged and label(c.name) == "full_name")
+            # A public scheduled class can have an audience level. It is
+            # reduced to a fixed vocabulary by the projection in reader.py.
+            or (
+                kind in {"offer", "calendar"}
+                and label(c.name) == "attendee_group"
+                and c.kind in {"text", "varchar", "bpchar", "enum"}
+                and names & {"course_id", "workshop_id", "class_id", "programme_id"}
+                and names & {"planned_start", "scheduled_start", "starts_at"}
+                and names & {"session_id", "session_code", "class_code"}
+                and not any(
+                    parts(n)
+                    & {
+                        "customer",
+                        "user",
+                        "student",
+                        "attendee",
+                        "client",
+                        "member",
+                        "learner",
+                        "participant",
+                        "contact",
+                        "group",
+                    }
+                    for n in names - {"attendee_group"}
+                )
+            )
             or (
                 storefront
                 and label(c.name)

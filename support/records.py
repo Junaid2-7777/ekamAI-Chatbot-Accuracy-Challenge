@@ -25,6 +25,7 @@ from support import (
     service_rates,
     settlements,
     subscriptions,
+    workshops,
 )
 from support.dialogue import Frame
 from support.evidence import Missing, money, number, one, qty, reply, require, text
@@ -550,6 +551,8 @@ class Purchase:
 
     async def resolve(self, conn):
         op = self.frame.operation
+        if result := await workshops.booking(conn, self):
+            return result
         if result := await rides.booking(conn, self):
             return result
         if result := screenings.booking(self):

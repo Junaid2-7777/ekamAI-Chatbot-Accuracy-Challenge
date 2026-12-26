@@ -51,6 +51,7 @@ from support import (
     thresholds,
     timetable,
     units,
+    workshops,
 )
 from support.contracts import REFER, Reply
 from support.dialogue import EMPTY, Frame
@@ -66,6 +67,8 @@ from support.stock import availability, shop_offers, stock_required
 async def answer(conn, cat, req: Request) -> tuple[Reply, Frame]:
     data = Data(cat)
     refs = references(req)
+    if refs and workshops.supported(data) and workshops.public_code(req):
+        refs = ()
     if not refs and order_items.historical(req):
         raise Missing()
     # A closure or a refund clause cannot establish a future operating date.
@@ -138,6 +141,7 @@ async def answer(conn, cat, req: Request) -> tuple[Reply, Frame]:
             or aftercare.line_request(data, req)
             or menu.supported(data)
             or screenings.supported(data)
+            or workshops.supported(data)
             or rental_stock.supported(data)
             or settlements.work(data, req)
             or (service_rates.supports(data) and req.has("itemi[zs]ed|breakdown"))
@@ -161,6 +165,10 @@ async def answer(conn, cat, req: Request) -> tuple[Reply, Frame]:
         and not req.has(r"polic\w*|rules?|conditions?|if i|can i|usually|general|what happens.*if")
     ):
         raise Missing()
+    if workshops.supported(data):
+        await data.public(conn)
+        if selected := workshops.resolve(data, req):
+            return selected
     if rides.supported(data):
         await data.public(conn, stock=True, trip=True)
         if ride := rides.resolve(data, req):
