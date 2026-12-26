@@ -245,8 +245,14 @@ class Search:
         hits, frame = index.search(req, frame, {"place", "city"} if expand else ())
         frame = labels.constrain(offers, req, hits, frame)
         if (
-            req.operation == "list"
-            and req.has("do (?:you|u) have|have you got")
+            (
+                (req.operation == "list" and req.has("do (?:you|u) have|have you got"))
+                or (
+                    req.operation == "count"
+                    and req.has("how many.*(?:there|units|pieces)")
+                    and not req.has("different|types|variants|products|models|categories|styles")
+                )
+            )
             and hits.keys() & {"city", "place"}
             and hits.keys() - {"city", "place", "feature"}
             and (data.rows("stock") or any(o.for_role("stock") for o in offers))

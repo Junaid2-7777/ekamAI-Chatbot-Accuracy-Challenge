@@ -416,3 +416,9 @@ All 11 changes in the last row picked the shorter product name in the presence o
 - Match fit and season even when the descriptive fields live in separate parents. Apply lifecycle and support status to every row of the selected product. A family base price is not evidence that a particular selling price is discounted.
 - Compare quantities in the same physical dimension, including quantities printed on variant labels and independent specifications like gsm and sheet count. Reselect siblings from the current database on a size change. Preserve only the customer's words. If another family's size or a different dimension would be needed, refer.
 - Direct PostgreSQL checks passed 327 existing and new assertions on selection and context plus 22 checks covering the new dimension logic. The 34-test HTTP subset including the private practice set, its mutations, paired language and development scenarios passed.
+
+## Stock selection and eight-hour continuity
+
+- Distinguish gross on-hand units and explicitly reserved units from a net available quantity. Reject unknown or inconsistent holds. Apply budget and confirmed stock before ranking. For a sparse multi-option listing, report known quantities and missing coverage independently. An unobserved single cell or incomplete total still needs a referral.
+- Direct PostgreSQL probes passed 215/215, including duplicate inventory keys, impossible reservations and a change in the cheapest available product.
+- The public origin resumed all three owned conversations 28,815 seconds after the night registration without another connect. Worst chat was 7.552 seconds. These registrations survived a deployment change. Repeat the test on the selected release.

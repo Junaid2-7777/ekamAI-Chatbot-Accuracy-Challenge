@@ -10,6 +10,7 @@ from decimal import Decimal
 
 from support import period, terms
 from support.evidence import money, number, one, qty, require, text
+from support.inventory import balance
 from support.market import Offer, site_label
 from support.reader import Data, Row
 
@@ -95,9 +96,7 @@ def _quantity(r):
     value = r.get("stock", "quantity")
     if value is None:
         return None
-    n = number(value)
-    require(n == int(n) and n >= 0)
-    return int(n)
+    return int(balance(r).free)
 
 
 def caption(o: Offer):

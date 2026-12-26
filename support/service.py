@@ -56,7 +56,7 @@ from support.market import Search
 from support.reader import Data, Projection
 from support.records import PrivateSubject, Purchase, check_subject, line_scope, references
 from support.sources import Registry, Session, Source
-from support.stock import availability, shop_offers
+from support.stock import availability, shop_offers, stock_required
 
 
 async def answer(conn, cat, req: Request) -> tuple[Reply, Frame]:
@@ -209,7 +209,10 @@ async def answer(conn, cat, req: Request) -> tuple[Reply, Frame]:
     stock = (
         req.operation == "stock"
         or req.prior.operation == "stock"
-        or req.has("stock|inventory|remaining quantity|do (?:you|u) have|have you got")
+        or req.prior.get("stock_filter")
+        or req.has(
+            "stock|inventory|remaining quantity|do (?:you|u) have|have you got|how many.*(?:there|units|pieces)"
+        )
     )
     await data.public(
         conn,
@@ -340,7 +343,7 @@ async def answer(conn, cat, req: Request) -> tuple[Reply, Frame]:
     ):
         search.frame = search.frame.switch("catalog", "count")
         return search.catalog(), search.frame
-    if op == "stock":
+    if op == "stock" or stock_required(search):
         return availability(search), search.frame
     return search.catalog(), search.frame
 

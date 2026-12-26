@@ -76,6 +76,14 @@ def check(search, extra=()):
     ):
         require(False)
     extra = set(extra)
+    if req.has("right now"):
+        extra.add("right")
+    if req.has("per kg") and req.has("stock") and search.subjects:
+        choices = search.select()
+        require(
+            choices and all(str(o.pick("sell_unit", "sales_unit")).lower() == "per_kg" for o in choices)
+        )
+        extra.add("kg")
     if "label_size" in search.hits or (
         req.has("packs?")
         and search.subjects
