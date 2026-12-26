@@ -193,6 +193,10 @@ async def follow_up(conn, purchase):
         return None
     await data.children(conn, [header], "line")
     rows = purchase.lines()
+    if not (cost or delivery) and (not rows or all(row.has("final_price") for row in rows)):
+        # The separate final-price report can sum the recorded figures even
+        # when the schema does not say whether they are per unit.
+        return None
     require(rows and len({row.oid for row in rows}) == 1)
     if match := delivery or cost:
         rows = _select(purchase, rows, one([s for s in match.groups() if s]))
