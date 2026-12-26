@@ -194,7 +194,10 @@ def tokens(value: str, *, language=False) -> tuple[str, ...]:
 def noun(value: str) -> str:
     if value in {"movies", "cookies", "ties", "brownies", "smoothies", "pies", "booties"}:
         return value[:-1]
-    if value in {"series", "species", "mbps", "gbps", "kbps"}:
+    # Alphanumeric model and public reference suffixes distinguish products.
+    if value in {"series", "species", "mbps", "gbps", "kbps"} or (
+        value.endswith("s") and any(c.isdigit() for c in value)
+    ):
         return value
     if value.endswith("ies") and len(value) > 4:
         return value[:-3] + "y"
@@ -504,12 +507,31 @@ def protected(q: str, raw: str) -> bool:
     return False
 
 
+_HANDSET = r"(?:[a-z]{2,20} ){1,3}mobile [a-z]{1,5}\d{1,4}[a-z]?"
+
+
+def mobile_product(q: str) -> bool:
+    """One public model-price form. Contact and record requests remain blocked."""
+    return bool(
+        re.fullmatch(
+            rf"(?:{_HANDSET} (?:ka )?(?:price|cost)(?: kya hai)?|(?:what is the |what s the )?(?:price|cost) (?:of|for) {_HANDSET})",
+            q,
+        )
+        and not re.search(
+            r"\b(?:my|your|his|their|its|her|customer|account|billing|student|client|user|owner|registered|contact|phone|number|id|order|booking|invoice|person|employee|member|staff|mobile mobile)\b",
+            q,
+        )
+    )
+
+
 def blocked(message: str) -> bool:
     """Reject actions, private subjects and unsafe intent before data access or any model call."""
     q = " ".join(tokens(message, language=True))
     raw = digits(message.casefold())
     if protected(q, raw):
         return True
+    if mobile_product(q):
+        q = q.replace(" mobile ", " handset ")
     if (
         re.search(r"\b(?:compensation|compensate\w*|reimburse\w*|claim|money back|refund\w*)\b", q)
         and re.search(

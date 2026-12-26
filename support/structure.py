@@ -612,6 +612,40 @@ def _family(table: Relation) -> str:
         or parts(label(table.schema)) & {"private", "internal", "auth", "audit"}
     ):
         return "hidden"
+    if (
+        words & {"repair", "service"}
+        and words & {"product", "device", "model"}
+        and names & {"is_serviced", "is_repairable", "service_supported"}
+        and names & {"product_code", "model_code", "device_code", "model_id", "product_id"}
+        and names & {"product_name", "model_name", "device_name", "display_name"}
+        and not order_keys
+        and not words & (_ORDERS - {"repair"})
+        and not any(
+            parts(n)
+            & (
+                _PRIVATE_FIELD
+                | _PRIVATE_TABLE
+                | {
+                    "serial",
+                    "technician",
+                    "imei",
+                    "claim",
+                    "payment",
+                    "purchase",
+                    "individual",
+                    "member",
+                    "subscriber",
+                    "registration",
+                    "repair",
+                    "warranty",
+                    "assigned",
+                    "log",
+                }
+            )
+            for n in names
+        )
+    ):
+        return "offer"
     if duration_tariff:
         return "tariff"
     if public_calendar:

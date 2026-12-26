@@ -19,6 +19,7 @@ from support import (
     promotions,
     receipt,
     rental_stock,
+    repairs,
     returns,
     rides,
     screenings,
@@ -551,6 +552,8 @@ class Purchase:
 
     async def resolve(self, conn):
         op = self.frame.operation
+        if result := await repairs.booking(conn, self):
+            return result
         if result := await workshops.booking(conn, self):
             return result
         if result := await rides.booking(conn, self):

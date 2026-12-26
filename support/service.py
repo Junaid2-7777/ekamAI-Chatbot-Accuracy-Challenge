@@ -37,6 +37,7 @@ from support import (
     rates,
     relevance,
     rental_stock,
+    repairs,
     retail,
     rides,
     screenings,
@@ -56,7 +57,7 @@ from support import (
 from support.contracts import REFER, Reply
 from support.dialogue import EMPTY, Frame
 from support.evidence import Missing
-from support.language import Request, blocked, parse
+from support.language import Request, blocked, mobile_product, parse
 from support.market import Search
 from support.reader import Data, Projection
 from support.records import PrivateSubject, Purchase, check_subject, line_scope, references
@@ -67,6 +68,17 @@ from support.stock import availability, shop_offers, stock_required
 async def answer(conn, cat, req: Request) -> tuple[Reply, Frame]:
     data = Data(cat)
     refs = references(req)
+    if mobile_product(req.q):
+        # A model-price exception to the contact guard can read only a
+        # positive match on the public product catalogue.
+        if not repairs.supported(data):
+            raise PrivateSubject()
+        await data.public(conn)
+        if result := repairs.handset(data, req):
+            return result
+        raise PrivateSubject()
+    if repairs.supported(data):
+        refs = repairs.references(req, refs)
     if refs and workshops.supported(data) and workshops.public_code(req):
         refs = ()
     if not refs and order_items.historical(req):
@@ -141,6 +153,7 @@ async def answer(conn, cat, req: Request) -> tuple[Reply, Frame]:
             or aftercare.line_request(data, req)
             or menu.supported(data)
             or screenings.supported(data)
+            or repairs.supported(data)
             or workshops.supported(data)
             or rental_stock.supported(data)
             or settlements.work(data, req)
@@ -165,6 +178,10 @@ async def answer(conn, cat, req: Request) -> tuple[Reply, Frame]:
         and not req.has(r"polic\w*|rules?|conditions?|if i|can i|usually|general|what happens.*if")
     ):
         raise Missing()
+    if repairs.supported(data):
+        await data.public(conn)
+        if repair := repairs.resolve(data, req):
+            return repair
     if workshops.supported(data):
         await data.public(conn)
         if selected := workshops.resolve(data, req):

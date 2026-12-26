@@ -140,7 +140,10 @@ def quote(shelf, req, bindings, describe):
         lines
         and new
         and req.has("add|also buy|another|plus")
-        and req.has("that|total|to it|also|final|pay")
+        and (
+            req.has("that|total|to it|also|final|pay")
+            or re.match(r"^plus (?:one|two|three|four|five|\d+) ", req.q)
+        )
     ):
         require(not req.has("add tax|add gst|add vat"))
         lines.append(_operand(shelf, req))
