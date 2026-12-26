@@ -68,7 +68,9 @@ _BASICS = {
     "loyalty": "loyalty_threshold_inr loyalty_threshold loyalty_spend_threshold loyalty_minimum_spend",
     "tax": "tax_rate tax_percentage tax_percent tax_pct gst_rate gst_percent gst_pct gst_percentage default_gst_rate sales_tax_rate service_tax_rate vat_rate vat_percent gst_rate_percent gst_rate_pct vat_rate_percent tax_rate_percent",
     "basis": ALIASES["basis"] + " pricing_unit unit_basis fare_unit",
-    "booking": "booking_open_days booking_horizon_days advance_booking_days max_advance_booking_days",
+    "adult": "default_adult_rate default_adult_fee default_adult_price standard_adult_rate",
+    "cod_enabled": "cod_allowed cod_enabled allow_cod is_cod_allowed accepts_cod cash_on_delivery_enabled cash_on_delivery_allowed",
+    "booking": "booking_window_days booking_open_days booking_horizon_days advance_booking_days max_advance_booking_days",
     "opening": "business_hours operating_hours opening_hours store_hours",
     "open": "open_time opening_time opens_at store_open_time business_open_time",
     "close": "close_time closing_time closes_at store_close_time business_close_time",
@@ -227,6 +229,11 @@ def reference(data):
     return result
 
 
+def _boolean(raw):
+    require(raw.casefold() in {"true", "false", "yes", "no", "1", "0"})
+    return raw.casefold() in {"true", "yes", "1"}
+
+
 def render(data, key):
     if key == "asof":
         at = reference(data)
@@ -256,12 +263,17 @@ def render(data, key):
         return f"One loyalty point is worth {money(amount, unit)}"
     if key == "shipping":
         return f"The free shipping threshold is {money(number(raw), data.currency())}"
+    if key == "adult":
+        amount = number(raw)
+        require(amount >= 0)
+        return f"The default adult rate is {money(amount, data.currency())}"
     if key == "tax":
         value = tax_rate(data)
         return f"The tax rate is {qty(value)}%"
-    if key in {"home", "preorder"}:
-        require(raw.casefold() in {"true", "false", "yes", "no", "1", "0"})
-        flag = raw.casefold() in {"true", "yes", "1"}
+    if key in {"home", "preorder", "cod_enabled"}:
+        flag = _boolean(raw)
+        if key == "cod_enabled":
+            return "Cash on delivery is enabled" if flag else "No. Cash on delivery is not available"
         if key == "home":
             return "Home service is available" if flag else "Home service is not available"
         message = "Online preorders are accepted" if flag else "Online preorders are not accepted"
@@ -364,8 +376,9 @@ def requested(req: Request):
         ("area", r"service area|coverage area|service region"),
         (
             "booking",
-            r"how far in advance|how many day (?:in advance|before).*book|advance booking (?:limit|window|kitna)|kitna day (?:se |pehle )?(?:advance|.*advance book)",
+            r"how far in advance|how many day (?:in advance|before).*book|(?:advance )?booking (?:window|horizon)|advance booking (?:limit|kitna)|kitna day (?:se |pehle )?(?:advance|.*advance book)|booking kitna day pehle|kitna day pehle (?:book|booking)",
         ),
+        ("adult", r"(?:standard|default) adult (?:fee|rate|price)"),
         ("preorder", r"online pre ?orders?|pre ?orders? online"),
         ("home", r"home service|(?:service|repair).*ghar (?:pe|par)|ghar (?:pe|par).*service"),
         ("service_duration", r"default (?:service )?duration|standard service duration"),
@@ -392,6 +405,17 @@ def requested(req: Request):
             ):
                 return None
             roles.append(key)
+    if (
+        req.has("cod|cash on delivery")
+        and req.has(
+            "accept|allow|allowed|offer|possible|available|enabled|milta|accepted|pay|do you|can i|hota"
+        )
+        and not req.has(
+            "extra|fees?|charges?|how much|handling|surcharge|collection|waive|refund|freight|on top"
+        )
+        and not any(not v.isdigit() for v in req.codes)
+    ):
+        roles.append("cod_enabled")
     return roles
 
 
@@ -445,6 +469,12 @@ def answer(data, roles, req: Request):
         if any(values(data, k) for k in roles):
             raise Missing()
         return None
+    if "cod_enabled" in roles:
+        if _boolean(one(values(data, "cod_enabled"))) and req.has(
+            r"\d+|orders?|for|with|at|in|only|above|below|to|maximum|minimum|limit|threshold|policy|rules?|conditions?"
+        ):
+            # A global switch cannot establish eligibility for a particular purchase.
+            return None
     if roles == ["loyalty"]:
         from support.thresholds import loyalty
 

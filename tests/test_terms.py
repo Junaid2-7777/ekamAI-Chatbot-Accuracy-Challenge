@@ -215,3 +215,29 @@ def test_closed_currency_zone_and_date_tuple(pg, client):
     d.change("delete from global_settings where setting_value like 'AUD%'")
     d.deny("What currency do you use?")
     d.deny("What is the time zone?")
+
+
+def test_terms_with_two_targets_and_a_global_payment_switch(pg, client):
+    d = Desk(
+        pg,
+        client,
+        """
+    create table public_settings(setting_key text, setting_value text);
+    insert into public_settings values ('booking_window_days','45'),('tax_pct','6.5'),
+      ('currency_code','INR'),('default_adult_fee','180.50'),('cod_enabled','false'),
+      ('merchant_contact','CANARY');
+    """,
+    )
+    d.ask("What is the GST rate and the booking window?", "6.5%", "45 days")
+    d.ask("GST rate kya hai aur booking kitne din pehle kar sakte hai?", "6.5%", "45 days")
+    d.ask("What is the default adult rate and the tax percentage?", "₹180.5", "6.5%")
+    d.ask("COD available abhi?", "not available")
+    d.ask("Is cash on delivery available for an order worth Rs 400?", "not available")
+    d.change("update public_settings set setting_value='yes' where setting_key='cod_enabled'")
+    d.ask("Is COD enabled?", "enabled")
+    d.deny("Can I pay cash on delivery for an order worth 8000?")
+    d.change("insert into public_settings values ('allow_cod','no'),('booking_horizon_days','10')")
+    d.deny("Kya COD available hai?")
+    d.deny("What is the tax rate and the booking window?")
+    d.change("delete from public_settings where setting_key='default_adult_fee'")
+    d.deny("What's the tax rate and default adult fee?")

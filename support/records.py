@@ -86,7 +86,7 @@ def references(req: Request) -> tuple[str, ...]:
     raw = digits(req.raw)
     # A quoted spend with units is not a private transaction identifier.
     raw = re.sub(
-        r"(?i)(?<![\w/-])(?:(?:rs\.?|inr|usd|eur|gbp)\s+|[₹$€£]\s*)\d+(?:[.,]\d+)*(?![\w/-])|(?<![\w/-])\d+(?:[.,]\d+)*\s*(?:rupees?|rs\.?|inr|usd|gbp|eur|dollars?)\b",
+        r"(?i)(?<![\w/-])(?:(?:rs\.?|inr|usd|eur|gbp|worth|priced at)\s+|[₹$€£]\s*)\d+(?:[.,]\d+)*(?![\w/-])|(?<![\w/-])\d+(?:[.,]\d+)*\s*(?:rupees?|rs\.?|inr|usd|gbp|eur|dollars?)\b",
         " quotedamount ",
         raw,
     )
