@@ -401,7 +401,7 @@ def parse(raw: str, prior: Frame) -> Request:
         ("return", r"returns?|exchange|wapas"),
         (
             "contents",
-            r"what (?:did i (?:buy|order|get)|is in|was in)|(?:order|booking) (?:items?|contents?)|items? in|line items?|kya kya (?:items?|cheezein|samaan)|which items? (?:were|did|are)|what (?:items?|products?) (?:were|did|are)|kya (?:tha|order)|what.*(?:included|inside) (?:it|my order)",
+            r"what (?:did i (?:buy|order|get)|is in|was in)|(?:order|booking) (?:items?|contents?)|items? and (?:prices?|costs?|quantities|status)|items? in|line items?|kya kya (?:items?|cheezein|samaan)|which items? (?:were|did|are)|what (?:items?|products?) (?:were|did|are)|(?:mein|me|usme|usmein|isme|ismein) kya (?:tha|hai)|kya order kiya|what.*(?:included|inside) (?:it|my order)",
         ),
         (
             "paid",
@@ -593,7 +593,7 @@ def points_used(q):
 
 
 PAST_EXCHANGE = re.compile(
-    r"(?:i|we) (?:tried|attempted|requested) (?:to exchange|an exchange for) (?:my |the )?(.+?)(?: one)? (?:what happened|what is the status|was it approved)"
+    r"(?:i|we) (?:tried|attempted|requested) (?:to exchange|exchanging|an exchange for) (?:my |the )?(.+?)(?: one)? (?:what happened(?: (?:to|with) (?:it|that))?|what is the status|was it approved)"
 )
 
 

@@ -47,6 +47,7 @@ def test_exchange_scope_and_duplicate_guard(pg, client):
         same=True,
         avoid=("rejected", "approved"),
     )
+    d.ask("I tried exchanging the grey one. What happened with that?", "EX-351", "rejected", same=True)
     d.deny("I tried to exchange the shawl, what happened?", same=True)
     d.deny("I tried to exchange the grey one, what happened?")
     d.deny("Can you exchange my grey one now?")

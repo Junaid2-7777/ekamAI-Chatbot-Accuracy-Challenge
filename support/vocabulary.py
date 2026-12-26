@@ -97,6 +97,7 @@ rs रुपये रुपए
 bata बता
 batao बताओ बताना बताइए बताइये
 dikhao दिखाओ दिखाइए
+mila मिला
 mil मिल
 milta मिलता
 milega मिलेगा

@@ -12,7 +12,7 @@ from support.matching import Index
 from support.structure import label
 
 _COST = re.compile(
-    r"(?:how much did|what did) (?:those |the |my )?(.+?) (?:come to|cost|add up to)(?: (?:together|in total|altogether))?"
+    r"(?:how much did|what did) (?:those |the |my )?(.+?) (?:come to|cost|add up to|total|amount to)(?: (?:together|in total|altogether))?"
     r"|(?:price|total|subtotal|amount|cost) (?:of|for) (?:the |my )?(.+?) (?:on (?:that|this) order|together|in total)"
 )
 _DELIVERY = re.compile(

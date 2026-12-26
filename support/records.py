@@ -161,7 +161,7 @@ def references(req: Request) -> tuple[str, ...]:
         req.operation in _RECORDOPS
         or req.has(_NOUN)
         or req.has(
-            "amount paid|total charge|total billed|amount charged|payment status|declared value|actual (?:start|end)|i booked|did i pay|i reserved"
+            "amount paid|total charge|total billed|amount charged|payment status|declared value|actual (?:start|end)|(?:actual|scheduled|planned) pick ?up|i booked|did i pay|i reserved"
         )
         or (
             req.has(
@@ -578,7 +578,9 @@ class Purchase:
 
     def contents(self):
         result = order_items.contents(self)
-        if self.req.has(r"when .*deliver\w*|when .*arriv\w*|delivery date|kab deliver"):
+        if self.req.has(
+            r"when .*deliver\w*|when .*arriv\w*|delivery date|kab deliver|delivery kab|deliver kab|when delivered"
+        ):
             if done := self.header.get("delivered"):
                 result += " Delivered on " + _render_date(self.data, done) + "."
             else:

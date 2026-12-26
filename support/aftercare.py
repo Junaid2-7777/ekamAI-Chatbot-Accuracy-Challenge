@@ -116,7 +116,7 @@ async def tickets(conn, purchase):
     if not choices:
         require(edge.validated and edge.declared)
         return reply(f"No service tickets are recorded for {purchase.title}")
-    if req.has("other|else|also") and context:
+    if req.has("other|else|also|koi aur|aur bhi (?:service )?tickets?") and context:
         require(not direct)
         if len(choices) == 1:
             return reply(

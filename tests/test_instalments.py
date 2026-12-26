@@ -56,6 +56,13 @@ def test_partial_amounts_and_followups(pg, client):
         "20000",
         avoid=["Tamil", "34000"],
     )
+    d.ask(
+        "Mera order FO-2025-7767 tha. Kaunsa batch tha aur maine kitna pay kiya?",
+        "Malayalam",
+        "15000",
+        "20000",
+        avoid=["Tamil"],
+    )
     d.ask("Kitna discount mila tha?", "discount", "0", same=True)
     d.ask("First instalment kab due thi?", "20 Aug", "19 Aug", "15000", same=True)
     d.ask(

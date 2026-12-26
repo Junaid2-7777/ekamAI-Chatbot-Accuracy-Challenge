@@ -99,6 +99,7 @@ def test_counter_terms_and_order(pg, client):
         "no actual",
         avoid=["8:00 UTC"],
     )
+    d.ask("Order ORD-8005 ka status aur pickup kya tha?", "pending", "14:30", "no actual")
     d.ask(
         "Cloud Peak MG ka planned pickup time kya tha ORD-8004 ke liye?",
         "11:30",

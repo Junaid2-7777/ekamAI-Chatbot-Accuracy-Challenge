@@ -49,6 +49,7 @@ def test_scoped_historical_followups_and_deliveries(pg, client):
         same=True,
         avoid=["2400", "Jungle", "4000"],
     )
+    d.ask("How much did those ponchos total together?", "3290", same=True, avoid=["2400", "Jungle"])
     d.ask("Was that order from Mysuru?", "Rose Square", "Mysuru", same=True)
     d.ask(
         "Red wala kab tak aayega?",
@@ -61,6 +62,9 @@ def test_scoped_historical_followups_and_deliveries(pg, client):
     d.ask("Cancellation free hai kya abhi?", "shipped", "return policy", same=True)
     d.ask("What was the discount and freight on it?", "230", "60", same=True)
     d.change("UPDATE products set effective_price=1; UPDATE order_lines SET quantity=3 WHERE line_id=1")
+    d.ask("Order AQ-5510 pe maine kya khareeda tha?", "3 × Mirror", "1750", "Jungle")
+    d.ask("उस order में मैंने क्या खरीदा था?", "3 × Mirror", "1750", same=True)
+    d.ask("Order AQ-5510 ka status kya tha?", "shipped", avoid=["Mirror"])
     d.ask("What did I buy on order AQ-5510?", "3 × Mirror", "1750")
     d.ask("what did those ponchos cost in total?", "5040", same=True)
     d.deny("How much did the blankets come to together?", same=True)

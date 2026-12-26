@@ -138,7 +138,7 @@ def _read(data, row):
 async def report(conn, purchase):
     header, req, data = purchase.header, purchase.req, purchase.data
     if header.kind != "order" or not req.has(
-        r"install?ments?|emis?|paid|pending|balance|outstanding|payment|payable|did i pay|due|baaki|baki"
+        r"install?ments?|emis?|paid|pending|balance|outstanding|payment|payable|did i pay|kitna pay (?:kiya|hua)|pay kar diya|due|baaki|baki"
     ):
         return None
     edges = [
@@ -234,7 +234,7 @@ async def report(conn, purchase):
     if req.has("breakdown|which|each|every|all|schedule"):
         require(len(rows) <= 8)
         line += ". " + ". ".join(x.detail() for x in schedule)
-    elif req.has("so far|pending|balance|outstanding|baki|baaki"):
+    elif req.has("so far|pending|balance|outstanding|baki|baaki|remaining|ab tak"):
         for x in schedule:
             if x.paid.value and x.paid != x.planned:
                 line += f". Instalment {x.serial} is partly paid ({x.paid} of {x.planned}, {x.planned.add(x.paid, -1)} remaining)"

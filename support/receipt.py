@@ -10,14 +10,17 @@ _ADDONS = r"kits?|add ons?|extras?|accessories|addons?"
 
 def contents_requested(req):
     if req.has(
-        r"return|refund\w*|eligible|exchange|if i|can i|would|could i|which items? (?:can|will)|how many|how much|warranty|damaged"
+        r"return|refund\w*|eligible|exchange|if i|can i|would|could i|which items? (?:can|will)|how many|how much|warranty|damaged|loyalty|points|cashback"
     ):
         return False
     return req.has(
         r"(?:which|what) (?:products?|items?|articles?|goods|lines?)(?: and (?:quantities|amounts|prices))? (?:were|did|are|had|does|came|in|on|listed|included)"
         r"|what (?:did|does) (?:the |my |this |that )?(?:order|purchase|booking|it)\b.*\b(?:contain|include|consist of|have)"
         r"|(?:show|list|give|tell)(?: me)? (?:the |my |all )?(?:contents|items|products) (?:of|in|on|for)"
-        r"|(?:items?|products?) and quantities|kya kya (?:kharida|liya|mangwaya)"
+        r"|(?:items?|products?) and (?:quantities|prices?|costs?|status)|(?:kya )?kya (?:kharida|liya|mangwaya|order kiya|mangaya)"
+        r"|what (?:i (?:bought|buy|got|ordered)|bought|ordered)|what exactly was in"
+        r"|(?:isme|usme|usmein|ismein|mein|me) kya kya (?:tha|hai|the)|which (?:items?|products?) (?:the|hai|hain)"
+        r"|mujhe kya mila$"
         r"|what (?:was bought|all did i (?:order|buy|get)|did i (?:order|buy|get))(?: and| on| in|$)"
         r"|what (?:is|s) inside(?: it| my order|$)|what variant did i buy|what is inside it"
     )

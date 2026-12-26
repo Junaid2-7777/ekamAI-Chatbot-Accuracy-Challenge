@@ -43,6 +43,7 @@ def test_schedule_and_actual_completion(pg, client):
     )
     d.ask("Was it completed?", "closed", "02:40", "4 Jun", same=True)
     d.ask("Any other ticket for that order?", "no other", "XA-08", same=True, avoid=["TI-822"])
+    d.ask("Us order ke liye koi aur ticket bhi bana tha kya?", "no other", "TI-811", same=True)
     d.ask("And the order status?", "delivered", same=True, avoid=["Hemming"])
     d.ask(
         "Order XA-09 service ticket details?",
