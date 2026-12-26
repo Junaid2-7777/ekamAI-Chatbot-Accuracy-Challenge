@@ -108,7 +108,11 @@ CURRENCY_ONLY = (
 # A key/value settings row with an explicit public compound field. Refuse
 # unknown keys in the projection before the composite can leave PostgreSQL.
 _CONFIG_PART = r" *(currency *: *[a-z]{3}|timezone *: *[a-z_]+(/[a-z_+-]+){0,3}|asof *: *[0-9]{4}-[0-9]{2}-[0-9]{2}) *"
-CONFIG_PATTERN = "^" + _CONFIG_PART + "(;" + _CONFIG_PART + "){1,2}$"
+_LOCALE_TRIPLE = (
+    "(" + "|".join(CURRENCY_ONLY) + ")"
+    r"[|](UTC|[a-z_]+(/[a-z_+-]+){1,3})[|]([0-9]{4}-[0-9]{2}-[0-9]{2})"
+)
+CONFIG_PATTERN = "^(" + _CONFIG_PART + "(;" + _CONFIG_PART + "){1,2}|" + _LOCALE_TRIPLE + ")$"
 _COMPOSITE = ("business_config", "env_config", "currency_timezone", "locale_settings")
 PUBLIC_KEYS = tuple(sorted({k for v in _FIELDS.values() for k in v} | set(_COMPOSITE)))
 
@@ -142,6 +146,16 @@ def values(data, role):
             if m := re.fullmatch(r"([A-Z]{3})\s*[,|]\s*([A-Za-z_]+/[A-Za-z_+-]+|UTC)", value):
                 found.add(m[1 if role == "currency" else 2])
         elif name == "system_config" and role in {"timezone", "currency", "asof"}:
+            if m := re.fullmatch(_LOCALE_TRIPLE, value, re.I):
+                # Only the whole public triple is meaningful. Reject malformed
+                # zones/dates rather than interpreting one private fragment.
+                try:
+                    ZoneInfo(m[2])
+                    day(m[4])
+                except (ValueError, ZoneInfoNotFoundError, Missing):
+                    continue
+                found.add(m[{"currency": 1, "timezone": 2, "asof": 4}[role]])
+                continue
             for item in value.split(";"):
                 m = re.fullmatch(r"\s*(currency|timezone|asof)\s*:\s*([a-z0-9_./+:-]+)\s*", item, re.I)
                 if m and m[1].casefold() == role:

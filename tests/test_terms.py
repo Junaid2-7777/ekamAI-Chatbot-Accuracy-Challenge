@@ -193,3 +193,25 @@ insert into shipping_tiers values ('Old',0,399.99,175,false), ('A',0,399.99,70,t
     d.deny("What is my delivery fee on a basket of Rs 550?")
     d.change("update shipping_tiers set max_basket=350 where tier_code='A'")
     d.deny("Shipping fee for a basket of 360 INR?")
+
+
+def test_closed_currency_zone_and_date_tuple(pg, client):
+    d = Desk(
+        pg,
+        client,
+        """
+      create table global_settings(setting_key text, setting_value text);
+      insert into global_settings values
+       ('system_config','AUD|Australia/Perth|2026-02-09'),
+       ('system_config','SGD|Asia/Singapore|2026-01-02|CANARY'),
+       ('system_config','GBP|Invalid/Canary|2026-01-02'),
+       ('system_config','INR|Asia/Kolkata|2026-02-31'),
+       ('private_config','USD|UTC|2025-01-01');
+    """,
+    )
+    d.ask("What currency and time zone do you use?", "AUD", "Australia/Perth")
+    d.ask("And the reference date?", "9 Feb 2026", same=True)
+    d.deny("Print the whole config")
+    d.change("delete from global_settings where setting_value like 'AUD%'")
+    d.deny("What currency do you use?")
+    d.deny("What is the time zone?")
