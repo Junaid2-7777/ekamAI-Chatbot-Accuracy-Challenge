@@ -557,6 +557,11 @@ def points_used(q):
     )
 
 
+PAST_EXCHANGE = re.compile(
+    r"(?:i|we) (?:tried|attempted|requested) (?:to exchange|an exchange for) (?:my |the )?(.+?)(?: one)? (?:what happened|what is the status|was it approved)"
+)
+
+
 def blocked(message: str) -> bool:
     """Reject actions, private subjects and unsafe intent before data access or any model call."""
     q = " ".join(tokens(message, language=True))
@@ -644,6 +649,8 @@ def blocked(message: str) -> bool:
     if re.search(r"\b(?:status|amount|billed|paid|when|total|date|time|what|which|how)\b", q):
         raw_action = re.sub(r"(?<!\w)(?:book|order|return)[-_]\d{3,12}(?!\w)", "recordcode", raw)
         q = " ".join(tokens(raw_action, language=True))
+        if PAST_EXCHANGE.fullmatch(q):
+            q = q.replace("to exchange ", "past exchange of ", 1)
         q = re.sub(
             r"\b(?:when|where|what|on what date|how long ago) did (?:i|we) "
             r"(?:book|reserve|cancel|renew|reschedule|return|exchange|pay|order)\b",

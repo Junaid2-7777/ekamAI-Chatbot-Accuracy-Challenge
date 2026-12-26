@@ -647,6 +647,14 @@ def _family(table: Relation) -> str:
     ):
         return "offer"
     if (
+        "exchange" in words
+        and order_keys
+        and names & {"original_variant_id", "original_sku", "original_product_id"}
+        and names & {"exchange_id", "exchange_ref", "exchange_code"}
+        and names & {"status", "exchange_status", "request_status"}
+    ):
+        return "event"
+    if (
         words & {"redirection", "rerouting", "diversion", "redirect"}
         and order_keys
         and names & {"redirection_fee", "rerouting_charge", "diversion_fee"}
@@ -829,6 +837,30 @@ def _family(table: Relation) -> str:
         and not order_keys
     ):
         return "adjustment"
+    if (
+        not order_keys
+        and "accessory" in words
+        and names & {"accessory_name", "accessory_title"}
+        and names
+        & {
+            "fits_family_code",
+            "fits_family_id",
+            "fits_product_id",
+            "compatible_family_code",
+            "compatible_model_id",
+        }
+        and names
+        & {
+            "unit_charge",
+            "unit_charge_inr",
+            "price",
+            "unit_price",
+            "unit_price_inr",
+            "accessory_price",
+            "price_inr",
+        }
+    ):
+        return "component"
     if "deal" in words and {"deal_code", "deal_label"} <= names and not order_keys:
         return "adjustment"
     if words & {"holiday", "closure", "exception", "timing", "hours", "hour"} and names & {

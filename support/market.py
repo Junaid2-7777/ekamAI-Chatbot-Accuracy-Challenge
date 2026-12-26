@@ -1,5 +1,6 @@
 """Public offerings, including normalized and denormalized catalogs."""
 
+import re
 from dataclasses import dataclass
 from datetime import date, datetime
 
@@ -42,7 +43,10 @@ class Offer:
             if value is None and len(self.rows) == 1:
                 value = r.get("code") or r.get("category")
             if value is not None and value not in names:
-                names.append(text(value))
+                value = text(value)
+                if names and value.casefold().startswith(names[-1].casefold() + " "):
+                    names.pop()
+                names.append(value)
         if self.pick("edition_label", "edition_name") and (
             language := self.pick("language_code", "language_name", "language")
         ):
@@ -54,7 +58,11 @@ class Offer:
         for attr in ("size", "colour", "material") if material else ("size", "colour"):
             value = self.get(attr)
             if value and str(value).casefold() not in " ".join(values).casefold():
-                values.append(text(value))
+                values.append(
+                    text(value).replace("_", " ")
+                    if attr == "size" and value == "one_size"
+                    else text(value)
+                )
         require(values)
         return labels.supplement(self, " ".join(values))
 
@@ -83,6 +91,10 @@ def offerings(data: Data) -> list[Offer]:
     result = []
     for row in rows:
         if row.oid in parents:
+            if row.pick("is_discontinued", "discontinued") is True and not data.related(
+                row, "offer", parents=False
+            ):
+                result.append(Offer((row,)))
             continue
         chain = [row]
         for current in chain:
@@ -155,7 +167,16 @@ def add_sites(index: Index, sites: list[Row]):
 def add_offers(index: Index, offers: list[Offer], *, skip_label=None):
     from support.enrolment import LANGUAGE, MODE
 
+    dog_beds = {
+        o.for_role("name")
+        for o in offers
+        if o.for_role("name")
+        and "bed" in str(o.get("name")).lower().split()
+        and str(o.get("size")).casefold() in {"puppy", "dog"}
+    }
     for i, o in enumerate(offers):
+        if o.for_role("name") in dog_beds:
+            index.add(i, "category", "dog bed", exact=True)
         for r in o.rows:
             # Only map explicit culinary names. Other oils may be sold for
             # hair, light, skin care or machines.
@@ -207,6 +228,15 @@ def add_offers(index: Index, offers: list[Offer], *, skip_label=None):
                         index.add(i, "format", r.pick("pack_type"), exact=True)
                     else:
                         index.add(i, "subject" if role == "name" else role, v)
+                    if role == "size" and isinstance(v, str):
+                        # An explicit size label may also carry a parenthesized weight.
+                        # A bare "Medium" should match all such labels across families.
+                        if m := re.fullmatch(
+                            r"([a-zA-Z][a-zA-Z -]*)\s*[(]\s*\d+(?:\.\d+)?\s*(?:kg|g|ml|l|cm|inch)\s*[)]",
+                            v,
+                            re.I,
+                        ):
+                            index.add(i, "size", m[1].strip(), exact=True)
                     if role == "category" and str(v).casefold().endswith((" bag", " bags")):
                         index.add(i, "category", "bag")
             if r.field("capacity") and r.field("taken"):
@@ -400,6 +430,11 @@ class Search:
                 i == 0
                 or req.parts[i - 1]
                 in {"for", "buy", "buying", "want", "need", "of", "get", "order", "total", "take"}
+                or (
+                    req.parts[i - 1] in {"aur", "and", "instead"}
+                    and "size" in hits
+                    and i + 1 in hits["size"].positions
+                )
                 or req.parts[max(0, i - 2) : i] == ("pick", "up")
                 or (
                     i + 1 < len(req.parts)
@@ -409,6 +444,13 @@ class Search:
                 require(1 <= value <= 100000 and value == int(value))
                 count = int(value)
                 frame = frame.edit(quantity=count)
+                if (
+                    frame.operation == "delivery_fee"
+                    and not req.operation
+                    and not req.has("shipping|delivery|freight|free")
+                    and "size" in hits
+                ):
+                    frame = frame.switch("catalog", "total")
                 break
         if frame.get("quantity"):
             count = int(frame.get("quantity"))
@@ -513,10 +555,24 @@ class Search:
     def card(self, o: Offer, *, details=False):
         price = o.price()
         unit = o.currency(self.db)
-        title = self.describe(o, material=self.frame.operation == "list" and bool(o.get("material")))
+        title = self.describe(
+            o,
+            material=(self.frame.operation == "list" or "material" in self.hits)
+            and bool(o.get("material")),
+        )
         value = f"{title} costs {money(price, unit)}"
         if self.count > 1:
-            return f"{title} costs {money(price, unit)} each. {self.count} × {money(price, unit)} = {money(price * self.count, unit)}"
+            quote = f"{title} costs {money(price, unit)} each. {self.count} × {money(price, unit)} = {money(price * self.count, unit)}"
+            if o.rows[0].pick("stock_level") is not None:
+                available = number(o.rows[0].pick("stock_level"))
+                require(available >= 0)
+                if available < self.count:
+                    quote += (
+                        f". Only {qty(available)} in stock, so that quantity is unavailable"
+                        if available
+                        else ". Currently unavailable (0 in stock)"
+                    )
+            return quote
         if details and o.for_role("original"):
             r = o.for_role("original")
             if o.for_role("price") and o.for_role("price") is not r:
@@ -573,6 +629,19 @@ class Search:
                 - set(names)
             )
             result = f"{', '.join(names)} is {status}."
+            if (
+                len(all_matches) == 1
+                and self.frame.operation == "price"
+                and self.req.has("cost|price|rate|how much|kitna")
+                and not self.req.has("future|when|will|tax|including|discount|after|before")
+                and not self.limit
+            ):
+                option = one(all_matches)
+                if (
+                    option.for_role("price")
+                    or option.rows[0].has("nominal_price", "list_price", "unit_price")
+                ) and not option.rates:
+                    result += f" Its listed price is {money(option.price(), option.currency(self.db))}."
             if (
                 alternatives
                 and len(alternatives) <= 5

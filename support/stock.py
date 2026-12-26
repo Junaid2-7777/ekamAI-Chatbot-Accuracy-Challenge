@@ -85,6 +85,61 @@ def _held_text(counts):
     )
 
 
+def _overall(search, offers, ranking):
+    """Only use an explicit variant balance for a catalogue-wide question.
+
+    Sparse outlet records describe particular counters. They may not cover
+    the whole business, so adding them up is not a replacement for this field.
+    """
+    req = search.req
+    if req.has(
+        r"which (?:store|branch|shop|outlet)|where|kahan|near|across|per (?:store|outlet)|location|by store|closed|inactive|pickup"
+    ):
+        return None
+    if not all(
+        o.rows[0].field("stock")
+        in {"stock_level", "total_stock", "total_inventory", "global_stock", "overall_stock"}
+        and not search.at_sites(o)
+        for o in offers
+    ):
+        return None
+    counts = {}
+    for o in offers:
+        count = balance(o.rows[0])
+        local = [(balance(r), one(search.db.related(r, "site"))) for r in linked(search.db, o, "stock")]
+        require(len(local) == len({s for _, s in local}))
+        require(sum(n.free for n, _ in local) <= count.free)
+        counts[o] = (count, local)
+    choices = offers
+    if ranking or (
+        req.has("which|list|show")
+        and req.has("in stock|stocked|available")
+        and not req.has("out of stock")
+    ):
+        choices = [o for o in choices if counts[o][0].free > 0]
+        if not choices:
+            return reply("None of the matching variants has stock listed")
+        choices = search.ranked(choices)
+    facts = []
+    for o in choices:
+        count, local = counts[o]
+        title = o.describe()
+        line = (
+            f"{title} has {qty(count.free)} in stock overall"
+            if count.free
+            else f"{title} is out of stock overall (0 units)"
+        )
+        if req.has("price|cost|how much|kitna") or search.limit or ranking:
+            line += f" at {money(o.price(), o.currency(search.db))} each"
+        if local and count.free:
+            active = [f"{qty(n.free)} at {site_label(s)}" for n, s in local if n.free and s.active()]
+            if active:
+                line += ". Confirmed locally, " + ", ".join(sorted(active))
+        facts.append(line)
+    require(facts and len(facts) == len(set(facts)))
+    return reply(". ".join(sorted(facts)))
+
+
 def availability(search: Search):
     req = search.req
     data = search.db
@@ -115,6 +170,8 @@ def availability(search: Search):
         sites = [None]
     has_table = bool(data.rows("stock"))
     require(1 <= len(offers) * len(sites) <= 2500)
+    if has_table and not specific and (overall := _overall(search, offers, ranking)):
+        return overall
     inventory = {}
     partial = []
     for o in offers:

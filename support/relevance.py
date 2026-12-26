@@ -76,6 +76,19 @@ def check(search, extra=()):
     ):
         require(False)
     extra = set(extra)
+    if req.has("effective price|effective cost"):
+        choices = search.select()
+        require(
+            choices
+            and all(
+                o.for_role("price")
+                and o.for_role("price")
+                .field("price")
+                .startswith(("effective_", "discounted_", "final_"))
+                for o in choices
+            )
+        )
+        extra.add("effective")
     if req.has("right now"):
         extra.add("right")
     if req.has("per kg") and req.has("stock") and search.subjects:
@@ -89,6 +102,9 @@ def check(search, extra=()):
         and search.subjects
         and all(
             str(o.pick("sell_unit", "unit_name")).casefold() in {"per_pack", "pack"}
+            or re.search(
+                r"\b\d+(?:[.]\d+)?\s*(?:kg|ml|g|l)\b", str(o.pick("size_tag", "size_label")), re.I
+            )
             for o in search.select(eligible=False)
         )
     ):

@@ -76,6 +76,8 @@ _BASICS = {
     "preorder": "accepts_online_preorder accepts_online_preorders online_preorders_enabled online_preorder_enabled",
     "advance_hours": "max_advance_order_hours maximum_advance_order_hours preorder_window_hours max_preorder_hours",
     "minimum_deposit": "min_instalment_percent minimum_instalment_percent minimum_installment_percent min_installment_percent",
+    "service_minimum": "free_service_threshold_inr free_service_threshold free_service_minimum",
+    "service_price": "standard_service_fee_inr standard_service_fee standard_labour_fee standard_labor_fee",
     "service_duration": "default_service_duration_minutes default_duration_minutes",
     "vehicles": "max_vehicles_per_day maximum_vehicles_per_day vehicles_per_day_limit",
     "cutoff": "booking_cutoff_hours reservation_cutoff_hours",
@@ -274,6 +276,8 @@ def render(data, key):
             return f"The minimum instalment is {qty(n)}%"
         require(int(n) == n)
         return {
+            "service_minimum": "free_service_threshold_inr free_service_threshold free_service_minimum",
+            "service_price": "standard_service_fee_inr standard_service_fee standard_labour_fee standard_labor_fee",
             "service_duration": f"The default service duration is {qty(n)} minutes",
             "cutoff": f"The booking cutoff is {qty(n)} hours",
             "advance_hours": f"{qty(n)} hours",
@@ -314,7 +318,7 @@ def requested(req: Request):
     ):
         return ["loyalty"]
     if not req.has(
-        "my|this|that|today|last|damaged|opened|custom|only|online|offline|clearance|refund|policy|after|before|shipping|late|except|if"
+        "my|this|that|today|last|damaged|opened|custom|only|online|offline|clearance|refund|policy|after|before|shipping|late|except|if|terms?|conditions?|rules?|exclusions?|requirements?|exceptions?"
     ):
         if (
             req.has(

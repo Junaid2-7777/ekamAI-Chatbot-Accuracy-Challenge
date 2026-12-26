@@ -6,8 +6,10 @@ from dataclasses import dataclass, replace
 from support import ledger, menu
 from support.dialogue import Frame
 from support.evidence import money, number, one, qty, reply, require, text
+from support.language import PAST_EXCHANGE
 from support.market import add_offers
 from support.matching import Index
+from support.structure import label
 
 _COST = re.compile(
     r"(?:how much did|what did) (?:those |the |my )?(.+?) (?:come to|cost|add up to)(?: (?:together|in total|altogether))?"
@@ -28,12 +30,17 @@ _DISCOUNTS = (
 
 
 def historical(req):
-    return bool(_COST.fullmatch(req.q) and req.has("did|on that order|on this order"))
+    return bool(
+        PAST_EXCHANGE.fullmatch(req.q)
+        or (_COST.fullmatch(req.q) and req.has("did|on that order|on this order"))
+    )
 
 
 def requested(req):
     if req.prior.topic != "record" or not req.prior.get("ref"):
         return False
+    if PAST_EXCHANGE.fullmatch(req.q):
+        return True
     if m := _COST.fullmatch(req.q) or _DELIVERY.fullmatch(req.q):
         phrase = one([v for v in m.groups() if v])
         if re.fullmatch(
@@ -182,6 +189,49 @@ async def follow_up(conn, purchase):
     data, req, header = purchase.data, purchase.req, purchase.header
     if header.kind != "order" or not requested(req) or purchase.frame.get("ref") != req.prior.get("ref"):
         return None
+    if question := PAST_EXCHANGE.fullmatch(req.q):
+        await data.children(conn, [header], "event", "line")
+        line = one(_select(purchase, purchase.lines(), question[1]))
+        original = purchase.line_offer(line).rows[0]
+        candidates = []
+        for event in data.related(header, "event", parents=False):
+            if not event.has("exchange_id", "exchange_ref", "exchange_code"):
+                continue
+            # A requested replacement can also occur on the same receipt.
+            # Only follow the original-item relationship on this order.
+            edge = one(
+                e
+                for e in data.edges
+                if e.child == event.oid
+                and e.parent == original.oid
+                and e.validated
+                and e.declared
+                and len(e.source) == 1
+                and label(e.source[0]) in {"original_variant_id", "original_sku", "original_product_id"}
+            )
+            if event.key(edge.source) == original.key(edge.target):
+                candidates.append(event)
+        event = one(candidates)
+        code = text(event.pick("exchange_id", "exchange_ref", "exchange_code"), 64)
+        state = text(event.pick("exchange_status", "request_status", "status"))
+        require(
+            state.casefold()
+            in {
+                "approved",
+                "accepted",
+                "rejected",
+                "denied",
+                "pending",
+                "cancelled",
+                "canceled",
+                "completed",
+                "requested",
+                "closed",
+                "processed",
+                "initiated",
+            }
+        )
+        return reply(f"{purchase.title}. Exchange {code} for {_name(purchase, line)} is marked {state}")
     delivery = _DELIVERY.fullmatch(req.q)
     cost = _COST.fullmatch(req.q)
     if not (delivery or cost) and (

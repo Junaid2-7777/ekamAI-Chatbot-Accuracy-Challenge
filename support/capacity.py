@@ -234,7 +234,15 @@ async def details(conn, search: Search):
     if op not in {"stock", "total", "count"} and not req.has("fit|slots?|seats?"):
         return None
     if data.rows("stock"):
-        return None
+        # A business may sell retail goods and run classes in the same
+        # location. Its inventory table is no reason to ignore a class ledger.
+        if not (
+            search.subjects
+            and req.has("seats?|vacancies|fit|class|room for")
+            and (matched := search.select())
+            and all(o.for_role("capacity") and o.for_role("taken") for o in matched)
+        ):
+            return None
     slot = any(o.pick("slots", "slots_left", "slots_available") is not None for o in search.offers)
     cap = any(o.for_role("capacity") for o in search.offers)
     if not (slot or cap):
@@ -254,7 +262,8 @@ async def details(conn, search: Search):
     if cap and req.has(r"seat|place\w*|fit|room|space\w*|available|left|vacanc\w*"):
         owners = [o.for_role("capacity") for o in matches]
         require(all(owners) and len(owners) == len(set(owners)))
-        await data.children(conn, owners, "event")
+        if any(not r.field("taken") for r in owners):
+            await data.children(conn, owners, "event")
         group = None
         if m := re.search(r"\b(\w+) (?:people|persons?|seats?|spots?|places?)\b", req.q):
             group = as_number(m[1])
@@ -262,6 +271,13 @@ async def details(conn, search: Search):
         for o in matches:
             n = _whole(o.get("stock")) if o.for_role("stock") else _remaining(search, o)
             lead = ("Yes, " if n >= group else "No, ") if group else ""
-            results.append(f"{lead}{o.describe()} has {qty(n)} seat{'s' if n != 1 else ''} available")
+            detail = ""
+            if not n and o.for_role("taken") and o.get("capacity") is not None:
+                size = _whole(o.get("capacity"))
+                if _whole(o.get("taken")) == size and size:
+                    detail = f". It is full with {qty(size)} of {qty(size)} seats taken"
+            results.append(
+                f"{lead}{o.describe()} has {qty(n)} seat{'s' if n != 1 else ''} available{detail}"
+            )
         return reply(". ".join(sorted(results)))
     return None

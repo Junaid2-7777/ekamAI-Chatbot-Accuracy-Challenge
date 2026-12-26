@@ -726,5 +726,28 @@ class Purchase:
                     "delivered|kab deliver|delivery date|on time|arrive|late|early|dispatched|shipped|status of (?:my |the )?bill|booking status|invoice status"
                 )
             )
+            if (
+                self.req.has(
+                    "was (?:it|that|this|my order) delivered|has it been delivered|did it arrive"
+                )
+                and str(self.header.get("state")).casefold()
+                in {"fulfilled", "fulfilled in full", "completed", "complete", "closed"}
+                and not self.header.get("delivered")
+            ):
+                await self.data.children(conn, [self.header], "line")
+                items = self.lines()
+                if items and all(
+                    str(
+                        line.pick("line_status", "line_state", "fulfilment_status", "fulfillment_status")
+                    ).casefold()
+                    == "delivered"
+                    for line in items
+                ):
+                    return reply(
+                        f"Yes. All {len(items)} lines on {self.title} are marked delivered. The order is {text(self.header.get('state'))}"
+                    )
+                return reply(
+                    f"{self.title} is marked {text(self.header.get('state'))}. I can’t confirm delivery from this status alone"
+                )
             return self.status()
         raise Missing()

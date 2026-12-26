@@ -10,8 +10,8 @@ import re
 from support.evidence import number, one, require
 from support.matching import Hit
 
-_UNIT = r"ml|millilit(?:re|er)s?|l|lit(?:re|er)s?|kg|kilograms?|g|gms?|grams?|gsm|gb|tb|inches|inch|cm|sheets?"
-_MEASURE = re.compile(rf"(?<![\w.])(\d+(?:\.\d+)?)\s*({_UNIT})\b", re.I)
+_UNIT = r"ml|millilit(?:re|er)s?|l|lit(?:re|er)s?|kg|kilograms?|g|gms?|grams?|gsm|gb|tb|inches|inch|cm|sheets?|gears?"
+_MEASURE = re.compile(rf"(?<![\w.])(\d+(?:\.\d+)?)[ -]*({_UNIT})\b", re.I)
 _LABELS = (
     "short_label",
     "size_label",
@@ -42,6 +42,9 @@ _FIELDS = {
     "sheet_count": "sheet",
     "paper_gsm": "gsm",
     "storage_gb": "gb",
+    "gear_count": "gear",
+    "number_of_gears": "gear",
+    "wheel_diameter_in": "inch",
 }
 
 
@@ -54,6 +57,8 @@ def _value(n, unit):
         return "ml", n
     if unit.startswith("k"):
         return "g", n * 1000
+    if unit.startswith("gear"):
+        return "gear", n
     if unit.startswith("g") and unit not in {"gsm", "gb"}:
         return "g", n
     if unit.startswith("inch"):
@@ -79,6 +84,8 @@ def _printed(o):
     # A catalog may have one numeric comparison column for *both* 250 ml
     # and 250 g. The label decides the dimension. It must agree in magnitude.
     for dim, n in structured:
+        if dim in {"inch", "gear"} and any(k == dim and v != n for k, v in stated):
+            return None
         if dim in {"g", "ml"} and any(k in {"g", "ml"} for k, _ in stated):
             if not any(k in {"g", "ml"} and v == n for k, v in stated):
                 return None

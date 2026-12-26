@@ -644,6 +644,8 @@ def location(search: Search):
         area = place.pick("state_name", "state", "province", "district")
         if area and str(area).casefold() not in names.casefold() and place.get("city"):
             return reply(f"{names}, {text(area)}")
+        if place.get("city") and not req.has("address|street|directions|exact|pin code"):
+            return reply(f"{names} is in {text(place.get('city'))}")
     if deliberate and specific and not asks:
         return reply(f"Yes. {names} is {'inactive' if inactive else 'active'}")
     if asks:

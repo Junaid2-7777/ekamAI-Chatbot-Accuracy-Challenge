@@ -14,6 +14,7 @@ from support import (
     capacity,
     city_rates,
     comparison,
+    compatibility,
     courier,
     crossings,
     delivery,
@@ -294,6 +295,8 @@ async def answer(conn, cat, req: Request) -> tuple[Reply, Frame]:
         return calculation
     if fee := thresholds.tier(data, req):
         return fee
+    if accessory := compatibility.resolve(data, req):
+        return accessory
     if discount := promotions.quote(data, req):
         return discount
     if estimate := basket.quote(data, req):
@@ -362,6 +365,8 @@ async def answer(conn, cat, req: Request) -> tuple[Reply, Frame]:
         raise Missing()
     search = Search.bind(data, req)
     op = search.frame.operation
+    if op == "assembly" and (info := compatibility.assembly(search)):
+        return info, search.frame
     if op in {"delivery_fee", "emi", "assembly"} and search.subjects:
         return policy.priced_policy(search), search.frame
     if game := editions.answer(search):

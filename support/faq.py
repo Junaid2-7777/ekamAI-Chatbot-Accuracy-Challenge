@@ -884,6 +884,15 @@ def candidate(data: Data, req: Request):
         common = set.intersection(*(c.body | c.heading for c in winners))
         require(common & keys)
     lines = sorted(set(c.render(req) for c in winners))
+    if (
+        req.operation == "return"
+        and req.has("opened|unsealed|already open")
+        and not req.has("not|haven t|never")
+        and len(lines) == 1
+        and re.search(r"\bunopened\b.*\b(?:may|can) be returned\b", lines[0], re.I)
+        and not re.search(r"\b(?:unless|except|opened|or|but)\b", lines[0], re.I)
+    ):
+        return reply("An opened item does not meet the unopened condition in this rule. " + lines[0])
     if len(lines) > 1:
         lines = [v if v.endswith((".", "!", "?")) else v + "." for v in lines]
     # Contradictory versions of the same term are unresolved.
